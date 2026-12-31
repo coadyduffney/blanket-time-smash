@@ -58,9 +58,16 @@ public sealed class LoopbackNetwork
     /// <summary>Permanently drops everything between two peers, in both directions.</summary>
     public void CutLink(int a, int b)
     {
-        CheckPeer(a);
-        CheckPeer(b);
-        _cut[a, b] = _cut[b, a] = true;
+        CutOneWay(a, b);
+        CutOneWay(b, a);
+    }
+
+    /// <summary>Permanently drops everything that one peer sends to another, but nothing sent back.</summary>
+    public void CutOneWay(int from, int to)
+    {
+        CheckPeer(from);
+        CheckPeer(to);
+        _cut[from, to] = true;
     }
 
     private void CheckPeer(int peer)

@@ -315,8 +315,42 @@ public class SessionPacketTests
 
         // This arrived during the freeze and is only read now.
         Deliver(3, [Right]);
-        _session.Update(default, 10_000);
-        Assert.False(_session.IsSilent(1, 10_000));
+        Assert.Equal(StepResult.Advanced, _session.Update(default, 3_000));
+        Assert.False(_session.IsSilent(1, 3_001));
+    }
+
+    [Fact]
+    public void OwnFreezeBeyondTheTimeoutEndsTheMatch()
+    {
+        _session.Update(default, 1_000);
+        _session.Update(default, 4_000);
+        Assert.Equal(EndReason.None, _session.EndReason);
+        while (_network.For(1).TryReceive(out _, out _)) { }
+
+        // The packet must not be acted on.
+        Deliver(2, [Right]);
+        Assert.Equal(StepResult.Ended, _session.Update(default, 7_001));
+        Assert.Equal(EndReason.LostConnection, _session.EndReason);
+        Assert.Equal(1, _session.ConfirmedTick);
+
+        // Leave is all that goes out, now and later.
+        _session.Update(default, 7_016);
+        Assert.True(_network.For(1).TryReceive(out _, out var data));
+        Assert.True(Packets.TryRead(data, out var packet));
+        Assert.Equal(new Leave(MatchId), packet);
+        Assert.False(_network.For(1).TryReceive(out _, out _));
+    }
+
+    [Fact]
+    public void OwnFreezeAloneDoesNotMatter()
+    {
+        _session.Update(default, 0);
+        Deliver(new Leave(MatchId));
+        _session.Update(default, 1_000);
+        Assert.False(_session.IsActive(1));
+
+        Assert.Equal(StepResult.Advanced, _session.Update(default, 60_000));
+        Assert.Equal(EndReason.None, _session.EndReason);
     }
 
     [Fact]

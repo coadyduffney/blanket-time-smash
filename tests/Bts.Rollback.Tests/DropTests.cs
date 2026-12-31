@@ -95,6 +95,154 @@ public class DropTests
         harness.AssertSurvivorsPlayOn([0, 1, 4], MostOfThirtySeconds);
     }
 
+    [Theory] // Player 0 is the arbiter.
+    [InlineData(1, 2)]
+    [InlineData(2, 1)]
+    [InlineData(0, 1)]
+    [InlineData(0, 3)]
+    [InlineData(1, 0)]
+    [InlineData(3, 0)]
+    public void LinkThatFailsOneWayDropsOnePlayer(int from, int to)
+    {
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var harness = Match(players: 4, seed);
+            harness.Network.CutOneWay(from, to);
+            harness.RunMs(25_000);
+
+            var survivors = Everyone(4)
+                .Where(peer => harness.Session(peer).EndReason == EndReason.None).ToArray();
+            Assert.Equal(3, survivors.Length);
+            harness.AssertSurvivorsPlayOn(survivors, minTicksAfterDrop: 500);
+        }
+    }
+
+    [Fact]
+    public void LinkThatFailsOneWayBetweenTwoLeavesOnePlaying()
+    {
+        var harness = Match(players: 2);
+        harness.Network.CutOneWay(0, 1);
+        harness.RunMs(33_500);
+
+        harness.AssertSurvivorsPlayOn([1], MostOfThirtySeconds);
+        Assert.Equal(EndReason.LostConnection, harness.Session(0).EndReason);
+    }
+
+    [Fact]
+    public void OnlyTheCutOffPlayerGivesUpWhenItHoldsUpOtherDrops()
+    {
+        // The arbiter waits for player 3, who cannot hear it, before it can drop 6 and then 5.
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var harness = Match(players: 7, seed);
+            harness.Network.CutOneWay(0, 3);
+            harness.Network.Cut(5);
+            harness.Network.Cut(6);
+            harness.RunMs(30_000);
+
+            harness.AssertSurvivorsPlayOn([0, 1, 2, 4], minTicksAfterDrop: 500);
+            Assert.Equal(EndReason.LostConnection, harness.Session(3).EndReason);
+        }
+    }
+
+    [Theory] // Player 1 cannot hear the arbiter, tries to take over, and holds up the drop of player 3.
+    [InlineData(-1_500)]
+    [InlineData(200)]
+    [InlineData(1_500)]
+    [InlineData(2_900)]
+    [InlineData(3_100)]
+    public void NobodyElseGivesUpWhateverTheOrderOfFaults(int linkFailsAfterMs)
+    {
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var harness = Match(players: 5, seed);
+            void FailLink() => harness.Network.CutOneWay(0, 1);
+            void Lose3() => harness.Network.Cut(3);
+            (linkFailsAfterMs < 0 ? FailLink : (Action)Lose3)();
+            harness.RunMs(Math.Abs(linkFailsAfterMs));
+            (linkFailsAfterMs < 0 ? (Action)Lose3 : FailLink)();
+            harness.RunMs(30_000);
+
+            // One of the two at the ends of the broken link has to go.
+            var goes = harness.Session(1).EndReason == EndReason.None ? 0 : 1;
+            harness.AssertSurvivorsPlayOn(Everyone(5, goes, 3), minTicksAfterDrop: 500);
+        }
+    }
+
+    [Fact]
+    public void NobodyElseGivesUpWhenTheNextArbiterIsNotHeardByAll()
+    {
+        // Player 1 starts by repeating the drop of 4, and player 6 cannot hear it.
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var harness = new SessionHarness(players: 7, oneWayMs: 75, jitterMs: 2, loss: 3, seed);
+            harness.RunMs(2_000);
+            harness.Session(4).Leave();
+            harness.RunMs(3_000);
+            harness.Network.Cut(0);
+            harness.RunMs(2_050);
+            harness.Network.CutOneWay(1, 6);
+            harness.RunMs(30_000);
+
+            harness.AssertSurvivorsPlayOn([1, 2, 3, 5], minTicksAfterDrop: 500);
+        }
+    }
+
+    [Fact]
+    public void ArbiterReturningDuringAnotherDropDoesNotSpoilTheMatch()
+    {
+        // The arbiter freezes just as it is dropping player 6, and the next one finishes that differently.
+        var harness = new SessionHarness(7, 229, 98, 8, seed: 12733, inputDelay: 10, maxPrediction: 20);
+        harness.RunMs(2_000);
+        harness.Network.CutLink(6, 0);
+        harness.RunMs(3_250);
+        harness.Pause(0);
+        harness.RunMs(3_050);
+        harness.Session(3).Leave();
+        harness.RunMs(1_450);
+        harness.Resume(0);
+        harness.RunMs(20_000);
+
+        Assert.Equal(EndReason.LostConnection, harness.Session(0).EndReason);
+        harness.AssertSurvivorsPlayOn([1, 2, 4, 5], minTicksAfterDrop: 600);
+    }
+
+    [Fact]
+    public void ArbiterReturningAfterAnotherDropDoesNotEndAsDesync()
+    {
+        var harness = new SessionHarness(5, 203, 42, 12, seed: 16243, inputDelay: 10, maxPrediction: 20);
+        harness.RunMs(2_000);
+        harness.Network.CutLink(1, 4);
+        harness.RunMs(4_500);
+        harness.Pause(0);
+        harness.RunMs(3_350);
+        harness.Session(3).Leave();
+        harness.RunMs(600);
+        harness.Resume(0);
+        harness.RunMs(20_000);
+
+        Assert.Equal(EndReason.LostConnection, harness.Session(0).EndReason);
+        harness.AssertSurvivorsPlayOn([1, 2], minTicksAfterDrop: 600);
+    }
+
+    [Fact]
+    public void NextArbiterReturningDuringTwoDropsDoesNotSpoilTheMatch()
+    {
+        var harness = new SessionHarness(7, 124, 53, 14, seed: 11399, inputDelay: 10, maxPrediction: 20);
+        harness.RunMs(2_000);
+        harness.Network.Cut(0);
+        harness.RunMs(3_300);
+        harness.Pause(1);
+        harness.RunMs(2_700);
+        harness.Network.Cut(2);
+        harness.RunMs(3_100);
+        harness.Resume(1);
+        harness.RunMs(20_000);
+
+        Assert.Equal(EndReason.LostConnection, harness.Session(1).EndReason);
+        harness.AssertSurvivorsPlayOn([3, 4, 5, 6], minTicksAfterDrop: 600);
+    }
+
     [Theory, InlineData(0), InlineData(1)]
     public void SurvivorOfTwoStaysInMatch(int dropped)
     {

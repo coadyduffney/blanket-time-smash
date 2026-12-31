@@ -104,6 +104,21 @@ public class LoopbackTests
     }
 
     [Fact]
+    public void CutOneWayLeavesTheOtherDirection()
+    {
+        var network = new LoopbackNetwork(3, seed: 1) { OneWayMs = 10 };
+        network.For(0).Send(1, new byte[] { 1 }, reliable: true);
+        network.CutOneWay(0, 1);
+        network.For(1).Send(0, new byte[] { 2 }, reliable: true);
+        network.For(0).Send(2, new byte[] { 3 }, reliable: true);
+        network.Advance(10);
+
+        Assert.Equal(new[] { (1, (byte)2) }, Drain(network.For(0)));
+        Assert.Empty(Drain(network.For(1)));
+        Assert.Equal(new[] { (0, (byte)3) }, Drain(network.For(2)));
+    }
+
+    [Fact]
     public void ReliableMessagesArriveInSendOrder()
     {
         var network = new LoopbackNetwork(2, seed: 3) { OneWayMs = 10, JitterMs = 100 };
@@ -193,6 +208,7 @@ public class LoopbackTests
         Assert.Throws<ArgumentOutOfRangeException>(() => network.For(2));
         Assert.Throws<ArgumentOutOfRangeException>(() => network.Cut(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => network.CutLink(0, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => network.CutOneWay(2, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => network.Advance(-1));
     }
 }

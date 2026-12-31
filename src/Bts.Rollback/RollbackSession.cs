@@ -61,7 +61,7 @@ public sealed class RollbackSession
     private readonly DropCoordinator _drops;
 
     /// <summary>Only used during an update, to tell <see cref="_drops"/> who is silent.</summary>
-    private readonly bool[] _silent;
+    private readonly long?[] _silentSince;
 
     private int _nextToConfirm;
 
@@ -75,6 +75,9 @@ public sealed class RollbackSession
 
     /// <summary>The time of the first <see cref="Update"/>.</summary>
     private long? _startMs;
+
+    /// <summary>The time of the latest <see cref="Update"/>, or null before the first.</summary>
+    private long? _lastUpdateMs;
 
     public RollbackSession(SessionConfig config, ITransport transport)
     {
@@ -102,7 +105,7 @@ public sealed class RollbackSession
         Array.Fill(_lastAcked, ConfirmedTick);
         _lastHeardMs = new long?[config.PlayerCount];
         _maxDropRollback = 2 * config.MaxPrediction + config.InputDelay;
-        _silent = new bool[config.PlayerCount];
+        _silentSince = new long?[config.PlayerCount];
         _timeSync = new TimeSync(config.PlayerCount);
         _drops = new DropCoordinator(config.MatchId, config.PlayerCount, config.LocalPlayer, config.TimeoutMs);
     }
@@ -139,6 +142,13 @@ public sealed class RollbackSession
     {
         _startMs ??= nowMs;
         LastRollbackTicks = 0;
+
+        // Everyone gave up on us during such a freeze. What arrived meanwhile must not be acted on, because we
+        // would do so as if no time had passed, perhaps even as the arbiter of a drop that is long over.
+        if (!HasEnded && nowMs - _lastUpdateMs > _config.TimeoutMs && HasOthers())
+            LoseConnection();
+        _lastUpdateMs = nowMs;
+
         var result = Play(local, nowMs);
 
         // To the others, a player who is out of the match has to fall silent.
@@ -160,11 +170,34 @@ public sealed class RollbackSession
             return;
 
         _hasLeft = true;
+        SendLeave();
+    }
+
+    /// <summary>Ends our match, and tells whoever can still hear us not to wait.</summary>
+    private void LoseConnection()
+    {
+        EndReason = EndReason.LostConnection;
+        SendLeave();
+    }
+
+    private void SendLeave()
+    {
         for (var peer = 0; peer < _config.PlayerCount; peer++)
         {
             if (IsOtherActive(peer))
                 _transport.Send(peer, Packets.Write(new Leave(_config.MatchId)), reliable: true);
         }
+    }
+
+    private bool HasOthers()
+    {
+        for (var peer = 0; peer < _config.PlayerCount; peer++)
+        {
+            if (IsOtherActive(peer))
+                return true;
+        }
+
+        return false;
     }
 
     private bool HasEnded => _hasLeft || EndReason != EndReason.None;
@@ -245,11 +278,11 @@ public sealed class RollbackSession
 
     private void HandleDrops(long nowMs)
     {
-        for (var peer = 0; peer < _silent.Length; peer++)
-            _silent[peer] = IsSilent(peer, nowMs);
-        if (!_drops.Update(nowMs, _silent, _lastKnown))
+        for (var peer = 0; peer < _silentSince.Length; peer++)
+            _silentSince[peer] = IsSilent(peer, nowMs) ? _lastHeardMs[peer] ?? _startMs + _config.StartGraceMs : null;
+        if (!_drops.Update(nowMs, _silentSince, _lastKnown))
         {
-            EndReason = EndReason.LostConnection;
+            LoseConnection();
             return;
         }
 

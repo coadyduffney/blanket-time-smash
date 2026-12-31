@@ -22,6 +22,13 @@ internal sealed class DropCoordinator
     /// <summary>A drop that takes longer than this is probably held up by the target being heard again.</summary>
     private const int StallMs = 1000;
 
+    /// <summary>
+    /// How many timeouts we wait for a silent player to be dropped, and how many after someone last worked
+    /// with us on a drop. The second is longer, so that whoever is holding up the drop gives up before us.
+    /// </summary>
+    private const int TimeoutsUntilGivingUp = 4;
+    private const int TimeoutsAfterProgress = 5;
+
     private readonly uint _matchId;
     private readonly int _localPlayer;
     private readonly int _timeoutMs;
@@ -43,12 +50,19 @@ internal sealed class DropCoordinator
     /// <summary>We were told that we were dropped, or can tell that we will be.</summary>
     private bool _isOut;
 
+    /// <summary>When someone last worked with us on a drop for the first time.</summary>
+    private long? _lastProgressMs;
+
+    /// <summary>For each target, first index, the arbiters under whom that has happened.</summary>
+    private readonly bool[,] _hasProgress;
+
     public DropCoordinator(uint matchId, int playerCount, int localPlayer, int timeoutMs)
     {
         _matchId = matchId;
         _localPlayer = localPlayer;
         _timeoutMs = timeoutMs;
         _requests = new (long, long)?[playerCount, playerCount];
+        _hasProgress = new bool[playerCount, playerCount];
         _players = new Player[playerCount];
         for (var i = 0; i < playerCount; i++)
             _players[i] = new Player();
@@ -79,16 +93,18 @@ internal sealed class DropCoordinator
     /// Call after reading all packets, so that the silent players really are. Returns false if we have lost
     /// our place in the match. Whatever is in the two lists then no longer matters.
     /// </summary>
-    /// <param name="silent">For each player, whether they have been silent for too long.</param>
+    /// <param name="silentSince">
+    /// For each player who has been silent for too long, when that began. For the others, null.
+    /// </param>
     /// <param name="lastTicks">For each player, the last tick up to which we have all their inputs.</param>
-    public bool Update(long nowMs, ReadOnlySpan<bool> silent, ReadOnlySpan<int> lastTicks)
+    public bool Update(long nowMs, ReadOnlySpan<long?> silentSince, ReadOnlySpan<int> lastTicks)
     {
         _nowMs = nowMs;
         ToSend.Clear();
         ToApply.Clear();
         for (var i = 0; i < _players.Length; i++)
         {
-            _players[i].IsSilent = silent[i];
+            _players[i].SilentSinceMs = silentSince[i];
             _players[i].LastTick = lastTicks[i];
         }
 
@@ -101,6 +117,8 @@ internal sealed class DropCoordinator
             CarryOutDrops();
         else
             _current = null;
+        if (HasWaitedTooLong())
+            return false;
 
         if (nowMs >= _nextResendMs)
         {
@@ -134,6 +152,7 @@ internal sealed class DropCoordinator
                 break;
             case DropAck { Target: var target, LastTick: var lastTick } when target == _current:
                 _players[from].Answer = lastTick;
+                NoteProgress(target, arbiter: _localPlayer);
                 break;
             case DropCommit { Target: var target, DropTick: var dropTick } when IsOther(target, from):
                 HandleCommit(from, target, dropTick);
@@ -173,6 +192,7 @@ internal sealed class DropCoordinator
             _players[target].PreparedMs ??= _nowMs;
         }
 
+        NoteProgress(target, arbiter: from);
         ToSend.Add((from, new DropAck(_matchId, (byte)target, LastTick(target))));
     }
 
@@ -310,6 +330,40 @@ internal sealed class DropCoordinator
         SendPrepares();
     }
 
+    /// <summary>
+    /// Counts once for each target and arbiter, so that nobody can be kept waiting for ever. A new arbiter
+    /// counts again, because it starts by repeating the last drop.
+    /// </summary>
+    private void NoteProgress(int target, int arbiter)
+    {
+        if (_hasProgress[target, arbiter])
+            return;
+
+        _hasProgress[target, arbiter] = true;
+        _lastProgressMs = _nowMs;
+    }
+
+    /// <summary>
+    /// Whether a silent player is still in the match long after they should have been dropped. That happens
+    /// if only we have stopped hearing them, and they still hear us. The others will not drop them, so it is
+    /// for us to go. If the others do work with us, someone else is holding up the drops, which are carried
+    /// out one at a time.
+    /// </summary>
+    private bool HasWaitedTooLong()
+    {
+        if (_nowMs - _lastProgressMs <= TimeoutsAfterProgress * _timeoutMs)
+            return false;
+
+        for (var i = 0; i < _players.Length; i++)
+        {
+            if (IsActive(i) && _players[i].SilentSinceMs is { } sinceMs
+                && _nowMs - sinceMs > TimeoutsUntilGivingUp * _timeoutMs)
+                return true;
+        }
+
+        return false;
+    }
+
     private bool IsWaitingForAnswers()
     {
         for (var i = 0; i < _players.Length; i++)
@@ -394,8 +448,10 @@ internal sealed class DropCoordinator
     private sealed class Player
     {
         public bool HasLeft;
-        public bool IsSilent;
+        public long? SilentSinceMs;
         public int LastTick;
+
+        public bool IsSilent => SilentSinceMs is not null;
 
         /// <summary>Whose drop of this player we last agreed to, and when we first agreed to one.</summary>
         public int? PreparedBy;

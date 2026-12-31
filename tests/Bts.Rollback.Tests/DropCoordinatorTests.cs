@@ -8,11 +8,14 @@ public class DropCoordinatorTests
     private const uint MatchId = 9;
     private const int TimeoutMs = 3000;
 
-    private readonly bool[] _silent = new bool[5];
+    private readonly long?[] _silentSince = new long?[5];
     private readonly int[] _lastTicks = [100, 101, 102, 103, 104];
     private long _nowMs;
 
     private DropCoordinator Create(int localPlayer) => new(MatchId, playerCount: 5, localPlayer, TimeoutMs);
+
+    /// <summary>Makes a player one who was last heard just too long ago.</summary>
+    private void Silence(int player) => _silentSince[player] = _nowMs - TimeoutMs;
 
     /// <summary>Lets time pass and returns the drop messages sent, leaving out repeats.</summary>
     private List<(int To, Packet Packet)> Run(DropCoordinator drops, int ms = 0, Action? beforeEach = null)
@@ -21,7 +24,7 @@ public class DropCoordinatorTests
         for (var end = _nowMs + ms; ; _nowMs += 10)
         {
             beforeEach?.Invoke();
-            Assert.True(drops.Update(_nowMs, _silent, _lastTicks));
+            Assert.True(drops.Update(_nowMs, _silentSince, _lastTicks));
             foreach (var message in drops.ToSend)
             {
                 if (!sent.Contains(message))
@@ -42,7 +45,7 @@ public class DropCoordinatorTests
     public void ArbiterCommitsTheLowestTickOnceEveryoneHasAnswered()
     {
         var drops = Create(0);
-        _silent[4] = true;
+        Silence(4);
         Assert.Equal(new (int, Packet)[] { (1, Prepare(4)), (2, Prepare(4)), (3, Prepare(4)) }, Run(drops));
         Assert.False(drops.AcceptsInputsFrom(4));
 
@@ -63,7 +66,7 @@ public class DropCoordinatorTests
     {
         var drops = Create(0);
         _lastTicks[4] = 70;
-        _silent[4] = true;
+        Silence(4);
         Run(drops);
         for (var peer = 1; peer < 4; peer++)
             drops.Receive(peer, Ack(4, 90));
@@ -76,7 +79,7 @@ public class DropCoordinatorTests
     public void PreparesAreRepeatedOnlyToThoseWhoHaveNotAnswered()
     {
         var drops = Create(0);
-        _silent[4] = true;
+        Silence(4);
         Run(drops);
         drops.Receive(1, Ack(4, 90));
         _nowMs += 10;
@@ -88,11 +91,11 @@ public class DropCoordinatorTests
     public void QuietPlayersAreNotWaitedForAndGoNext()
     {
         var drops = Create(0);
-        _silent[4] = true;
+        Silence(4);
         Run(drops);
         drops.Receive(1, Ack(4, 90));
         drops.Receive(2, Ack(4, 90));
-        _silent[3] = true;
+        Silence(3);
         var sent = Run(drops);
 
         Assert.False(drops.IsActive(4));
@@ -152,18 +155,18 @@ public class DropCoordinatorTests
         drops.Receive(0, Commit(4, 60));
         drops.Receive(4, Commit(2, 60));
 
-        Assert.True(drops.Update(0, _silent, _lastTicks));
+        Assert.True(drops.Update(0, _silentSince, _lastTicks));
     }
 
     [Fact]
     public void RequestsGoToTheLowestPlayerStillHeard()
     {
         var drops = Create(3);
-        _silent[0] = true;
-        _silent[4] = true;
+        Silence(0);
+        Silence(4);
         Assert.Equal(new (int, Packet)[] { (1, Request(0)), (1, Request(4)) }, Run(drops));
 
-        _silent[1] = true;
+        Silence(1);
         _nowMs += 250;
         Assert.Equal(new (int, Packet)[] { (2, Request(0)), (2, Request(1)), (2, Request(4)) }, Run(drops));
     }
@@ -175,7 +178,7 @@ public class DropCoordinatorTests
         Assert.Empty(Run(drops, 4_000, () => drops.Receive(2, Request(3))));
 
         // Nor do those requests count once player 1 becomes the arbiter and has dropped player 0.
-        _silent[0] = true;
+        Silence(0);
         var sent = Run(drops, 1_000, () =>
         {
             drops.Receive(2, Request(3));
@@ -227,7 +230,7 @@ public class DropCoordinatorTests
         var drops = Create(0);
         drops.Receive(3, Commit(0, 50));
 
-        Assert.False(drops.Update(0, _silent, _lastTicks));
+        Assert.False(drops.Update(0, _silentSince, _lastTicks));
     }
 
     [Fact]
@@ -238,7 +241,7 @@ public class DropCoordinatorTests
         drops.Receive(0, Commit(4, 60));
         Run(drops);
 
-        _silent[0] = true;
+        Silence(0);
         drops.Receive(1, Prepare(4));
         Assert.Contains((1, Ack(4, 59)), Run(drops));
     }
@@ -251,7 +254,7 @@ public class DropCoordinatorTests
         drops.Receive(0, Commit(4, 60));
         Run(drops);
 
-        _silent[0] = true;
+        Silence(0);
         Assert.Equal(new (int, Packet)[] { (2, Prepare(4)), (3, Prepare(4)) }, Run(drops));
         drops.Receive(2, Ack(4, 80));
         drops.Receive(3, Ack(4, 59));
@@ -268,7 +271,7 @@ public class DropCoordinatorTests
         drops.Receive(0, Prepare(3));
         Run(drops);
 
-        _silent[0] = true;
+        Silence(0);
         Assert.Contains((2, Prepare(3)), Run(drops));
     }
 
@@ -276,7 +279,7 @@ public class DropCoordinatorTests
     public void ArbiterRepeatsADropForSomeoneWhoMissedIt()
     {
         var drops = Create(0);
-        _silent[4] = true;
+        Silence(4);
         Run(drops);
         for (var peer = 1; peer < 4; peer++)
             drops.Receive(peer, Ack(4, 90));
@@ -294,12 +297,12 @@ public class DropCoordinatorTests
     public void PlayerBeingDroppedCannotBeTheArbiter()
     {
         var drops = Create(3);
-        _silent[0] = true;
+        Silence(0);
         drops.Receive(1, Prepare(0));
         Run(drops);
 
         // Player 0 is back, but 1 is already dropping them.
-        _silent[0] = false;
+        _silentSince[0] = null;
         drops.Receive(0, Prepare(4));
         Run(drops);
         Assert.True(drops.AcceptsInputsFrom(4));
@@ -310,9 +313,9 @@ public class DropCoordinatorTests
     {
         // Player 0 came back just after 1 gave up on them, and before 2 and 3 did.
         var drops = Create(1);
-        _silent[0] = true;
+        Silence(0);
         Run(drops);
-        _silent[0] = false;
+        _silentSince[0] = null;
 
         Assert.DoesNotContain(Run(drops, 990), message => message.To == 0);
         Assert.Contains(Run(drops, 300), message => message is (0, DropCommit { Target: 0 }));
@@ -327,13 +330,82 @@ public class DropCoordinatorTests
     {
         var drops = Create(2);
         foreach (var peer in silent)
-            _silent[peer] = true;
+            Silence(peer);
         foreach (var peer in left)
             drops.Receive(peer, new Leave(MatchId));
 
-        Assert.Equal(playsOn, drops.Update(0, _silent, _lastTicks));
+        Assert.Equal(playsOn, drops.Update(0, _silentSince, _lastTicks));
         if (playsOn)
             Assert.Equal(4, drops.ToApply.Count);
+    }
+
+    [Fact]
+    public void GivesUpWhenNobodyDropsASilentPlayer()
+    {
+        // Player 1 still hears 0, and so ignores our requests.
+        var drops = Create(2);
+        Silence(0);
+        Run(drops, 9_000);
+
+        _nowMs = 9_001;
+        Assert.False(drops.Update(_nowMs, _silentSince, _lastTicks));
+    }
+
+    [Fact]
+    public void DoesNotGiveUpWhileDropsAreUnderWay()
+    {
+        var drops = Create(2);
+        Silence(3);
+        Silence(4);
+        Run(drops, 6_000);
+        drops.Receive(0, Prepare(4));
+        Run(drops, 11_000);
+        drops.Receive(0, Commit(4, 60));
+        Run(drops, 1);
+        drops.Receive(0, Prepare(3));
+        Run(drops, 15_000);
+
+        _nowMs += 1;
+        Assert.False(drops.Update(_nowMs, _silentSince, _lastTicks));
+    }
+
+    [Theory, InlineData(false, 9_000), InlineData(true, 15_000)]
+    public void ArbiterWaitsLongerIfAnyoneAnswers(bool isAnswered, int waitsMs)
+    {
+        var drops = Create(0);
+        Silence(4);
+        if (isAnswered)
+        {
+            Run(drops);
+            drops.Receive(1, Ack(4, 90));
+        }
+
+        Run(drops, waitsMs);
+        _nowMs += 1;
+        Assert.False(drops.Update(_nowMs, _silentSince, _lastTicks));
+    }
+
+    [Fact]
+    public void RepeatedPreparesDoNotKeepUsWaitingForever()
+    {
+        var drops = Create(2);
+        Silence(4);
+        Run(drops, 15_000, () => drops.Receive(0, Prepare(4)));
+
+        _nowMs += 1;
+        Assert.False(drops.Update(_nowMs, _silentSince, _lastTicks));
+    }
+
+    [Fact]
+    public void SilenceThatEndsIsForgiven()
+    {
+        var drops = Create(2);
+        Silence(0);
+        Run(drops, 8_000);
+        _silentSince[0] = null;
+        Run(drops, 8_000);
+        Silence(0);
+        Run(drops, 8_000);
     }
 
     [Fact]
