@@ -38,6 +38,13 @@ internal sealed class TimeSync
         _lead[peer] = (localAdvantage - remoteAdvantage) / 2;
     }
 
+    /// <summary>Stops a player who has dropped out from holding us back.</summary>
+    public void Forget(int peer)
+    {
+        _newestTick[peer] = -1;
+        _lead[peer] = 0;
+    }
+
     /// <summary>
     /// Whether to leave out the tick that is about to run. A true result counts as a skip, so ask only when
     /// the tick would otherwise run.

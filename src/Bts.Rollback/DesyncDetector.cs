@@ -17,11 +17,11 @@ internal sealed class DesyncDetector
 
     private static readonly Entry Empty = new(-1, 0, 0);
 
-    /// <summary>Our own sums, oldest overwritten first.</summary>
+    /// <summary>Our own sums. As with <see cref="_states"/>, the tick decides the slot.</summary>
     private readonly Entry[] _local = new Entry[History];
 
     /// <summary>
-    /// Sums that arrived before ours, oldest overwritten first. Repeats are left out, and there is room for
+    /// Sums that arrived before ours, lowest tick overwritten first. Repeats are left out, and there is room for
     /// every peer to report a different sum each time.
     /// </summary>
     private readonly Entry[] _remote = new Entry[History * (BoxRules.MaxPlayers - 1)];
@@ -29,8 +29,8 @@ internal sealed class DesyncDetector
     /// <summary>The states behind our own sums, for the report.</summary>
     private readonly MatchState[] _states = new MatchState[History];
 
-    private int _nextLocal;
-    private int _nextRemote;
+    /// <summary>The tick of each drop so far. The first one started epoch 1, and so on.</summary>
+    private readonly List<int> _dropTicks = [];
 
     public DesyncDetector()
     {
@@ -43,8 +43,10 @@ internal sealed class DesyncDetector
     /// <summary>The latest mismatch found. Only meaningful once a Record call has returned true.</summary>
     public (int Tick, ulong Local, ulong Remote) Mismatch { get; private set; }
 
-    /// <summary>Our own checksum for the newest tick, or tick -1 if there is none.</summary>
-    public (int Tick, ulong Sum) Latest
+    /// <summary>
+    /// Our own checksum for the newest tick and the epoch it was recorded under, or tick -1 if there is none.
+    /// </summary>
+    public (int Tick, ulong Sum, byte Epoch) Latest
     {
         get
         {
@@ -55,45 +57,50 @@ internal sealed class DesyncDetector
                     latest = entry;
             }
 
-            return (latest.Tick, latest.Sum);
+            return (latest.Tick, latest.Sum, latest.Epoch);
         }
     }
 
     /// <summary>Records our own sum. Returns true if a peer has already sent a different one.</summary>
     public bool RecordLocal(int tick, ulong sum, byte epoch)
     {
-        _local[_nextLocal] = new Entry(tick, sum, epoch);
-        _nextLocal = (_nextLocal + 1) % _local.Length;
-
-        foreach (var remote in _remote)
-        {
-            if (remote.Tick == tick && remote.Epoch == epoch && Differs(tick, sum, remote.Sum))
-                return true;
-        }
-
-        return false;
+        var entry = new Entry(tick, sum, epoch);
+        _local[SlotFor(tick)] = entry;
+        return DiffersFromAnyRemote(entry);
     }
 
     /// <summary>Records a peer's sum. Returns true if ours is known and different.</summary>
     public bool RecordRemote(int tick, ulong sum, byte epoch)
     {
+        var entry = new Entry(tick, sum, epoch);
         foreach (var local in _local)
         {
-            if (local.Tick == tick && local.Epoch == epoch)
+            if (AreComparable(local, entry))
                 return Differs(tick, local.Sum, sum);
         }
 
-        var entry = new Entry(tick, sum, epoch);
         if (Array.IndexOf(_remote, entry) < 0)
-        {
-            _remote[_nextRemote] = entry;
-            _nextRemote = (_nextRemote + 1) % _remote.Length;
-        }
+            _remote[LowestTickIndex(_remote)] = entry;
 
         return false;
     }
 
-    /// <summary>Forgets every sum at or after the tick, because those states are about to change.</summary>
+    /// <summary>
+    /// Starts the next epoch, in which a player is gone from the tick on. The state before that tick, and all
+    /// earlier ones, stay as they were. Returns true if a peer who dropped the player sooner than us has
+    /// already sent a different sum for one of those.
+    /// </summary>
+    public bool ApplyDrop(int dropTick)
+    {
+        ClearFrom(dropTick + 1);
+        _dropTicks.Add(dropTick);
+        return Array.Exists(_local, DiffersFromAnyRemote);
+    }
+
+    /// <summary>
+    /// Forgets every sum at or after the tick, because those states are about to change. Sums from an epoch
+    /// that we have yet to reach already have the change.
+    /// </summary>
     public void ClearFrom(int tick)
     {
         ClearFrom(_local, tick);
@@ -106,12 +113,17 @@ internal sealed class DesyncDetector
     /// <summary>Describes the mismatch in plain text, so that the reports of two PCs can be compared line by line.</summary>
     public string Report(uint matchId)
     {
-        var state = StateFor(Mismatch.Tick);
+        var checksums = $"Local checksum: {Mismatch.Local:X16}\nRemote checksum: {Mismatch.Remote:X16}\n";
+        return Describe(matchId, checksums, StateFor(Mismatch.Tick));
+    }
+
+    /// <summary>Lists what went wrong, one item per line, and then the whole state.</summary>
+    public static string Describe(uint matchId, string problem, MatchState state)
+    {
         var text = new StringBuilder()
             .Append($"Match: {matchId}\n")
-            .Append($"Tick: {Mismatch.Tick}\n")
-            .Append($"Local checksum: {Mismatch.Local:X16}\n")
-            .Append($"Remote checksum: {Mismatch.Remote:X16}\n")
+            .Append($"Tick: {state.Tick}\n")
+            .Append(problem)
             .Append($"Players: {state.PlayerCount}\n")
             .Append($"Rng: {state.Rng}\n");
 
@@ -126,7 +138,50 @@ internal sealed class DesyncDetector
         return text.ToString();
     }
 
-    private MatchState StateFor(int tick) => _states[tick / IntervalTicks % History];
+    private MatchState StateFor(int tick) => _states[SlotFor(tick)];
+
+    private static int SlotFor(int tick) => tick / IntervalTicks % History;
+
+    private bool DiffersFromAnyRemote(Entry local)
+    {
+        foreach (var remote in _remote)
+        {
+            if (AreComparable(local, remote) && Differs(local.Tick, local.Sum, remote.Sum))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether two sums are of the same moment in the same match. Sums from different epochs are, if every
+    /// drop between them came later. A drop we have not heard of yet might not have.
+    /// </summary>
+    private bool AreComparable(Entry a, Entry b)
+    {
+        if (a.Tick != b.Tick)
+            return false;
+
+        for (var epoch = Math.Min(a.Epoch, b.Epoch) + 1; epoch <= Math.Max(a.Epoch, b.Epoch); epoch++)
+        {
+            if (epoch > _dropTicks.Count || a.Tick > _dropTicks[epoch - 1])
+                return false;
+        }
+
+        return true;
+    }
+
+    private static int LowestTickIndex(Entry[] entries)
+    {
+        var lowest = 0;
+        for (var i = 1; i < entries.Length; i++)
+        {
+            if (entries[i].Tick < entries[lowest].Tick)
+                lowest = i;
+        }
+
+        return lowest;
+    }
 
     private bool Differs(int tick, ulong local, ulong remote)
     {
@@ -137,11 +192,11 @@ internal sealed class DesyncDetector
         return true;
     }
 
-    private static void ClearFrom(Entry[] entries, int tick)
+    private void ClearFrom(Entry[] entries, int tick)
     {
         for (var i = 0; i < entries.Length; i++)
         {
-            if (entries[i].Tick >= tick)
+            if (entries[i].Tick >= tick && entries[i].Epoch <= _dropTicks.Count)
                 entries[i] = Empty;
         }
     }

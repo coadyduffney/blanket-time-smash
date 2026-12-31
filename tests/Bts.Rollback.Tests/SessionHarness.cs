@@ -22,8 +22,10 @@ internal sealed class SessionHarness
     /// <summary>Time during which some peer was paused, so nobody could play on.</summary>
     private long _pausedMs;
 
+    /// <param name="wrongSeedFor">A player whose match is set up differently from everyone else's.</param>
     public SessionHarness(
-        int players, int oneWayMs, int jitterMs, int loss, int seed, int inputDelay = 2, int maxPrediction = 8)
+        int players, int oneWayMs, int jitterMs, int loss, int seed, int inputDelay = 2, int maxPrediction = 8,
+        int? wrongSeedFor = null)
     {
         Network = new LoopbackNetwork(players, seed)
         {
@@ -32,7 +34,7 @@ internal sealed class SessionHarness
         _peers = new Peer[players];
         for (var i = 0; i < players; i++)
         {
-            var config = new SessionConfig(players, i, MatchId, MatchSeed)
+            var config = new SessionConfig(players, i, MatchId, i == wrongSeedFor ? MatchSeed + 1 : MatchSeed)
             {
                 InputDelay = inputDelay, MaxPrediction = maxPrediction,
             };
@@ -106,6 +108,56 @@ internal sealed class SessionHarness
         }
     }
 
+    /// <summary>The survivors' common drop tick for a player. Fails if they do not all have the same one.</summary>
+    public int AgreedDropTick(int dropped, int[] survivors)
+    {
+        var ticks = survivors.Select(peer => Session(peer).DropTickOf(dropped)).Distinct();
+        return Assert.NotNull(Assert.Single(ticks));
+    }
+
+    /// <summary>
+    /// Checks that everyone but the survivors was dropped, at ticks all survivors agree on, and that they
+    /// then played on in the same match. As in <see cref="AssertMatchesPlainSimulation"/>, the expected
+    /// states come from the rules and the inputs handed out, not from the sessions.
+    /// </summary>
+    public void AssertSurvivorsPlayOn(int[] survivors, int minTicksAfterDrop)
+    {
+        var dropTicks = new int[_peers.Length];
+        for (var player = 0; player < _peers.Length; player++)
+        {
+            var survives = survivors.Contains(player);
+            foreach (var peer in survivors)
+            {
+                Assert.Equal(EndReason.None, Session(peer).EndReason);
+                Assert.True(survives == Session(peer).IsActive(player), $"Player {peer} is wrong about {player}.");
+            }
+
+            dropTicks[player] = survives ? int.MaxValue : AgreedDropTick(player, survivors);
+        }
+
+        var ticks = survivors.Min(peer => _peers[peer].Checksums.Count);
+        var lastDrop = dropTicks.Where(tick => tick != int.MaxValue).Max();
+        Assert.True(ticks - lastDrop >= minTicksAfterDrop, $"Only {ticks - lastDrop} ticks after the last drop.");
+
+        var state = MatchState.Create(_peers.Length, MatchSeed);
+        var inputs = new InputFrame[_peers.Length];
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            var expected = state.Checksum();
+            foreach (var peer in survivors)
+                AssertSameChecksum(expected, peer, tick);
+
+            for (var player = 0; player < _peers.Length; player++)
+            {
+                inputs[player] = tick < dropTicks[player]
+                    ? _peers[player].Scheduled[tick]
+                    : new InputFrame(0, 0, Buttons.Gone);
+            }
+
+            Simulation.Step(state, inputs);
+        }
+    }
+
     /// <summary>
     /// How many ticks every peer confirmed. Fails if that is under 90% of the time in which nobody was
     /// paused, or if any session ended.
@@ -131,8 +183,20 @@ internal sealed class SessionHarness
         {
             _inputs = inputs;
             Session = new RollbackSession(config, transport);
+            var drops = 0;
             Session.TickConfirmed = (tick, state) =>
             {
+                // Only a new drop may take back what was reported, and only after its tick.
+                var dropTicks = Enumerable.Range(0, config.PlayerCount)
+                    .Select(player => Session.DropTickOf(player)).OfType<int>().ToList();
+                if (tick < Checksums.Count)
+                {
+                    Assert.True(dropTicks.Count > drops, $"Tick {tick} was reported twice without a drop.");
+                    Assert.Contains(tick - 1, dropTicks);
+                    Checksums.RemoveRange(tick, Checksums.Count - tick);
+                }
+
+                drops = dropTicks.Count;
                 Assert.Equal(Checksums.Count, tick);
                 Assert.Equal(tick, state.Tick);
                 Checksums.Add(state.Checksum());
@@ -145,7 +209,7 @@ internal sealed class SessionHarness
         public int SpeedPercent { get; set; } = 100;
         public StepResult LastResult { get; private set; }
 
-        /// <summary>Checksum of each confirmed state, indexed by tick.</summary>
+        /// <summary>Checksum of each confirmed state, indexed by tick. The latest report of a tick counts.</summary>
         public List<ulong> Checksums { get; } = [];
 
         /// <summary>This player's input for each tick, as handed to the session.</summary>

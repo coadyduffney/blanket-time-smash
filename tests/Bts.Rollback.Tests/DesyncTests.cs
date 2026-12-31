@@ -120,14 +120,114 @@ public class DesyncTests
     [Fact]
     public void LatestIsTheNewestLocalSum()
     {
-        Assert.Equal((-1, 0UL), _detector.Latest);
+        Assert.Equal((-1, 0UL, (byte)0), _detector.Latest);
 
         for (var tick = 30; tick <= 600; tick += 30)
             _detector.RecordLocal(tick, (ulong)tick, epoch: 0);
-        Assert.Equal((600, 600UL), _detector.Latest);
+        Assert.Equal((600, 600UL, (byte)0), _detector.Latest);
 
         _detector.ClearFrom(570);
-        Assert.Equal((540, 540UL), _detector.Latest);
+        Assert.Equal((540, 540UL, (byte)0), _detector.Latest);
+    }
+
+    [Fact]
+    public void ClearingDoesNotShortenTheHistory()
+    {
+        for (var tick = 30; tick <= 240; tick += 30)
+            _detector.RecordLocal(tick, 1, epoch: 0);
+        _detector.ClearFrom(150);
+        for (var tick = 150; tick <= 240; tick += 30)
+            _detector.RecordLocal(tick, 1, epoch: 0);
+
+        Assert.True(_detector.RecordRemote(30, 2, epoch: 0));
+    }
+
+    [Fact]
+    public void ClearingMakesRoomForEarlySums()
+    {
+        for (var i = 0; i < 56; i++)
+            _detector.RecordRemote(i == 0 ? 30 : 900, (ulong)i + 2, epoch: 0);
+        _detector.ClearFrom(900);
+        for (var i = 0; i < 55; i++)
+            _detector.RecordRemote(900, (ulong)i, epoch: 0);
+
+        Assert.True(_detector.RecordLocal(30, 1, epoch: 0));
+    }
+
+    [Theory] // A drop at tick 60 leaves the states before ticks 30 and 60 as they were.
+    [InlineData(30, true)]
+    [InlineData(60, true)]
+    [InlineData(90, false)]
+    public void SumsFromBeforeADropCountUpToItsTick(int tick, bool counts)
+    {
+        // Theirs is old and ours is new, in both orders.
+        _detector.RecordRemote(tick, 2, epoch: 0);
+        Assert.False(_detector.ApplyDrop(60));
+        Assert.Equal(counts, _detector.RecordLocal(tick, 1, epoch: 1));
+
+        var late = new DesyncDetector();
+        late.ApplyDrop(60);
+        late.RecordLocal(tick, 1, epoch: 1);
+        Assert.Equal(counts, late.RecordRemote(tick, 2, epoch: 0));
+
+        // Ours is old and theirs is new, before and after we hear of the drop.
+        var ahead = new DesyncDetector();
+        ahead.RecordLocal(tick, 1, epoch: 0);
+        Assert.False(ahead.RecordRemote(tick, 2, epoch: 1));
+        Assert.Equal(counts, ahead.ApplyDrop(60));
+
+        var behind = new DesyncDetector();
+        behind.RecordLocal(tick, 1, epoch: 0);
+        behind.ApplyDrop(60);
+        Assert.Equal(counts, behind.RecordRemote(tick, 2, epoch: 1));
+    }
+
+    [Fact]
+    public void SumsThatAlreadyKnowOfADropSurviveIt()
+    {
+        _detector.RecordRemote(90, 2, epoch: 1);
+        Assert.False(_detector.ApplyDrop(60));
+
+        Assert.True(_detector.RecordLocal(90, 1, epoch: 1));
+    }
+
+    [Fact]
+    public void SumsTwoDropsApartNeedBothToBeLater()
+    {
+        _detector.ApplyDrop(100);
+        _detector.ApplyDrop(40);
+        _detector.RecordLocal(30, 1, epoch: 2);
+        _detector.RecordLocal(60, 1, epoch: 2);
+
+        Assert.False(_detector.RecordRemote(60, 2, epoch: 0));
+        Assert.False(_detector.RecordRemote(60, 2, epoch: 1));
+        Assert.True(_detector.RecordRemote(30, 2, epoch: 0));
+    }
+
+    [Fact]
+    public void LatestSaysWhichEpochItWasRecordedUnder()
+    {
+        _detector.RecordLocal(60, 7, epoch: 0);
+        _detector.RecordLocal(90, 8, epoch: 0);
+        _detector.ApplyDrop(60);
+        Assert.Equal((60, 7UL, (byte)0), _detector.Latest);
+
+        _detector.RecordLocal(90, 9, epoch: 1);
+        Assert.Equal((90, 9UL, (byte)1), _detector.Latest);
+    }
+
+    [Theory, InlineData(0), InlineData(2)]
+    public void EveryoneLearnsOfAMismatchOnABadNetwork(int different)
+    {
+        var harness = new SessionHarness(
+            players: 4, oneWayMs: 80, jitterMs: 20, loss: 10, seed: 15, wrongSeedFor: different);
+        harness.RunMs(4_000);
+
+        for (var peer = 0; peer < 4; peer++)
+        {
+            Assert.Equal(EndReason.Desync, harness.Session(peer).EndReason);
+            Assert.NotNull(harness.Session(peer).DesyncReport);
+        }
     }
 
     [Theory, InlineData(0), InlineData(3)]

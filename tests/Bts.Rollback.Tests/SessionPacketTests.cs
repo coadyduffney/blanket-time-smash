@@ -226,10 +226,24 @@ public class SessionPacketTests
     {
         Deliver(2, [Right], from: 2);
         _network.For(1).Send(0, new byte[] { 1, 2, 3 }, reliable: true);
-        _network.For(1).Send(0, Packets.Write(new Leave(MatchId)), reliable: true);
+        Deliver(new DropAck(MatchId, Target: 7, LastTick: 5));
+        Deliver(new DropCommit(MatchId, Target: 7, DropTick: 5));
 
         Assert.Equal(StepResult.Advanced, Update());
         Assert.Equal(1, _session.ConfirmedTick);
+    }
+
+    [Fact]
+    public void ImplausibleSenderTickDoesNotSpoilPacing()
+    {
+        for (var i = 0; i < 4; i++)
+            Update(Right);
+
+        // One bad packet, then an honest one that calls for a skip.
+        Deliver(new InputPacket(MatchId, SenderTick: 4 + 65, -1, 0, 0, -1, 0, 2, []));
+        Deliver(new InputPacket(MatchId, SenderTick: 0, -1, 0, 0, -1, 0, 2, []));
+        Assert.Equal(StepResult.Waiting, Update());
+        Assert.Equal(4, LastSent().TickAdvantage);
     }
 
     [Fact]
@@ -284,7 +298,7 @@ public class SessionPacketTests
         Assert.True(_session.IsSilent(1, 9_001));
 
         // Any kind of packet counts, but not junk or one from another match.
-        Deliver(new Leave(MatchId));
+        Deliver(new DropAck(MatchId, Target: 0, LastTick: 5));
         _session.Update(default, 8_000);
         Deliver(new Leave(MatchId + 1));
         _network.For(1).Send(0, new byte[] { 1, 2, 3 }, reliable: true);

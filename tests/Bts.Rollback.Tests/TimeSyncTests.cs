@@ -75,6 +75,29 @@ public class TimeSyncTests
     }
 
     [Fact]
+    public void ForgottenPeersDoNotCount()
+    {
+        var sync = new TimeSync(playerCount: 2);
+        sync.Record(1, localTick: 50, remoteTick: 40, 0);
+        sync.Forget(1);
+
+        Assert.False(sync.ShouldSkip(50));
+        Assert.Equal(0, sync.AdvantageOver(1, localTick: 50));
+    }
+
+    [Theory, InlineData(2), InlineData(4), InlineData(8)]
+    public void RunsAtFullSpeed(int players)
+    {
+        var harness = new SessionHarness(players, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 14);
+        harness.RunMs(3_000);
+        var before = Enumerable.Range(0, players).Select(peer => harness.Session(peer).Current.Tick).ToArray();
+        harness.RunMs(30_000);
+
+        for (var peer = 0; peer < players; peer++)
+            Assert.InRange(harness.Session(peer).Current.Tick - before[peer], 1_800 * 98 / 100, 1_810);
+    }
+
+    [Fact]
     public void FastPlayerSlowsDown()
     {
         var harness = new SessionHarness(players: 2, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 10);
