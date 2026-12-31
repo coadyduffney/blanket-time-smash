@@ -4,6 +4,9 @@ using Bts.Sim;
 
 namespace Bts.Rollback;
 
+/// <summary>What every packet carries. Packets from another match are ignored.</summary>
+public abstract record Packet(uint MatchId);
+
 /// <summary>A player's inputs from <paramref name="FirstTick"/> on, one per tick.</summary>
 /// <param name="AckTick">The last unbroken tick received from the recipient, or -1.</param>
 /// <param name="ChecksumTick">The tick <paramref name="Checksum"/> belongs to, or -1 for none.</param>
@@ -16,18 +19,18 @@ public record InputPacket(
     int ChecksumTick,
     ulong Checksum,
     int FirstTick,
-    InputFrame[] Inputs);
+    InputFrame[] Inputs) : Packet(MatchId);
 
-public record DropRequest(uint MatchId, byte Target);
+public record DropRequest(uint MatchId, byte Target) : Packet(MatchId);
 
-public record DropPrepare(uint MatchId, byte Target);
+public record DropPrepare(uint MatchId, byte Target) : Packet(MatchId);
 
 /// <param name="LastTick">The last tick of the target's input the sender has, or -1.</param>
-public record DropAck(uint MatchId, byte Target, int LastTick);
+public record DropAck(uint MatchId, byte Target, int LastTick) : Packet(MatchId);
 
-public record DropCommit(uint MatchId, byte Target, int DropTick);
+public record DropCommit(uint MatchId, byte Target, int DropTick) : Packet(MatchId);
 
-public record Leave(uint MatchId);
+public record Leave(uint MatchId) : Packet(MatchId);
 
 /// <summary>
 /// The wire format: one type byte, then the record's fields in order, little-endian. An input list is a
@@ -35,6 +38,9 @@ public record Leave(uint MatchId);
 /// </summary>
 public static class Packets
 {
+    /// <summary>The most inputs one packet can carry.</summary>
+    internal const int MaxInputs = 64;
+
     private const byte InputType = 1;
     private const byte DropRequestType = 2;
     private const byte DropPrepareType = 3;
@@ -44,7 +50,6 @@ public static class Packets
 
     private const int InputHeaderSize = 32;
     private const int InputSize = 4;
-    private const int MaxInputs = 64;
     private const int MaxPlayers = 8;
     private const int MaxStick = 100;
     private const Buttons SendableButtons = Buttons.Jump | Buttons.Attack;

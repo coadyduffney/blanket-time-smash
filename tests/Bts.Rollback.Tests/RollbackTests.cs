@@ -72,6 +72,21 @@ public class RollbackTests
     }
 
     [Fact]
+    public void LongFreezeAtTheLargestSettingsStaysInSync()
+    {
+        var harness = new SessionHarness(
+            players: 4, oneWayMs: 200, jitterMs: 10, loss: 2, seed: 9, inputDelay: 10, maxPrediction: 20);
+        harness.RunMs(5_000);
+        harness.Pause(1);
+        harness.RunMs(2_000);
+        Assert.Equal(StepResult.Waiting, harness.LastResult(0));
+
+        harness.Resume(1);
+        harness.RunMs(15_000);
+        harness.AssertMatchesPlainSimulation();
+    }
+
+    [Fact]
     public void WaitsAtPredictionLimit()
     {
         var harness = new SessionHarness(players: 2, oneWayMs: 50, jitterMs: 0, loss: 0, seed: 7);

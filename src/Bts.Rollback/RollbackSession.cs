@@ -20,12 +20,15 @@ public sealed class RollbackSession
 {
     /// <summary>
     /// Ticks of history kept. A peer can leave at most 2 * (MaxPrediction + InputDelay) of our inputs
-    /// unacknowledged, so the largest allowed settings need 60.
+    /// unacknowledged, so the largest allowed settings need 60. One packet must be able to carry them all.
     /// </summary>
-    private const int RingSize = 64;
+    private const int RingSize = Packets.MaxInputs;
 
     private const int MaxInputDelay = 10;
     private const int MaxMaxPrediction = 20;
+
+    /// <summary>Stays 0 until players can drop out.</summary>
+    private const byte DropEpoch = 0;
 
     private readonly SessionConfig _config;
     private readonly ITransport _transport;
@@ -42,8 +45,16 @@ public sealed class RollbackSession
     /// <summary>For each player, the last tick of our input they are known to have.</summary>
     private readonly int[] _lastAcked;
 
+    /// <summary>For each player, when their last packet was read, or null before the first.</summary>
+    private readonly long?[] _lastHeardMs;
+
     private readonly InputFrame[] _stepInputs;
+    private readonly TimeSync _timeSync;
+    private readonly DesyncDetector _desyncDetector = new();
     private int _nextToConfirm;
+
+    /// <summary>The time of the first <see cref="Update"/>.</summary>
+    private long? _startMs;
 
     public RollbackSession(SessionConfig config, ITransport transport)
     {
@@ -69,12 +80,17 @@ public sealed class RollbackSession
         _lastAcked = new int[config.PlayerCount];
         Array.Fill(_lastKnown, ConfirmedTick);
         Array.Fill(_lastAcked, ConfirmedTick);
+        _lastHeardMs = new long?[config.PlayerCount];
+        _timeSync = new TimeSync(config.PlayerCount);
     }
 
     /// <summary>The present, including predictions. Its Tick is the next one to simulate. Read only.</summary>
     public MatchState Current { get; }
 
-    /// <summary>The last tick up to which every player's input is known.</summary>
+    /// <summary>
+    /// The last tick up to which every player's input is known. This can be ahead of Current.Tick, because
+    /// the input delay means that inputs are known before the tick they take effect on.
+    /// </summary>
     public int ConfirmedTick { get; private set; }
 
     /// <summary>How many ticks the latest <see cref="Update"/> had to run again.</summary>
@@ -82,21 +98,54 @@ public sealed class RollbackSession
 
     public EndReason EndReason { get; private set; }
 
+    /// <summary>What this PC had when a mismatch was found, as readable text. Null until then.</summary>
+    public string? DesyncReport { get; private set; }
+
     /// <summary>
     /// Called once for every tick, in order, with the state before that tick once it can no longer change.
     /// The state is only valid during the call.
     /// </summary>
     internal Action<int, MatchState>? TickConfirmed { get; set; }
 
-    /// <summary>Call 60 times a second. The local input is dropped if the result is not Advanced.</summary>
+    /// <summary>
+    /// Call 60 times a second. The local input is dropped if the result is not Advanced. Keep calling for a
+    /// while after Ended, so that the others learn of a mismatch even if packets are lost.
+    /// </summary>
     public StepResult Update(InputFrame local, long nowMs)
     {
-        var firstWrongTick = ReadPackets();
+        _startMs ??= nowMs;
+        LastRollbackTicks = 0;
+        var result = Play(local, nowMs);
+        SendInputs();
+        return result;
+    }
+
+    /// <summary>
+    /// Whether a player has been quiet for too long. Ask after reading packets: a PC back from its own
+    /// freeze then finds what the others sent meanwhile, and does not blame them.
+    /// </summary>
+    internal bool IsSilent(int peer, long nowMs)
+    {
+        if (peer == _config.LocalPlayer)
+            return false;
+
+        return _lastHeardMs[peer] is { } lastHeardMs
+            ? nowMs - lastHeardMs > _config.TimeoutMs
+            : nowMs - _startMs > _config.StartGraceMs;
+    }
+
+    /// <summary>Everything an update does before sending. Does nothing once the session has ended.</summary>
+    private StepResult Play(InputFrame local, long nowMs)
+    {
+        var firstWrongTick = ReadPackets(nowMs);
+        if (EndReason != EndReason.None)
+            return StepResult.Ended;
+
         RollBackTo(firstWrongTick);
         UpdateConfirmedTick();
 
         var result = StepResult.Waiting;
-        if (Current.Tick - ConfirmedTick <= _config.MaxPrediction)
+        if (Current.Tick - ConfirmedTick <= _config.MaxPrediction && !_timeSync.ShouldSkip(Current.Tick))
         {
             ScheduleLocalInput(local);
             UpdateConfirmedTick();
@@ -105,28 +154,40 @@ public sealed class RollbackSession
         }
 
         ReportConfirmedStates();
-        SendInputs();
-        return result;
+        return EndReason == EndReason.None ? result : StepResult.Ended;
     }
 
     /// <summary>Takes in everything that has arrived. Returns the first wrongly predicted tick, or the present.</summary>
-    private int ReadPackets()
+    private int ReadPackets(long nowMs)
     {
         var firstWrongTick = Current.Tick;
-        while (_transport.TryReceive(out var peer, out var data))
+        while (EndReason == EndReason.None && _transport.TryReceive(out var peer, out var data))
         {
             if (peer < 0 || peer >= _config.PlayerCount || peer == _config.LocalPlayer)
                 continue;
             if (!Packets.TryRead(data, out var packet))
                 continue;
-            if (packet is not InputPacket input || input.MatchId != _config.MatchId)
+            if (packet is not Packet { MatchId: var matchId } || matchId != _config.MatchId)
                 continue;
 
+            _lastHeardMs[peer] = nowMs;
+            if (packet is not InputPacket input)
+                continue;
+
+            _timeSync.Record(peer, Current.Tick, input.SenderTick, input.TickAdvantage);
+            ReadChecksum(input);
             ReadAck(peer, input.AckTick);
             firstWrongTick = Math.Min(firstWrongTick, ReadInputs(peer, input));
         }
 
         return firstWrongTick;
+    }
+
+    private void ReadChecksum(InputPacket packet)
+    {
+        if (packet.ChecksumTick >= 0
+            && _desyncDetector.RecordRemote(packet.ChecksumTick, packet.Checksum, packet.DropEpoch))
+            EndWithDesync();
     }
 
     private void ReadAck(int peer, int ackTick)
@@ -219,13 +280,27 @@ public sealed class RollbackSession
     {
         // The state before a tick is final once every earlier input is known.
         var last = Math.Min(Current.Tick, ConfirmedTick + 1);
-        if (TickConfirmed is { } report)
+        for (; _nextToConfirm <= last; _nextToConfirm++)
         {
-            for (var tick = _nextToConfirm; tick <= last; tick++)
-                report(tick, tick == Current.Tick ? Current : _states[tick % RingSize]);
+            var tick = _nextToConfirm;
+            var state = tick == Current.Tick ? Current : _states[tick % RingSize];
+            TickConfirmed?.Invoke(tick, state);
+            if (tick > 0 && tick % DesyncDetector.IntervalTicks == 0)
+                RecordChecksum(state);
         }
+    }
 
-        _nextToConfirm = last + 1;
+    private void RecordChecksum(MatchState state)
+    {
+        _desyncDetector.KeepState(state);
+        if (_desyncDetector.RecordLocal(state.Tick, state.Checksum(), DropEpoch))
+            EndWithDesync();
+    }
+
+    private void EndWithDesync()
+    {
+        EndReason = EndReason.Desync;
+        DesyncReport = _desyncDetector.Report(_config.MatchId);
     }
 
     /// <summary>Sends each peer every input they have not acknowledged, so a lost packet needs no resend.</summary>
@@ -233,6 +308,7 @@ public sealed class RollbackSession
     {
         var local = _config.LocalPlayer;
         var end = _lastKnown[local] + 1;
+        var (checksumTick, checksum) = _desyncDetector.Latest;
         for (var peer = 0; peer < _config.PlayerCount; peer++)
         {
             if (peer == local)
@@ -248,10 +324,10 @@ public sealed class RollbackSession
                 _config.MatchId,
                 SenderTick: Current.Tick,
                 AckTick: _lastKnown[peer],
-                TickAdvantage: 0,
-                DropEpoch: 0,
-                ChecksumTick: -1,
-                Checksum: 0,
+                _timeSync.AdvantageOver(peer, Current.Tick),
+                DropEpoch,
+                checksumTick,
+                checksum,
                 firstTick,
                 inputs);
             _transport.Send(peer, Packets.Write(packet), reliable: false);

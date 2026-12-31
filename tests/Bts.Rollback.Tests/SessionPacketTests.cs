@@ -18,9 +18,12 @@ public class SessionPacketTests
 
     private StepResult Update(InputFrame local = default) => _session.Update(local, _network.NowMs);
 
+    /// <summary>Sends inputs from a peer that is exactly level with the session, so that pace never matters.</summary>
     private void Deliver(int firstTick, InputFrame[] inputs, int ack = -1, int from = 1) =>
-        _network.For(from).Send(
-            0, Packets.Write(new InputPacket(MatchId, 0, ack, 0, 0, -1, 0, firstTick, inputs)), reliable: true);
+        Deliver(new InputPacket(MatchId, _session.Current.Tick, ack, 0, 0, -1, 0, firstTick, inputs), from);
+
+    private void Deliver(object packet, int from = 1) =>
+        _network.For(from).Send(0, Packets.Write(packet), reliable: true);
 
     /// <summary>The newest packet the session sent to player 1.</summary>
     private InputPacket LastSent()
@@ -66,6 +69,36 @@ public class SessionPacketTests
         for (var i = 0; i < 100; i++)
             session.Update(Left, i);
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+
+    [Fact]
+    public void RollingBackAllocatesNothingExtra()
+    {
+        // Packets themselves allocate, so an update that rolls back is compared with one that does not.
+        for (var i = 0; i < 6; i++)
+            Update();
+
+        long? plain = null;
+        var rollbacks = 0;
+        for (var i = 0; i < 200; i++)
+        {
+            // Each input lasts two ticks, so every other packet proves the prediction wrong.
+            var tick = _session.ConfirmedTick + 1;
+            Deliver(tick, [tick / 2 % 2 == 0 ? Right : Left], ack: tick);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Equal(StepResult.Advanced, Update());
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            LastSent();
+            if (i < 100)
+                continue;
+
+            if (_session.LastRollbackTicks > 0)
+                rollbacks++;
+            plain ??= allocated;
+            Assert.Equal(plain, allocated);
+        }
+
+        Assert.Equal(50, rollbacks);
     }
 
     [Fact]
@@ -197,6 +230,79 @@ public class SessionPacketTests
 
         Assert.Equal(StepResult.Advanced, Update());
         Assert.Equal(1, _session.ConfirmedTick);
+    }
+
+    [Fact]
+    public void SendsHowFarAheadItIs()
+    {
+        Update();
+        Assert.Equal(0, LastSent().TickAdvantage);
+
+        // The older packet arrives last and must not count.
+        Deliver(new InputPacket(MatchId, SenderTick: 5, -1, 0, 0, -1, 0, 2, []));
+        Deliver(new InputPacket(MatchId, SenderTick: 4, -1, 0, 0, -1, 0, 2, []));
+        Update();
+        var sent = LastSent();
+        Assert.Equal(2, sent.SenderTick);
+        Assert.Equal(-3, sent.TickAdvantage);
+    }
+
+    [Fact]
+    public void SkippingATickStillSendsButDropsTheLocalInput()
+    {
+        for (var i = 0; i < 4; i++)
+            Update(Right);
+        LastSent();
+
+        // Four ticks ahead by our count and level by theirs is a lead of two.
+        Deliver(new InputPacket(MatchId, SenderTick: 0, -1, TickAdvantage: 0, 0, -1, 0, 2, []));
+        Assert.Equal(StepResult.Waiting, Update(Left));
+        Assert.Equal(4, _session.Current.Tick);
+        Assert.Equal(Enumerable.Repeat(Right, 4), LastSent().Inputs);
+
+        Assert.Equal(StepResult.Advanced, Update(Right));
+    }
+
+    [Fact]
+    public void SilenceBeforeFirstContactIsAllowedForTheGracePeriod()
+    {
+        Assert.False(_session.IsSilent(1, 1_000_000));
+        _session.Update(default, 5_000);
+
+        Assert.False(_session.IsSilent(1, 20_000));
+        Assert.True(_session.IsSilent(1, 20_001));
+        Assert.False(_session.IsSilent(0, 1_000_000));
+    }
+
+    [Fact]
+    public void SilenceAfterFirstContactIsAllowedForTheTimeout()
+    {
+        _session.Update(default, 5_000);
+        Deliver(2, [Right]);
+        _session.Update(default, 6_000);
+        Assert.False(_session.IsSilent(1, 9_000));
+        Assert.True(_session.IsSilent(1, 9_001));
+
+        // Any kind of packet counts, but not junk or one from another match.
+        Deliver(new Leave(MatchId));
+        _session.Update(default, 8_000);
+        Deliver(new Leave(MatchId + 1));
+        _network.For(1).Send(0, new byte[] { 1, 2, 3 }, reliable: true);
+        _session.Update(default, 10_000);
+        Assert.False(_session.IsSilent(1, 11_000));
+        Assert.True(_session.IsSilent(1, 11_001));
+    }
+
+    [Fact]
+    public void OwnFreezeDoesNotMakeOthersSilent()
+    {
+        Deliver(2, [Right]);
+        _session.Update(default, 0);
+
+        // This arrived during the freeze and is only read now.
+        Deliver(3, [Right]);
+        _session.Update(default, 10_000);
+        Assert.False(_session.IsSilent(1, 10_000));
     }
 
     [Fact]
