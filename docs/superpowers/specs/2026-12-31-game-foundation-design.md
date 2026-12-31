@@ -1,0 +1,188 @@
+# Blanket Time Smash: foundation design
+
+Status: draft, awaiting approval.
+
+Labels: **[Decided]** was stated or agreed in conversation. **[Call]** is the designer's choice and can be changed.
+
+## Intent
+
+A Super Smash Bros. Melee-style platform fighter whose fighters, stages and moves are a group of friends and their in-jokes. It is "friendslop": silly on the surface, made for laughing together on voice chat. The fighting underneath should be crisp, because the jokes land better when the hits do.
+
+The foundation comes first. After it, adding a friend, move or stage should be mostly art and numbers.
+
+Examples from the owner:
+
+- **Meatball with Glasses:** a literal meatball wearing glasses, with a move called "Binoclard Bash".
+- Another character whose special is running you over in a Chinese EV.
+
+## Goals
+
+- [Decided] Online play, each person on their own PC. About 4 players in a typical match.
+- [Decided] A larger battle mode. Target is 8 players.
+- [Decided] Melee is the reference for movement and hits, with the owner's own twist.
+- [Decided] Built in Godot with rollback online play.
+- [Decided] Connect through Steam. Everyone in the group has Steam on Windows.
+- New content is cheap to add.
+
+**Done means:** 4 friends join by code from their own PCs, pick characters, play a full match that feels good, and rematch without restarting. An 8-player match also holds up.
+
+## Non-goals for this version
+
+Items, computer opponents (beyond a practice dummy), story mode, teams, rankings, accounts, matchmaking with strangers, replays, rejoining a match in progress, several players on one PC, moving stages, phones, consoles, selling the game.
+
+## Anti-goals
+
+- Controls that feel floaty or late. That fails even if every feature works.
+- A new friend taking weeks to add.
+- Players needing to change router settings.
+- Nintendo characters, art, names or sound. The style is the reference; the content is ours.
+
+## Approaches considered
+
+| Approach | Trade-off |
+|---|---|
+| **Godot + rollback (picked)** | Own actions respond almost instantly. Requires our own movement and hit rules that give identical results on every PC. |
+| Godot + host in charge | Simpler and more forgiving, but the host has an advantage and hits can look wrong to others, increasingly so with 8. |
+| Unity + Photon Quantum | Rollback comes ready-made, but ties the game to a company's service and a heavier engine. |
+
+The owner picked Godot + rollback because Melee-style play depends on responsiveness.
+
+## Technology
+
+- [Call] Godot 4.7 **.NET build** and C#. Rollback re-runs several ticks within one frame, so speed matters. The PC currently has the standard Godot 4.7.2 build, which cannot run C#, and no .NET SDK was listed. Both the .NET build and .NET SDK 8 or later are needed.
+- [Call] Steam lobbies and Steam's relayed peer-to-peer connections. The C# Steam library is left to the builder.
+- [Call] During development, use Valve's public test app ID (480). A game-specific ID needs a paid Steam developer registration. Do not buy one without asking the owner.
+
+## Architecture
+
+Four parts with strict boundaries:
+
+1. **Simulation.** A plain C# library with no Godot dependency. Given a match state and every player's input for one tick, it produces the next state. It holds all rules: movement, collision, hits, damage, lives.
+2. **Rollback session.** Collects inputs, predicts missing ones, saves and restores states, and re-runs ticks when a prediction was wrong. Knows nothing about Steam.
+3. **Transport.** Sends and receives bytes. Two versions: Steam, and an in-memory one with fake delay and packet loss for tests.
+4. **Presentation.** The Godot project: drawing, animation, camera, sound, menus, reading controllers. It reads the simulation state and never changes it.
+
+### Simulation rules
+
+- Fixed 60 ticks per second.
+- Fixed-point or integer maths only. No floating point, engine physics, wall-clock time, or unordered collection iteration.
+- Randomness comes from a seed stored in the match state.
+- The whole state can be copied quickly and checksummed. Spawned objects live in fixed-size pools.
+- Player count is a setting from 1 to 8. Nothing assumes 4.
+
+### Rollback rules
+
+- [Call] Each PC sends inputs to every other PC, and packets repeat recent unacknowledged inputs so a lost packet does not stall play.
+- [Call] Missing inputs are predicted by repeating the player's last known input.
+- [Call] Start with 2 ticks of input delay and at most 8 ticks of prediction. Beyond that, the match pauses briefly to let the late player catch up. Both values are adjustable.
+- PCs regularly compare checksums of confirmed ticks. On a mismatch, end the match with a clear message and save logs for debugging.
+- Sound and visual effects have stable IDs, so a re-run tick does not play them twice.
+- [Call] If a player drops out, all PCs agree on the tick, that fighter is removed, and the match continues. This includes the host. Steam then assigns a new lobby owner.
+- [Call] Joining requires the same game version and content. A mismatch shows "you need the latest version".
+
+Evaluate existing Godot rollback add-ons briefly. Default to our own session layer unless one meets all the rules above.
+
+## Gameplay
+
+### Match
+
+- Free-for-all. Damage is a percentage, higher damage means more knockback, and crossing the boundary around the stage costs a life. Last one standing wins.
+- [Call] 4 lives and 8 minutes for up to 4 players; 2 lives and 8 minutes for 5 to 8. The host can change both.
+- [Call] At time-out, most lives wins, then lowest damage. If still tied, it is a draw.
+- [Call] Fighters return on a platform above the stage with 2 seconds of invulnerability.
+- Eliminated players keep watching.
+
+### Movement
+
+Walk, dash, run, crouch, short and full hop, double jump, air control, fast fall, dropping through platforms, ledge grab and ledge options, air dodge with wavedashing, and a helpless fall after recovery specials.
+
+[Call] No L-cancelling. Aerial attacks simply have reasonable landing recovery.
+
+### Combat
+
+- Knockback grows with damage and is affected by weight. Hits have a brief freeze, stun and influenceable launch angle.
+- Shield that shrinks and can break, spot dodge, rolls, grab, pummel, throws, and teching (recovering on landing).
+- Repeating a move weakens it slightly, as in Melee.
+
+### Move slots
+
+- Ground: jab, dash attack, three tilts, three chargeable smash attacks.
+- Air: neutral, forward, back, up, down.
+- Specials: neutral, side, up, down.
+- Grab, pummel and four throws.
+
+[Call] **A shared base moveset fills every slot.** A new character must supply only a look, basic stats and four specials. Any other slot can be replaced when there is a good joke for it. Without this, each friend would need more than 20 custom moves.
+
+### Controls
+
+Controllers and keyboard are both supported, with rebinding. [Call] Provide attack, special, jump, shield, grab and a smash-attack stick or its key equivalent. Jumping by pushing up is optional and off by default.
+
+## Content system
+
+Each character is one folder: cutout art, puppet rig and animations, sounds, and a data file with stats and moves. Stages work the same way, with data for platforms, ledges, spawn points, boundaries and camera limits.
+
+- A move is a timeline of reusable pieces: hit area, lunge or movement, projectile, summoned moving object, grab, invulnerability, sound and effect cues.
+- Gameplay timing and hit areas come from data, never from animation.
+- Very odd moves may use custom C# inside the simulation, following the same rules.
+- Files are checked on load, with errors naming the file and field.
+- Data edits reload in practice mode without rebuilding the game. Reloading is disabled online.
+- [Call] Friends contribute drawings, photos and voice clips; the owner and Claude assemble them. No character editor in this version.
+- A short written guide explains adding a character.
+
+[Call] Art is 2D cutout pieces moved like paper puppets. This was the recommended option; the owner agreed with the proposals in general but did not name it specifically, so confirm at approval.
+
+## First content
+
+Placeholder art is fine. All unnamed moves are [Call] placeholders for the owner to rename or replace.
+
+- **Meatball with Glasses:** heavy and round. Side special: Binoclard Bash, a lunging headbutt. Others: throw a small meatball, a bouncing upward recovery, and a downward slam.
+- **The Driver (temporary name):** average weight. Side special: the EV drives across the stage and launches opponents. Others: honk (short-range push), an airbag launch for recovery, and dropping a traffic cone. Only one EV per driver at a time.
+- **Standard stage:** a main platform with three smaller ones.
+- **Big stage:** wider, for 8 players, with more platforms and safe spawn spacing.
+
+## Screens
+
+- **Main menu:** Host, Join, Practice, Settings, Quit.
+- **Lobby:** join code, player list, character choice, ready status and connection quality. The host picks the stage and rules. Duplicate characters are allowed with different colour tints.
+- **Match:** damage and lives for each player along the bottom, name tags, and off-screen markers. The camera keeps living fighters in view within the stage's limits.
+- **Results:** placement, then rematch or return to lobby.
+- **Practice:** choose characters and stage, 1 to 7 dummies, set damage, reset, show hit areas, step frame by frame.
+- **Errors:** plain messages for Steam not running, wrong code, full lobby, version mismatch and lost connection.
+
+[Call] The code is a short code found through Steam lobby data. Steam friend invites are a bonus if they work under the test ID.
+
+## Branding
+
+[Decided] The owner supplied the "Blanket Time" logo: `blanket-time-logo.png` (dark background) and `bt-logo-no-bg.png` (transparent), both 1024 x 1024.
+
+[Call] The transparent logo appears on the main menu. The dark one is the startup splash. The window and program icon is the hooded figure and clock without the lettering, since text is unreadable at icon size. Menus take their colours from the logo: near-black `#101416`, orange `#D97B29`, cream `#D2C9AD`. The orange is matched by eye.
+
+## Build order
+
+1. **Online test.** Eight plain boxes move and hit each other over Steam. Pass when:
+   - simulated 8-player matches with 100 ms round trips and 2% packet loss run for 10 minutes with identical checksums;
+   - re-running 8 ticks with 8 fighters fits comfortably inside one 60 fps frame on the owner's PC;
+   - the owner and at least one friend connect over the internet by code with no router changes. Repeat with as many friends as are available.
+2. **Movement** in practice mode, tuned until the owner likes the feel.
+3. **Fighting** with the base moveset.
+4. **Two characters** and the content system.
+5. **Two stages** and the 8-player camera.
+6. **Menus, lobby, results, packaging** and a full group playtest.
+
+Online play must keep working at the end of every stage.
+
+If the online test fails: with 8 players, first add input delay, then ask the owner about a lower cap. If Steam's test ID is unsuitable, ask the owner to choose between a paid ID and a small relay server.
+
+## Testing
+
+- Automated tests for simulation rules and content files.
+- Matches with random inputs, forced rollbacks and fake bad connections, comparing checksums.
+- Real playtests for feel, starting with the movement stage.
+
+## Distribution
+
+[Call] A zipped Windows build shared directly with friends. Everyone needs the same version. No installer or automatic updates.
+
+## Left to the builder
+
+Library choices, file formats, fixed-point precision, collision shapes, state layout, exact tuning numbers, menu styling and temporary art and sounds.
