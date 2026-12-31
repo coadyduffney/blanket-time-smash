@@ -8,4 +8,8 @@
     <ProjectReference Include="..\Bts.Sim\Bts.Sim.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bts.Rollback.Tests" />
+  </ItemGroup>
+
 </Project>
