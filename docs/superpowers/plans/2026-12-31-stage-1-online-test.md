@@ -47,6 +47,7 @@ tools/Bts.Bench/    Program.cs
 game/               project.godot  Bts.Game.csproj  Main.tscn  Main.cs  BoxArena.cs  LocalInput.cs
                     DebugOverlay.cs  steam/SteamService.cs  steam/SteamLobby.cs  steam/SteamTransport.cs
                     branding/logo.png  branding/splash.png  branding/icon.png  branding/icon.ico
+                    branding/ink-dab.png  branding/Bevan-Regular.ttf  branding/Bevan-OFL.txt
 ```
 
 ---
@@ -297,13 +298,18 @@ public void MatchContinuesAfterDrop(int dropped)       // 4 players, 50 ms, 2% l
 - `Main.StartMatch(SessionConfig config, ITransport transport, IReadOnlyList<string> names)`
 
 - [ ] **Step 1:** Create the project with `Godot.NET.Sdk/4.7.2`, assembly name `Bts.Game`, and `dotnet/project/solution_directory="../"`. Physics runs at 60 ticks; window is 1280 x 720 and resizable; title is `Blanket Time Smash`. Add the project to the solution.
-- [ ] **Step 2: Add the branding.** Copy `bt-logo-no-bg.png` to `logo.png` and `blanket-time-logo.png` to `splash.png`. Make `icon.png` (256 x 256, transparent) from the figure and clock in the transparent logo, roughly x 175 to 850 and y 30 to 590, centred without stretching or lettering. Make `icon.ico` with 16, 32, 48 and 256 sizes. Set the splash background to `#101416`. Look at the icon at 32 pixels before accepting it.
-- [ ] **Step 3: Build the menu.** Logo above `Host`, `Join` with a code box, `Offline test` and `Quit`. Background `#101416`, buttons `#D97B29`, text `#D2C9AD`. Host and Join stay disabled until Task 9.
+- [ ] **Step 2: Add the branding.** Copy `blanket-time-smash-logo.png` to `logo.png`, `blanket-time-smash-logo-dark.png` to `splash.png` and `docs/superpowers/mockups/art/ink-dab.png` to `ink-dab.png`. Ask the owner before downloading the Bevan font and its licence from Google Fonts; until then use the default font. Make `icon.png` (256 x 256, transparent) from the figure and clock in `bt-logo-no-bg.png`, roughly x 175 to 850 and y 30 to 590, centred without stretching or lettering. Make `icon.ico` with 16, 32, 48 and 256 sizes. Set the splash background to `#101416` and show the whole splash image without stretching. Look at the icon at 32 pixels before accepting it.
+- [ ] **Step 3: Build the menu.** Match `docs/superpowers/mockups/screens/s1menu.png`; open `docs/superpowers/mockups/index.html#s1menu` in a browser to see it move. Positions are for 1280 x 720 and scale with the window.
+  - Background: diagonal gradient `#E58036`, `#D96A28`, `#C0531B` from top left to bottom right. Near-black `#101416` above a line from (0, 132) to (865, 0), and below a line from (0, 672) to (1280, 632).
+  - Title: `logo.png` 827 wide with its top left at (-50, 6). The ink runs off the left edge on purpose.
+  - Items: `Host`, `Join` with a code box, `Offline test` and `Quit`, stacked from (800, 190), tilted 3 degrees upward to the right, Bevan at 54 px in `#101416`. The code box is `#F3ECD8`.
+  - The selected item turns white on `ink-dab.png`. Mouse, arrow keys and controller all move the selection; Enter or the bottom face button activates it.
+  - Host and Join are faded and skipped by the selection until Task 9, so `Offline test` starts selected.
 - [ ] **Step 4: Implement input.** Keyboard: A/D or arrows move, Space jumps, J attacks. Controller: left stick with a 20% dead zone, bottom face button jumps, left face button attacks. No input is read while the window is unfocused.
 - [ ] **Step 5: Implement the offline test.** The local player plus 7 bots with seeded random inputs, each with its own `RollbackSession` on a `LoopbackNetwork` at 50 ms, 10 ms jitter and 2% loss. Call `Update` from `_PhysicsProcess`.
 - [ ] **Step 6: Draw it.** Eight distinct colours, name and damage above each box, the attack area while active, the floor, and a camera showing the whole boundary. F3 toggles the overlay: tick, confirmed tick, rollback ticks, waiting count, checksum status, frame time. If waiting lasts over half a second, show `Waiting for <name>...`. When a session ends, show the reason and a button back to the menu. Esc leaves the match.
-- [ ] **Step 7: Verify.** `dotnet build` has no warnings. Run the game, play the offline test for 2 minutes, and check that boxes move, jump, hit and respawn, checksums show OK, frame time stays under 16.6 ms, and your own box responds without visible jumping. Save a menu and a match screenshot for the owner.
-- [ ] **Step 8:** Commit `feat: add playable offline box test`.
+- [ ] **Step 7: Verify.** `dotnet build` has no warnings. Run the game, play the offline test for 2 minutes, and check that boxes move, jump, hit and respawn, checksums show OK, frame time stays under 16.6 ms, and your own box responds without visible jumping. Compare the menu at 1280 x 720 with `s1menu.png`, and check it at 1920 x 1080. Save a menu and a match screenshot for the owner.
+- [ ] **Step 8:** Commit `feat: add playable offline box test`, including both `blanket-time-smash-logo*.png` files and `docs/superpowers/mockups/` if they are not committed yet.
 
 ---
 

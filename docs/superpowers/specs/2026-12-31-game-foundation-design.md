@@ -153,9 +153,24 @@ Placeholder art is fine. All unnamed moves are [Call] placeholders for the owner
 
 ## Branding
 
-[Decided] The owner supplied the "Blanket Time" logo: `blanket-time-logo.png` (dark background) and `bt-logo-no-bg.png` (transparent), both 1024 x 1024.
+[Decided] The game's logo combines the owner's "Blanket Time" badge with "Smash" on an ink splat. Two transparent versions, both 1412 x 1164:
 
-[Call] The transparent logo appears on the main menu. The dark one is the startup splash. The window and program icon is the hooded figure and clock without the lettering, since text is unreadable at icon size. Menus take their colours from the logo: near-black `#101416`, orange `#D97B29`, cream `#D2C9AD`. The orange is matched by eye.
+- `blanket-time-smash-logo.png`: black splat, for orange and light backgrounds. Used on the main menu.
+- `blanket-time-smash-logo-dark.png`: orange splat, for near-black backgrounds. Used on the startup splash. Never place it on the menu orange, where the splat disappears.
+
+The original badge files, `blanket-time-logo.png` and `bt-logo-no-bg.png`, stay as sources.
+
+[Call] The window and program icon is the hooded figure and clock without the lettering, since text is unreadable at icon size.
+
+[Decided] Main menu: the logo fills the left side as the title, with the menu items on the right. The background is burnt orange, shading from `#E58036` through `#D96A28` to `#C0531B`, with slanted near-black areas at the top and bottom. No photos of people.
+
+[Call] Shared menu style:
+
+- Colours: near-black `#101416`, menu orange `#D96A28`, logo orange `#D97B29` for small accents, cream `#D2C9AD`.
+- Lettering: Bevan for titles, menu items and numbers; Verdana for everything else.
+- The selected item sits on an ink splat: white text on black ink over orange, near-black text on orange ink over near-black.
+
+[Call] `docs/superpowers/mockups/index.html` shows every screen in this style, with stills in `docs/superpowers/mockups/screens/`. Follow it for layout and look. Its player names and fighter drawings are placeholders. Where it differs from this spec on behaviour, this spec wins.
 
 ## Build order
 
@@ -185,4 +200,4 @@ If the online test fails: with 8 players, first add input delay, then ask the ow
 
 ## Left to the builder
 
-Library choices, file formats, fixed-point precision, collision shapes, state layout, exact tuning numbers, menu styling and temporary art and sounds.
+Library choices, file formats, fixed-point precision, collision shapes, state layout, exact tuning numbers, menu details not covered under Branding, and temporary art and sounds.
