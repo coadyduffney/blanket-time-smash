@@ -4,6 +4,10 @@ public class FixTests
 {
     [Fact] public void MultipliesFractions() => Assert.Equal(Fix.Ratio(3, 4), Fix.Ratio(3, 2) * Fix.Ratio(1, 2));
     [Fact] public void DividesNegatives() => Assert.Equal(Fix.Ratio(-5, 2), Fix.FromInt(-5) / Fix.FromInt(2));
+    [Fact] public void InexactNegativeMultiplyRoundsDown() =>
+        Assert.Equal(-1, (Fix.FromRaw(-1) * Fix.Ratio(1, 2)).Raw);
+    [Fact] public void InexactNegativeDivideRoundsTowardZero() =>
+        Assert.Equal(-21845, (Fix.FromInt(-1) / Fix.FromInt(3)).Raw);
     [Fact] public void FloorsNegatives() => Assert.Equal(-2, Fix.Ratio(-3, 2).ToIntFloor());
     [Fact] public void LargeStageValuesDoNotOverflow() =>
         Assert.Equal(Fix.FromInt(25_000_000), Fix.FromInt(5000) * Fix.FromInt(5000));

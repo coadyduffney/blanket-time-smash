@@ -1,0 +1,93 @@
+namespace Bts.Sim;
+
+/// <summary>The whole state of a match. Rollback saves, restores and compares it.</summary>
+public sealed class MatchState
+{
+    public int Tick;
+
+    /// <summary>Random number state. Nothing draws from it yet.</summary>
+    public uint Rng;
+
+    public int PlayerCount;
+
+    /// <summary>One slot per possible player. Slots from <see cref="PlayerCount"/> up are inactive.</summary>
+    public readonly BoxFighter[] Fighters = new BoxFighter[BoxRules.MaxPlayers];
+
+    private MatchState() { }
+
+    public static MatchState Create(int playerCount, uint seed)
+    {
+        if (playerCount < 1 || playerCount > BoxRules.MaxPlayers)
+            throw new ArgumentOutOfRangeException(nameof(playerCount));
+
+        var state = new MatchState { PlayerCount = playerCount, Rng = seed };
+        for (int i = 0; i < playerCount; i++)
+        {
+            ref BoxFighter fighter = ref state.Fighters[i];
+            fighter.Active = true;
+            state.PlaceAtSpawn(i);
+        }
+        return state;
+    }
+
+    /// <summary>Puts a fighter on its spawn point, standing still and facing the centre.</summary>
+    internal void PlaceAtSpawn(int slot)
+    {
+        // Dividing a value that is symmetric about zero keeps the two sides exact mirrors.
+        Fix x = PlayerCount == 1
+            ? default
+            : Fix.Ratio(BoxRules.SpawnHalfWidth * (2 * slot - (PlayerCount - 1)), PlayerCount - 1);
+
+        ref BoxFighter fighter = ref Fighters[slot];
+        fighter.Pos = new FixVec2(x, default);
+        fighter.Vel = default;
+        fighter.Facing = (sbyte)(x <= default(Fix) ? 1 : -1);
+        fighter.Grounded = true;
+    }
+
+    /// <summary>Overwrites this state with another. Allocates nothing.</summary>
+    public void CopyFrom(MatchState other)
+    {
+        Tick = other.Tick;
+        Rng = other.Rng;
+        PlayerCount = other.PlayerCount;
+        Array.Copy(other.Fighters, Fighters, Fighters.Length);
+    }
+
+    /// <summary>64-bit FNV-1a over every field, for comparing states between PCs.</summary>
+    public ulong Checksum()
+    {
+        ulong hash = 14695981039346656037;
+        Add(ref hash, Tick);
+        Add(ref hash, Rng);
+        Add(ref hash, PlayerCount);
+        foreach (ref readonly BoxFighter fighter in Fighters.AsSpan())
+        {
+            Add(ref hash, fighter.Pos.X.Raw);
+            Add(ref hash, fighter.Pos.Y.Raw);
+            Add(ref hash, fighter.Vel.X.Raw);
+            Add(ref hash, fighter.Vel.Y.Raw);
+            Add(ref hash, fighter.Facing);
+            Add(ref hash, fighter.Active ? 1 : 0);
+            Add(ref hash, fighter.Grounded ? 1 : 0);
+            Add(ref hash, fighter.JumpHeld ? 1 : 0);
+            Add(ref hash, fighter.AttackHeld ? 1 : 0);
+            Add(ref hash, fighter.AttackTicks);
+            Add(ref hash, fighter.HitstunTicks);
+            Add(ref hash, fighter.Damage);
+            Add(ref hash, fighter.Falls);
+            Add(ref hash, fighter.HitMask);
+        }
+        return hash;
+    }
+
+    /// <summary>Hashes a value as eight bytes, lowest first.</summary>
+    private static void Add(ref ulong hash, long value)
+    {
+        for (int shift = 0; shift < 64; shift += 8)
+        {
+            hash ^= (byte)(value >> shift);
+            hash *= 1099511628211;
+        }
+    }
+}
