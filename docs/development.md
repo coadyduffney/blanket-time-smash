@@ -1,0 +1,105 @@
+# Development setup
+
+How to get from a fresh clone to a running game. Commands are for PowerShell on Windows, run from the repository's top folder.
+
+## Tech stack
+
+| What | Version | Used for |
+|---|---|---|
+| C# on .NET | `net8.0`, SDK 8 or later | All code |
+| Godot, .NET build | 4.7.2 exactly | Drawing, sound, input, export |
+| Steamworks.NET | 2025.165.0, in `lib/steam` | Lobbies and connections through Steam |
+| xUnit | 2.9.3, from NuGet | Tests |
+| Python | 3 (3.12 is known to work), no packages needed | Music, sounds, packaging |
+| Blender | 4.2 or later | Rendering fighters, nothing else |
+
+The simulation, rollback and lobby code are our own. There is no database, server or web service: players connect through Steam.
+
+## What to install
+
+1. [.NET SDK](https://dotnet.microsoft.com/download) 8 or later.
+2. [Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/), the **.NET** build. The standard build cannot run C#, and saving the project with it changes `project.godot`. Put its folder on your `PATH`; the commands below use its usual file names.
+3. Python 3.
+4. Steam, to play online. Not needed for anything else.
+5. Blender, only if you change how a fighter looks or moves.
+
+Development happens on Windows. The finished game also runs on Linux, and the project is set up to build there, but developing on Linux has not been tried.
+
+## First run
+
+```powershell
+git clone https://github.com/coadyduffney/blanket-time-smash.git
+cd blanket-time-smash
+dotnet build BlanketTimeSmash.sln
+python tools/make_music.py
+Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --import
+Godot_v4.7.2-stable_mono_win64.exe --path game
+```
+
+- `make_music.py` takes about 5 minutes and is only needed once. Without it the game has no music.
+- `--import` prepares pictures and sounds. Repeat it after adding or changing any.
+- After changing C# code, run `dotnet build` again before starting the game.
+
+### The sounds that are not in git
+
+Six sounds come from a pack whose licence forbids sharing them apart from the game, so a fresh clone is silent for hits, menus and match results, and logs "There is no sound called ...". Everything else works. To get them:
+
+1. Download [Sound FX Starter Pack Vol. 1](https://store.godotengine.org/asset/ovani-sound/sound-fx-starter-pack-vol/) by Ovani Sound.
+2. Unzip its contents into `assets/sfx-packs/ovani-starter-1/`.
+3. Run `python tools/import_pack_sounds.py`, then `--import` as above.
+
+Never commit these sounds. `.gitignore` leaves them out.
+
+## Test
+
+```powershell
+dotnet test BlanketTimeSmash.sln
+```
+
+This takes a few minutes. While working, run one project or class:
+
+```powershell
+dotnet test tests/Bts.Sim.Tests --filter "FullyQualifiedName~MossTests"
+```
+
+| Project | Covers |
+|---|---|
+| `Bts.Sim.Tests` | Fixed-point maths, movement, combat, every fighter, bots, and whether the sprites match the moves |
+| `Bts.Rollback.Tests` | Prediction, lost and late packets, desyncs, players dropping out |
+| `Bts.Lobby.Tests` | Join codes, lobby messages, hosting, joining, leaving |
+
+Drawing, sound, controllers and Steam have no automatic tests. Try those in the game.
+
+## Try online play on one PC
+
+Steam allows one copy per account, so there is a local mode. Start the game two or more times like this, and the copies find each other, up to 8:
+
+```powershell
+Godot_v4.7.2-stable_mono_win64.exe --path game -- --local
+```
+
+`--local=50` also delays everything by 50 ms. Real Steam play needs two PCs with two accounts.
+
+In a match, F3 shows ping, rollbacks and whether the checksums agree.
+
+## Tools
+
+| Command | Does |
+|---|---|
+| `python tools/make_music.py [track ...]` | Writes the music to `game/music`. Not in git. |
+| `python tools/make_sounds.py` | Writes the generated sounds to `game/sounds`. |
+| `python tools/import_pack_sounds.py` | Copies the pack's sounds to `game/sounds`. |
+| `python tools/render_sprites.py <fighter>` | Renders a fighter from `art/fighters` to `game/fighters`. |
+| `python tools/check_docs.py` | Checks links, file names and version numbers in the docs. |
+| `python tools/package.py` | Tests, exports and packages a release. See [Releasing](releasing.md). |
+
+## When something goes wrong
+
+| Problem | Likely cause |
+|---|---|
+| Godot cannot find the C# classes, or runs old code | Run `dotnet build BlanketTimeSmash.sln`, and check that it is the .NET build of Godot. |
+| Missing pictures or sounds | Run the `--import` command. |
+| `project.godot` changed by itself | It was saved by the standard build or another version of Godot. Undo it. |
+| "Steam isn't running" | Start Steam and sign in. |
+| Players cannot join each other | Their builds differ. Everyone needs the same version. |
+| "The match had to stop" | The PCs disagreed about the match. The game's log has the details: `%APPDATA%\Godot\app_userdata\Blanket Time Smash\logs` on Windows, `~/.local/share/godot/app_userdata/Blanket Time Smash/logs` on Linux. Compare the logs of both players. |

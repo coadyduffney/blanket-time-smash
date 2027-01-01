@@ -303,7 +303,7 @@ def main():
             print(f"rendered {name}: {len(animation['ticks'])} frames", flush=True)
 
     if arguments.preview:
-        save(draw_preview(images, offsets, frames), arguments.preview)
+        save(draw_preview(images, offsets, frames), str(pathlib.Path(arguments.preview).resolve()))
         return
     sheet, places = pack(images)
 

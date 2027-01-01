@@ -1,0 +1,21 @@
+# Adding a fighter
+
+Every fighter starts out with all of John's moves. A new one needs a body, a look and its own specials; any other move can be replaced too. Moss Guy is a good example to copy.
+
+1. **Design.** Write down the look, the feel and the four specials, like [Moss Guy's design](superpowers/specs/2027-01-01-moss-guy-design.md).
+2. **Kind and body.** In `src/Bts.Sim/Kinds.cs`, add the fighter to the end of `FighterKind` and its body to the end of `Bodies`. The order must match.
+3. **Moves.** Add `src/Bts.Sim/Content/<name>-moves.json` with only the moves that differ from `base-moves.json`, and load it at the end of `All` in `src/Bts.Sim/Moves.cs`. Times are in ticks, 60 a second, and lengths in units. A special can combine hit areas, rushes, things that are thrown, puddles, charges, slams, healing and vines. The records at the top of `Moves.cs` explain each. Prefer a new general piece over code that checks for one fighter.
+4. **Model and animations.** Add `art/fighters/<name>/model.py` and `animations.py`. They are Python scripts that build and pose the model in Blender. Paint what should take the player's colour in pure green.
+5. **Render.** Look at a few animations first, then render everything. The Blender file for looking around in goes to `build/fighters`.
+
+   ```powershell
+   python tools/render_sprites.py <name> --only idle jab --preview build/preview.png
+   python tools/render_sprites.py <name>
+   ```
+
+6. **Select screen.** Add a line to `game/Roster.cs`. The ID is the folder's name.
+7. **Effects and sounds.** If a special needs its own, see `game/BoxArena.cs`, `game/ImpactEffects.cs` and `game/MatchSounds.cs`.
+8. **Import, build and test.** Run Godot's `--import`, so that the `.import` files exist, and commit them with the pictures. Add tests like `tests/Bts.Sim.Tests/MossTests.cs`.
+9. **Docs.** Add the fighter to the table in the [README](../README.md#fighters).
+
+The tests check by themselves that a new fighter has every animation, and that the sprites match the timing of the moves. **After changing a move's timing, render the fighter again**, or that test fails.

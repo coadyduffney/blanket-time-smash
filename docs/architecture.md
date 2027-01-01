@@ -1,0 +1,62 @@
+# Architecture
+
+```
+game            Godot: drawing, sound, menus, controllers
+ └ game/steam   ILobbyService over Steam
+src/Bts.Lobby     join codes, the lobby, starting a match
+src/Bts.Rollback  prediction, re-running ticks, desyncs, drop-outs
+src/Bts.Sim       the rules of the fight
+```
+
+Each part only knows the ones below it. Nothing in `src` may use Godot or Steam.
+
+## How online play works
+
+There is no server. Every PC runs the whole match and sends only its player's inputs to the others, 60 times a second.
+
+1. An input takes effect 2 ticks after it was pressed, which hides some of the delay.
+2. When another player's input has not arrived, the PC assumes that they keep doing what they did last, and carries on.
+3. When the real input arrives and differs, the PC goes back to that tick and runs the match again from there, within one frame. That is a rollback.
+4. After 8 ticks without real inputs the match waits.
+5. Every 30 ticks the PCs compare checksums. If they differ, the match ends with a report in the log.
+6. A player who is silent for 3 seconds is dropped. The others agree on the tick, and the match goes on.
+
+The numbers are in `SessionConfig` and `DesyncDetector`.
+
+## Rules for the simulation
+
+All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`:
+
+- No `float`, `double`, `decimal`, `DateTime`, `Dictionary` or `HashSet`. A test looks for these. Use `Fix` for fractions.
+- No clock, no files, no randomness except from the seed in the match state.
+- Everything that changes during a match is in `MatchState`, and is copied and part of its checksum. A field that is left out causes desyncs that are hard to find.
+- Numbers belong in the data: moves in `Content/*.json`, bodies in `Kinds.cs`, shared rules in `BoxRules.cs` and `MovementRules.cs`.
+
+## Rules for the game project
+
+- It reads the simulation's state and never changes it.
+- Anything that happens once, such as a sound or a spark, starts from an event of `EventFeed`. Otherwise a rollback plays it twice.
+- Animations follow the simulation's ticks. They never decide when a hit happens.
+
+## Who can play together
+
+`BuildInfo.Compatibility` combines the version, the protocol number and the result of a trial fight that every copy of the game runs for itself. Players only meet if all three are the same, so changing a move's numbers already keeps old and new copies apart. Raise `Protocol` by hand when packets or lobby messages change.
+
+## Where things are
+
+| To change | Look in |
+|---|---|
+| A move's timing, damage or reach | `src/Bts.Sim/Content/*-moves.json` |
+| What kinds of moves are possible | `src/Bts.Sim/Moves.cs`, `src/Bts.Sim/Combat.cs`, `src/Bts.Sim/Shots.cs`, `src/Bts.Sim/Grabs.cs` |
+| Running, jumping, ledges, dodging | `src/Bts.Sim/Movement.cs`, `src/Bts.Sim/MovementRules.cs` |
+| The stage | `src/Bts.Sim/Stage.cs` |
+| Lives, time and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
+| Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |
+| Switching between screens | `game/Main.cs` |
+| The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs`, `game/ArenaCamera.cs` |
+| Which sound plays when | `game/MatchSounds.cs` |
+| Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
+| The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |
+| Steam | `game/steam/SteamLobbyService.cs` |
+
+The reasons behind these choices are in the [foundation design](superpowers/specs/2026-12-31-game-foundation-design.md). It is the original plan, so where it differs from the code, the code is right.
