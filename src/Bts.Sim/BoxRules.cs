@@ -19,26 +19,27 @@ public static class BoxRules
 
     public const int BoundaryX = 900;
     public const int BoundaryBottom = -500;
-    public const int BoundaryTop = 900;
+    public const int BoundaryTop = 700;
 
     /// <summary>Players spawn evenly spaced from minus this to plus this.</summary>
     public const int SpawnHalfWidth = 300;
 
-    public const int AttackDuration = 12;
-    public const int AttackFirstActiveTick = 3;
-    public const int AttackLastActiveTick = 8;
-    public const int AttackReach = 50;
-    public const int AttackHeight = 40;
+    /// <summary>A stick that got all the way out this recently makes an attack a smash.</summary>
+    public const int SmashFlickTicks = 4;
+    public const int MaxChargeTicks = 60;
 
-    public const int Damage = 10;
-    public const int KnockbackBaseX = 6;
-    public const int KnockbackDamagePerUnitX = 10;
-    public const int KnockbackBaseY = 8;
-    public const int KnockbackDamagePerUnitY = 20;
-    public const int HitstunDuration = 15;
+    /// <summary>How much a full charge adds to the damage.</summary>
+    public const int ChargeDamagePercent = 40;
 
-    /// <summary>A hit stops both sides for a moment, longer the more damaged the target is.</summary>
-    public const int FreezeBase = 4;
-    public const int FreezeDamagePerTick = 20;
-    public const int FreezeMax = 12;
+    public const int HitstunBase = 6;
+
+    /// <summary>While stunned, fighters fall more slowly, so that they fly further.</summary>
+    public static readonly Fix HitstunGravity = Fix.Ratio(1, 2);
+
+    /// <summary>How far holding the stick can bend the flight after a hit.</summary>
+    public const int InfluenceDegrees = 18;
+
+    /// <summary>A hit stops both sides for a moment, longer for a stronger hit.</summary>
+    public const int FreezeBase = 3;
+    public const int FreezeMax = 13;
 }

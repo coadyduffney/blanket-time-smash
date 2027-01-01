@@ -9,7 +9,7 @@ namespace Bts.Game;
 internal sealed class PerfectBot
 {
     private const int Horizon = 40;
-    private const int PlansPerTick = 26;
+    private const int PlansPerTick = 24;
     private const sbyte Full = BoxRules.StickRange;
 
     /// <summary>How much better a new plan has to be, so that the bot does not dither between equal ones.</summary>
@@ -144,7 +144,7 @@ internal sealed class PerfectBot
         (sbyte)(Math.Sign(fighter.TiltX) * Full),
         (sbyte)(Math.Sign(fighter.TiltY) * Full),
         (fighter.JumpHeld ? Buttons.Jump : Buttons.None) | (fighter.AttackHeld ? Buttons.Attack : Buttons.None)
-            | (fighter.ShieldHeld ? Buttons.Shield : Buttons.None));
+            | (fighter.ShieldHeld ? Buttons.Shield : Buttons.None) | (fighter.SmashHeld ? Buttons.Smash : Buttons.None));
 
     /// <summary>A fighter who attacks towards their opponent as often as they can.</summary>
     private static InputFrame Mash(in BoxFighter fighter, in BoxFighter target, int tick) => new(
@@ -207,6 +207,8 @@ internal sealed class PerfectBot
         const Buttons jump = Buttons.Jump;
         const Buttons attack = Buttons.Attack;
         const Buttons shield = Buttons.Shield;
+        const Buttons smash = Buttons.Smash;
+        const int tilt = 50; // Out far enough to aim, but too little for a smash.
 
         Add((1, 0, 0, none));
         Add((1, 0, 0, attack), (1, 0, 0, none));
@@ -214,6 +216,13 @@ internal sealed class PerfectBot
         Add((1, 0, -Full, none), (4, 0, 0, none), (1, 0, 0, attack), (1, 0, 0, none));
         Add((1, 0, Full, none), (1, 0, 0, none)); // Climb.
         Add((1, 0, 0, shield), (1, 0, 0, none));
+        foreach (var y in new[] { -1, 1 })
+        {
+            Add((1, 0, y * tilt, attack), (1, 0, 0, none));
+            Add((1, 0, y * Full, smash), (1, 0, 0, none));
+            Add((16, 0, y * Full, smash), (1, 0, 0, none)); // Charged for a moment.
+        }
+
         Add((1, 0, Full, shield), (1, 0, 0, none));
         Add((1, 0, -Full, shield), (1, 0, 0, none));
 
@@ -223,12 +232,18 @@ internal sealed class PerfectBot
             Add((1, 0, 0, none), (1, x, 0, none)); // From neutral, which makes it a flick.
             Add((7, x, 0, none), (7, -x, 0, none), (7, x, 0, none), (1, 0, 0, none)); // Dash dance.
             Add((1, x, -Full, none), (1, x, 0, none));
+            Add((1, Math.Sign(x) * tilt, 0, attack), (1, 0, 0, none));
+            Add((1, x, 0, smash), (1, 0, 0, none));
+            Add((16, x, 0, smash), (1, 0, 0, none));
 
             foreach (var wait in new[] { 0, 2, 4, 7, 11, 16 })
             {
                 Add((wait, x, 0, none), (1, x, 0, attack), (1, 0, 0, none));
                 Add((wait, x, 0, none), (1, -x, 0, attack), (1, 0, 0, none)); // Turn round to attack.
                 Add((wait, x, 0, none), (4, -x, 0, none), (1, x, 0, attack), (1, 0, 0, none)); // Bait, then punish.
+                Add((wait, x, 0, none), (1, 0, tilt, attack), (1, 0, 0, none));
+                Add((wait, x, 0, none), (1, 0, Full, smash), (1, 0, 0, none));
+                Add((wait, x, 0, none), (1, x, 0, smash), (1, 0, 0, none));
             }
 
             // Wavedash, and one into an attack.
@@ -256,6 +271,8 @@ internal sealed class PerfectBot
                     Add((hold, x, 0, jump), (wait, x, 0, none), (1, x, 0, attack), (6, x, 0, none),
                         (1, x, -Full, none), (1, x, 0, none));
                     Add((hold, x, 0, jump), (wait, x, 0, none), (1, -x, 0, attack), (1, -x, 0, none));
+                    foreach (var y in new[] { -Full, Full })
+                        Add((hold, x, 0, jump), (wait, x, 0, none), (1, 0, y, attack), (1, x, 0, none));
                 }
             }
         }

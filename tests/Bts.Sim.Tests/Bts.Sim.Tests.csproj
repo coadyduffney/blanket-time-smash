@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -21,8 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The bot needs no engine, so it can be tested without one. -->
+    <!-- These need no engine, so they can be tested without one. -->
     <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
+    <Compile Include="../../game/FighterAnimation.cs" Link="FighterAnimation.cs" />
+    <None Include="../../game/fighters/base/frames.json" Link="frames.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

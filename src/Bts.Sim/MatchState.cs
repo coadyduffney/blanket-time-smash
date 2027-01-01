@@ -110,6 +110,12 @@ public sealed class MatchState
             Add(ref hash, fighter.DashTick);
             Add(ref hash, fighter.DodgeTick);
             Add(ref hash, fighter.LedgeTick);
+            Add(ref hash, fighter.SmashHeld ? 1 : 0);
+            Add(ref hash, fighter.SmashBuffer);
+            Add(ref hash, (byte)fighter.Move);
+            Add(ref hash, fighter.ChargeTicks);
+            Add(ref hash, fighter.LandingLag);
+            Add(ref hash, fighter.HitPower);
         }
         return hash;
     }

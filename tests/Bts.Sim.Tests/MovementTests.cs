@@ -394,7 +394,7 @@ public class MovementTests
             {
                 if (random.Next(8) == 0)
                     inputs[i] = new InputFrame(
-                        (sbyte)(random.Next(-2, 3) * 50), (sbyte)(random.Next(-2, 3) * 50), (Buttons)random.Next(8));
+                        (sbyte)(random.Next(-2, 3) * 50), (sbyte)(random.Next(-2, 3) * 50), (Buttons)random.Next(16));
             }
             Simulation.Step(state, inputs);
             foreach (var fighter in state.Fighters)

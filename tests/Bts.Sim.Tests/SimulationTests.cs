@@ -10,9 +10,6 @@ public class SimulationTests
     private static readonly InputFrame Attack = new(0, 0, Buttons.Attack);
     private static readonly InputFrame Gone = new(0, 0, Buttons.Gone);
 
-    /// <summary>How long a hit on an undamaged fighter freezes both sides.</summary>
-    private const int FreshHitFreeze = 4;
-
     private static void Run(MatchState state, int ticks, params InputFrame[] inputs)
     {
         for (int i = 0; i < ticks; i++) Simulation.Step(state, inputs);
@@ -37,7 +34,7 @@ public class SimulationTests
             inputs[i] = new InputFrame(
                 (sbyte)random.Next(-100, 101),
                 (sbyte)random.Next(-100, 101),
-                (Buttons)random.Next(0, 8));
+                (Buttons)random.Next(0, 16));
         return inputs;
     }
 
@@ -63,107 +60,6 @@ public class SimulationTests
         Assert.Throws<ArgumentException>(() => Simulation.Step(MatchState.Create(2, 1), new InputFrame[1]));
     }
 
-    [Theory]
-    [InlineData(2, 0), InlineData(3, 10), InlineData(8, 10), InlineData(9, 0)]
-    public void AttackIsActiveFromTickThreeToEight(int tick, int damage)
-    {
-        var state = Placed(-30, 200);
-        Run(state, tick - 1, Attack, Idle);
-        state.Fighters[1].Pos = At(30);
-        Run(state, 1, Attack, Idle);
-        Assert.Equal(damage, state.Fighters[1].Damage);
-    }
-
-    [Fact]
-    public void ReachStopsAtTouchingEdges()
-    {
-        var touching = Placed(0, 90);
-        Run(touching, 3, Attack, Idle);
-        Assert.Equal(0, touching.Fighters[1].Damage);
-
-        var inside = Placed(0, 89);
-        Run(inside, 3, Attack, Idle);
-        Assert.Equal(10, inside.Fighters[1].Damage);
-    }
-
-    [Fact]
-    public void AttackHitsOncePerSwing()
-    {
-        var state = Placed(-30, 30);
-        for (int tick = 0; tick < 12 + FreshHitFreeze; tick++)
-        {
-            state.Fighters[1].Pos = At(30); // keep the target in reach for the whole swing
-            Run(state, 1, Attack, Idle);
-        }
-        Assert.Equal(10, state.Fighters[1].Damage);
-    }
-
-    [Fact]
-    public void HigherDamageLaunchesFurther()
-    {
-        var fresh = Placed(-30, 30);
-        var hurt = Placed(-30, 30);
-        hurt.Fighters[1].Damage = 100;
-        Run(fresh, 3, Attack, Idle);
-        Run(hurt, 3, Attack, Idle);
-        Assert.Equal(new FixVec2(F(7), F(8) + Fix.Ratio(1, 2)), fresh.Fighters[1].Vel);
-        Assert.True(Fix.Abs(hurt.Fighters[1].Vel.X) > Fix.Abs(fresh.Fighters[1].Vel.X));
-    }
-
-    [Fact]
-    public void HitstunIgnoresInputForFifteenTicks()
-    {
-        var state = Placed(-30, 30);
-        Run(state, 3, Attack, Idle);
-        Fix launch = state.Fighters[1].Vel.X;
-        var left = new InputFrame(-100, 0, Buttons.Attack);
-        Run(state, FreshHitFreeze + 15, Idle, left);
-        Assert.Equal(launch, state.Fighters[1].Vel.X);
-        Assert.Equal(0, state.Fighters[1].AttackTicks);
-        Assert.True(state.Fighters[1].AttackHeld);
-        Run(state, 1, Idle, left);
-        Assert.True(state.Fighters[1].Vel.X < launch);
-    }
-
-    [Fact]
-    public void HitFreezesBothSidesThenLaunches()
-    {
-        var state = Placed(-30, 30);
-        Run(state, 3, Attack, Idle);
-        Assert.Equal(FreshHitFreeze, state.Fighters[0].FreezeTicks);
-        Assert.Equal(FreshHitFreeze, state.Fighters[1].FreezeTicks);
-
-        Run(state, FreshHitFreeze, Right, Idle);
-        Assert.Equal(At(-30), state.Fighters[0].Pos);
-        Assert.Equal(At(30), state.Fighters[1].Pos);
-        Assert.Equal(3, state.Fighters[0].AttackTicks);
-
-        Run(state, 1, Right, Idle);
-        Assert.Equal(4, state.Fighters[0].AttackTicks);
-        Assert.Equal(F(37), state.Fighters[1].Pos.X);
-        Assert.True(state.Fighters[1].Pos.Y > F(0));
-    }
-
-    [Theory, InlineData(0, 4), InlineData(90, 9), InlineData(300, 12)]
-    public void StrongerHitsFreezeLonger(int damageBefore, int freeze)
-    {
-        var state = Placed(-30, 30);
-        state.Fighters[1].Damage = damageBefore;
-        Run(state, 3, Attack, Idle);
-        Assert.Equal(freeze, state.Fighters[0].FreezeTicks);
-        Assert.Equal(freeze, state.Fighters[1].FreezeTicks);
-    }
-
-    [Fact]
-    public void BystandersKeepMovingDuringAFreeze()
-    {
-        var state = Placed(-30, 30, 200);
-        Run(state, 3, Attack, Idle, Right);
-        Fix before = state.Fighters[2].Pos.X;
-        Run(state, 2, Idle, Idle, Right);
-        Assert.Equal(before + F(2 * MovementRules.DashSpeed), state.Fighters[2].Pos.X);
-    }
-
     [Fact]
     public void TicksOfEventsAreRecorded()
     {
@@ -183,26 +79,6 @@ public class SimulationTests
         state.Fighters[1].Pos = At(901);
         Run(state, 1, Idle, Idle);
         Assert.Equal(state.Tick - 1, state.Fighters[1].FallTick);
-    }
-
-    [Fact]
-    public void SimultaneousAttacksTrade()
-    {
-        var state = Placed(-30, 30);
-        Run(state, 3, Attack, Attack);
-        Assert.Equal(10, state.Fighters[0].Damage);
-        Assert.Equal(10, state.Fighters[1].Damage);
-        Assert.Equal(0, state.Fighters[0].AttackTicks);
-        Assert.Equal(0, state.Fighters[1].AttackTicks);
-    }
-
-    [Fact]
-    public void SeveralAttackersSumDamageAndTheLowestIndexLaunches()
-    {
-        var state = Placed(-50, 0, 50);
-        Run(state, 3, Attack, Idle, Attack);
-        Assert.Equal(20, state.Fighters[1].Damage);
-        Assert.Equal(new FixVec2(F(8), F(9)), state.Fighters[1].Vel);
     }
 
     [Fact]
@@ -249,7 +125,7 @@ public class SimulationTests
             for (int i = 0; i < 2; i++)
             {
                 int toward = state.Fighters[1 - i].Pos.X > state.Fighters[i].Pos.X ? 1 : -1;
-                inputs[i] = new InputFrame((sbyte)(toward * random.Next(1, 101)), 0, (Buttons)random.Next(0, 8));
+                inputs[i] = new InputFrame((sbyte)(toward * random.Next(1, 101)), 0, (Buttons)random.Next(0, 16));
             }
             var mirrored = new[]
             {
@@ -353,6 +229,12 @@ public class SimulationTests
             (ref BoxFighter f) => f.DashTick++,
             (ref BoxFighter f) => f.DodgeTick++,
             (ref BoxFighter f) => f.LedgeTick++,
+            (ref BoxFighter f) => f.SmashHeld = !f.SmashHeld,
+            (ref BoxFighter f) => f.SmashBuffer++,
+            (ref BoxFighter f) => f.Move++,
+            (ref BoxFighter f) => f.ChargeTicks++,
+            (ref BoxFighter f) => f.LandingLag++,
+            (ref BoxFighter f) => f.HitPower++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);

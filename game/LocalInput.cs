@@ -9,19 +9,32 @@ public sealed class LocalInput
     /// <summary>A key cannot be pressed halfway, so one more key slows the others down to a walk.</summary>
     private const float WalkPart = 0.6f;
 
-    /// <summary>What is held right now. Nothing is while another window has the focus.</summary>
+    /// <summary>How long the right stick replaces the left one, so that a smash goes the way it points.</summary>
+    private const int AimTicks = MovementRules.BufferTicks;
+
+    private int _aimTicks;
+
+    /// <summary>What is held right now. Call it once per tick. Nothing is while another window has the focus.</summary>
     public InputFrame Read()
     {
         if (!DisplayServer.WindowIsFocused())
             return InputFrame.Neutral;
 
         // The input map gives the stick its dead zone, and both directions at once cancel out.
-        var x = Input.GetAxis("move_left", "move_right") * (Input.IsActionPressed("walk") ? WalkPart : 1);
-        var y = Input.GetAxis("move_down", "move_up");
+        var part = Input.IsActionPressed("walk") ? WalkPart : 1;
+        var stick = part * new Vector2(Input.GetAxis("move_left", "move_right"), Input.GetAxis("move_down", "move_up"));
         var buttons = (Input.IsActionPressed("jump") ? Buttons.Jump : Buttons.None)
             | (Input.IsActionPressed("attack") ? Buttons.Attack : Buttons.None)
-            | (Input.IsActionPressed("shield") ? Buttons.Shield : Buttons.None);
-        return new InputFrame(ToStick(x), ToStick(y), buttons);
+            | (Input.IsActionPressed("shield") ? Buttons.Shield : Buttons.None)
+            | (Input.IsActionPressed("smash") ? Buttons.Smash : Buttons.None);
+
+        var aim = new Vector2(Input.GetAxis("smash_left", "smash_right"), Input.GetAxis("smash_down", "smash_up"));
+        _aimTicks = aim == Vector2.Zero ? 0 : _aimTicks + 1;
+        if (_aimTicks > 0)
+            buttons |= Buttons.Smash;
+        if (_aimTicks is > 0 and <= AimTicks)
+            stick = Math.Abs(aim.X) >= Math.Abs(aim.Y) ? new Vector2(Math.Sign(aim.X), 0) : new Vector2(0, Math.Sign(aim.Y));
+        return new InputFrame(ToStick(stick.X), ToStick(stick.Y), buttons);
     }
 
     private static sbyte ToStick(float value) => (sbyte)Mathf.RoundToInt(value * BoxRules.StickRange);

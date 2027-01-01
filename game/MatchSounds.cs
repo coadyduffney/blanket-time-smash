@@ -6,8 +6,9 @@ namespace Bts.Game;
 /// <summary>Chooses the sounds for what happens in a match.</summary>
 internal static class MatchSounds
 {
-    private const int HeavyDamage = 50;
-    private const int LaunchDamage = 80;
+    // Launch speeds, in units per tick.
+    private const int HeavyPower = 12;
+    private const int LaunchPower = 19;
 
     /// <summary>What the player at this PC has no part in is quieter, so that their own hits stand out.</summary>
     private const float OthersDb = -10;
@@ -21,10 +22,10 @@ internal static class MatchSounds
                 Sounds.Play("swing", volume);
                 break;
             case MatchEventKind.Hit:
-                var damage = state.Fighters[matchEvent.Player].Damage;
-                // The more damage, the deeper.
-                Sounds.Play(damage >= HeavyDamage ? "heavy_hit" : "hit", volume, 1.05f - Math.Min(damage, 200) * 0.001f);
-                if (damage >= LaunchDamage)
+                var power = state.Fighters[matchEvent.Player].HitPower;
+                // The stronger, the deeper.
+                Sounds.Play(power >= HeavyPower ? "heavy_hit" : "hit", volume, 1.05f - Math.Min(power, 40) * 0.005f);
+                if (power >= LaunchPower)
                     Sounds.Play("launch", volume - 2);
                 break;
             case MatchEventKind.Jump:

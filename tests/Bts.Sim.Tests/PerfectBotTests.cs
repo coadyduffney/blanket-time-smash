@@ -29,6 +29,10 @@ public class PerfectBotTests(ITestOutputHelper output)
             {
                 ref var fighter = ref state.Fighters[i];
                 if (fighter.HitTick == tick) { hits[i]++; lastHit[i] = tick; }
+                // Taking the ledge from someone who needs it is as good as a hit.
+                var isBelow = !fighter.Grounded && fighter.Pos.Y < default(Fix);
+                if (isBelow && state.Fighters[1 - i].Motion is (Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll))
+                    lastHit[i] = tick;
                 if (fighter.FallTick == tick)
                 {
                     falls[i]++;

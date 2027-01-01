@@ -1,0 +1,95 @@
+using System.Text.Json;
+using Bts.Sim;
+
+namespace Bts.Game;
+
+/// <summary>One picture of a fighter: where it is in the sheet, and where its top left corner goes from the feet.</summary>
+internal readonly record struct SpriteFrame(int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY);
+
+internal sealed record SpriteAnimation(int Length, bool Loops, SpriteFrame[] Frames)
+{
+    public SpriteFrame At(int tick)
+    {
+        if (Loops)
+            tick %= Length;
+        var found = Frames[0];
+        foreach (var frame in Frames)
+        {
+            if (frame.Tick <= tick)
+                found = frame;
+        }
+
+        return found;
+    }
+}
+
+/// <summary>Chooses the picture for a fighter's state. It needs no engine, so it can be tested without one.</summary>
+internal static class FighterAnimation
+{
+    private const int HurtTicks = 12;
+
+    /// <summary>Who is launched faster than this tumbles.</summary>
+    private const int TumblePower = 14;
+
+    /// <summary>Reads the frame data that the render script writes.</summary>
+    public static Dictionary<string, SpriteAnimation> Parse(string json, out float pixelsPerUnit)
+    {
+        using var document = JsonDocument.Parse(json);
+        pixelsPerUnit = document.RootElement.GetProperty("pixelsPerUnit").GetSingle();
+        return document.RootElement.GetProperty("animations").EnumerateObject().ToDictionary(
+            animation => animation.Name,
+            animation => new SpriteAnimation(
+                animation.Value.GetProperty("length").GetInt32(),
+                animation.Value.GetProperty("loop").GetBoolean(),
+                animation.Value.GetProperty("frames").EnumerateArray().Select(frame =>
+                {
+                    var values = frame.EnumerateArray().Select(value => value.GetInt32()).ToArray();
+                    return new SpriteFrame(
+                        values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+                }).ToArray()));
+    }
+
+    /// <summary>The name of the animation and how far into it the fighter is.</summary>
+    public static (string Name, int Tick) Choose(in BoxFighter fighter, int tick)
+    {
+        if (fighter.HitstunTicks > 0 && !fighter.Grounded)
+        {
+            var sinceHit = tick - fighter.HitTick;
+            return fighter.HitPower >= TumblePower && sinceHit >= HurtTicks
+                ? ("tumble", sinceHit - HurtTicks)
+                : ("hurt", sinceHit);
+        }
+
+        if (fighter.AttackTicks > 0)
+            return (Moves.NameOf(fighter.Move), fighter.AttackTicks);
+
+        var ticks = fighter.MotionTicks;
+        return fighter.Motion switch
+        {
+            Motion.Stand => ("idle", ticks),
+            Motion.Walk => ("walk", ticks),
+            Motion.Dash => ("dash", ticks),
+            Motion.Run => ("run", ticks),
+            Motion.Skid => ("skid", ticks),
+            Motion.Crouch => ("crouch", ticks),
+            Motion.JumpSquat => ("squat", ticks),
+            Motion.Landing => ("land", ticks),
+            Motion.AttackLanding => ("land", ticks * 12 / Math.Max(1, fighter.LandingLag)),
+            Motion.HeavyLanding => ("land", ticks * 12 / MovementRules.HeavyLandingTicks),
+            Motion.AirDodge => ("airDodge", ticks),
+            Motion.Helpless => ("helpless", ticks),
+            Motion.LedgeHang => ("hang", ticks),
+            Motion.LedgeClimb => ("climb", ticks),
+            Motion.LedgeRoll => ("roll", ticks),
+            _ => InAir(fighter, tick),
+        };
+    }
+
+    private static (string Name, int Tick) InAir(in BoxFighter fighter, int tick)
+    {
+        const int flipTicks = 20;
+        if (fighter.AirJumpsUsed > 0 && tick - fighter.AirJumpTick < flipTicks)
+            return ("airJump", tick - fighter.AirJumpTick);
+        return fighter.Vel.Y > default(Fix) ? ("jump", fighter.MotionTicks) : ("fall", fighter.MotionTicks);
+    }
+}

@@ -20,11 +20,13 @@ public struct BoxFighter
     public bool JumpHeld;
     public bool AttackHeld;
     public bool ShieldHeld;
+    public bool SmashHeld;
 
     /// <summary>Ticks for which the latest press still counts, if nothing has used it yet.</summary>
     public int JumpBuffer;
     public int AttackBuffer;
     public int ShieldBuffer;
+    public int SmashBuffer;
 
     /// <summary>How long the stick has been held to one side, as a negative number for left and down.</summary>
     public int TiltX;
@@ -44,8 +46,16 @@ public struct BoxFighter
     /// <summary>Ledge grabs since last touching the ground. It stops counting at two.</summary>
     public int LedgeGrabs;
 
+    public MoveId Move;
+
     /// <summary>The current tick of the attack, counting from 1. Zero when not attacking.</summary>
     public int AttackTicks;
+
+    /// <summary>How long the attack has been charged.</summary>
+    public int ChargeTicks;
+
+    /// <summary>How long the current landing from an attack takes.</summary>
+    public int LandingLag;
 
     /// <summary>Ticks of lost control still to come.</summary>
     public int HitstunTicks;
@@ -65,6 +75,9 @@ public struct BoxFighter
 
     /// <summary>Who landed the hit at <see cref="HitTick"/>.</summary>
     public sbyte HitBy;
+
+    /// <summary>The speed of that hit's launch, in whole units per tick.</summary>
+    public int HitPower;
 
     public int JumpTick;
     public int AirJumpTick;

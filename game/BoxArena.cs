@@ -4,15 +4,15 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Draws a match with boxes for fighters, and the effects of what happens in it.</summary>
+/// <summary>Draws the stage and the fighters of a match, and the effects of what happens in it.</summary>
 public sealed partial class BoxArena : Node2D
 {
     private const float PlatformThickness = 12;
     private const int TagFontSize = 15;
     private const int TagLineHeight = 18;
 
-    /// <summary>Damage at which hits look their strongest.</summary>
-    private const float FullStrengthDamage = 130;
+    /// <summary>Launch speed at which hits look their strongest.</summary>
+    private const float FullStrengthPower = 24;
 
     /// <summary>What the player at this PC has no part in shakes their view less.</summary>
     private const float OthersShake = 0.35f;
@@ -35,12 +35,27 @@ public sealed partial class BoxArena : Node2D
 
     private readonly ArenaCamera _camera = new();
     private readonly ImpactEffects _effects = new();
+    private readonly FighterSprites _sprites = new();
+
+    /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
+    private readonly Node2D _fighters = new();
+    private readonly Node2D _overlay = new();
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
     private MatchState? _state;
     private IReadOnlyList<string> _names = [];
 
     /// <summary>Whether to draw exactly where attacks hit.</summary>
     public bool ShowsHitAreas { get; set; }
+
+    public override void _Ready()
+    {
+        _fighters.Material = _sprites.Material;
+        _fighters.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+        _fighters.Draw += DrawFighters;
+        _overlay.Draw += DrawOverlay;
+        AddChild(_fighters);
+        AddChild(_overlay);
+    }
 
     /// <summary>Draws the state from now on. It is only read. Call this once per tick.</summary>
     public void Show(
@@ -67,6 +82,8 @@ public sealed partial class BoxArena : Node2D
 
         _camera.Follow(state);
         QueueRedraw();
+        _fighters.QueueRedraw();
+        _overlay.QueueRedraw();
     }
 
     private void React(MatchEvent matchEvent, MatchState state, int localPlayer)
@@ -77,7 +94,7 @@ public sealed partial class BoxArena : Node2D
         switch (matchEvent.Kind)
         {
             case MatchEventKind.Hit:
-                var strength = Math.Min(1, fighter.Damage / FullStrengthDamage);
+                var strength = Math.Min(1, fighter.HitPower / FullStrengthPower);
                 var direction = ToUnits(fighter.Vel);
                 _effects.AddHit(Middle(feet), direction, strength, PlayerColors[matchEvent.By]);
                 _camera.Shake((3 + 12 * strength) * share, direction);
@@ -117,13 +134,23 @@ public sealed partial class BoxArena : Node2D
                 BoxRules.BoundaryTop - BoxRules.BoundaryBottom),
             Inside);
         DrawStage();
+    }
 
-        // Tags go over everything, and player 0 goes over the others.
-        for (var player = _state.PlayerCount - 1; player >= 0; player--)
-            DrawBox(_state.Fighters[player], PlayerColors[player]);
+    private void DrawFighters()
+    {
+        // Player 0 goes over the others.
+        for (var player = _state is null ? -1 : _state.PlayerCount - 1; player >= 0; player--)
+            DrawFighter(_state!.Fighters[player], PlayerColors[player]);
+    }
+
+    private void DrawOverlay()
+    {
+        if (_state is null)
+            return;
+
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawAttack(_state.Fighters[player]);
-        _effects.Draw(this, _camera);
+        _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawTag(_state.Fighters[player], _names[player], PlayerColors[player]);
     }
@@ -143,41 +170,37 @@ public sealed partial class BoxArena : Node2D
         }
     }
 
-    private void DrawBox(in BoxFighter fighter, Color color)
+    private void DrawFighter(in BoxFighter fighter, Color color)
     {
         if (!fighter.Active)
             return;
 
         var feet = ToUnits(fighter.Pos);
+        float flash = 0;
         if (WasHitWithin(fighter, FlashTicks))
-            color = Colors.White;
+            flash = 0.85f;
         if (fighter.FreezeTicks > 0 && fighter.HitstunTicks > 0)
             feet.X += fighter.FreezeTicks % 2 == 0 ? 4 : -4; // Whoever was hit rattles in place.
-
+        else if (fighter.ChargeTicks > 0 && fighter.AttackTicks == Moves.Get(fighter.Move).ChargeAt)
+        {
+            feet.X += _state!.Tick % 4 < 2 ? 1 : -1;
+            flash = _state.Tick / 4 % 2 * (0.15f + 0.35f * fighter.ChargeTicks / BoxRules.MaxChargeTicks);
+        }
         else if (Movement.IsInvulnerable(fighter))
-            color = color.Lerp(Colors.White, _state!.Tick / 3 % 2 == 0 ? 0.65f : 0.25f);
-        else if (fighter.Motion is Motion.AirDodge or Motion.Helpless)
+            flash = _state!.Tick / 3 % 2 == 0 ? 0.55f : 0.15f;
+        else if (fighter.Motion == Motion.Helpless)
             color = color.Darkened(0.4f);
 
-        var height = BoxRules.BoxHeight * Stretch(fighter);
-        var width = BoxRules.BoxWidth * BoxRules.BoxHeight / height;
-        DrawRect(Area(feet.X - width / 2, feet.Y, width, height), color);
-
-        // An eye, to show which way the fighter faces.
-        var eye = new Vector2(feet.X + fighter.Facing * width * 0.25f, feet.Y + height * 0.72f);
-        DrawRect(Area(eye.X - 4, eye.Y - 5, 8, 10), Look.Soot);
+        var stretch = Stretch(fighter);
+        var scale = new Vector2(fighter.Facing / stretch, stretch) * _camera.Zoom;
+        _sprites.Draw(_fighters, fighter, _state!.Tick, _camera.ToScreen(feet), scale, color, flash);
     }
 
-    /// <summary>How tall to draw a fighter: taller after a jump, flatter before it and after a landing.</summary>
+    /// <summary>How tall to draw a fighter: a little taller after a jump, and flatter after a landing.</summary>
     private float Stretch(in BoxFighter fighter)
     {
         float After(int tick) => tick == BoxRules.Never ? 0 : Math.Max(0, 1 - (_state!.Tick - tick) / (float)StretchTicks);
-        return fighter.Motion switch
-        {
-            Motion.Crouch => BoxRules.CrouchHeight / (float)BoxRules.BoxHeight,
-            Motion.JumpSquat or Motion.HeavyLanding => 0.75f,
-            _ => 1 + 0.25f * After(Math.Max(fighter.JumpTick, fighter.AirJumpTick)) - 0.25f * After(fighter.LandTick),
-        };
+        return 1 + 0.14f * After(Math.Max(fighter.JumpTick, fighter.AirJumpTick)) - 0.14f * After(fighter.LandTick);
     }
 
     private void DrawAttack(in BoxFighter fighter)
@@ -185,54 +208,74 @@ public sealed partial class BoxArena : Node2D
         if (!fighter.Active || fighter.AttackTicks == 0)
             return;
 
-        DrawSlash(fighter);
-        if (!ShowsHitAreas
-            || fighter.AttackTicks is < BoxRules.AttackFirstActiveTick or > BoxRules.AttackLastActiveTick)
-            return;
+        foreach (var hit in Moves.Get(fighter.Move).Hits)
+        {
+            DrawSwoosh(fighter, hit);
+            if (!ShowsHitAreas || fighter.AttackTicks < hit.From || fighter.AttackTicks > hit.To)
+                continue;
 
-        var feet = ToUnits(fighter.Pos);
-        var near = BoxRules.BoxWidth / 2f;
-        var left = fighter.Facing > 0 ? feet.X + near : feet.X - near - BoxRules.AttackReach;
-        var bottom = feet.Y + (BoxRules.BoxHeight - BoxRules.AttackHeight) / 2f;
-        var area = Area(left, bottom, BoxRules.AttackReach, BoxRules.AttackHeight);
-        DrawRect(area, AttackFill);
-        DrawRect(area.Grow(-1), AttackEdge, filled: false, width: 2);
+            var feet = ToUnits(fighter.Pos);
+            var left = fighter.Facing > 0 ? feet.X + hit.X : feet.X - hit.X - hit.Width;
+            var area = Area(left, feet.Y + hit.Y, hit.Width, hit.Height);
+            _overlay.DrawRect(area, AttackFill);
+            _overlay.DrawRect(area.Grow(-1), AttackEdge, filled: false, width: 2);
+        }
     }
 
-    /// <summary>A crescent that sweeps down in front of the fighter and thins out behind its tip.</summary>
-    private void DrawSlash(in BoxFighter fighter)
+    /// <summary>A crescent along the far side of a hit area, which appears as it hits and then thins out.</summary>
+    private void DrawSwoosh(in BoxFighter fighter, HitArea hit)
     {
-        const int pieces = 10;
-        const float from = 1.25f;
-        const float to = -0.95f;
-        var tip = Mathf.Clamp((fighter.AttackTicks - 1) / 5f, 0, 1);
-        var tail = Mathf.Clamp((fighter.AttackTicks - 5) / 7f, 0, 1);
-        if (tip - tail < 0.05f)
+        const int pieces = 12;
+        const int fadeTicks = 5;
+        var age = fighter.AttackTicks - hit.From;
+        var left = hit.To + fadeTicks - fighter.AttackTicks;
+        if (age < 0 || left <= 0)
             return;
 
-        var centre = ToUnits(fighter.Pos) + new Vector2(fighter.Facing * 8, BoxRules.BoxHeight / 2f);
+        var middle = new Vector2(0, BoxRules.BoxHeight / 2f);
+        var centre = new Vector2(hit.X + hit.Width / 2f, hit.Y + hit.Height / 2f);
+        var towards = centre - middle;
+        var isAround = towards.Length() < 12; // A hit area on all sides gets a whole ring.
+        var heading = isAround ? 0 : towards.Angle();
+        var direction = Vector2.FromAngle(heading);
+        var reach = isAround
+            ? hit.Width / 2f
+            : towards.Length() + Math.Abs(direction.X) * hit.Width / 2 + Math.Abs(direction.Y) * hit.Height / 2;
+        var half = isAround ? Mathf.Pi : 0.75f;
+        var fade = Math.Min(1, left / (float)fadeTicks);
+
+        // It sweeps clockwise, from thin to thick, in the first two ticks.
+        var swept = Math.Min(1, (age + 1) / 2f);
+        var feet = ToUnits(fighter.Pos);
+        var facing = fighter.Facing;
         var shape = new Vector2[2 * pieces + 1];
         for (var i = 0; i <= pieces; i++)
         {
             var part = i / (float)pieces;
-            var direction = Vector2.FromAngle(Mathf.Lerp(from, to, Mathf.Lerp(tail, tip, part)));
-            direction.X *= fighter.Facing;
-            shape[i] = _camera.ToScreen(centre + direction * 64);
+            var ray = Vector2.FromAngle(heading + half - 2 * half * part * swept);
+            var thickness = 3 + 17 * part * fade;
+            Vector2 Place(float distance)
+            {
+                var place = middle + ray * distance;
+                return _camera.ToScreen(feet + new Vector2(place.X * facing, place.Y));
+            }
+
+            shape[i] = Place(reach);
             if (i > 0)
-                shape[2 * pieces + 1 - i] = _camera.ToScreen(centre + direction * (64 - 26 * part));
+                shape[2 * pieces + 1 - i] = Place(reach - thickness);
         }
 
-        DrawColoredPolygon(shape, new Color(Colors.White, 0.9f - 0.5f * tail));
+        _overlay.DrawColoredPolygon(shape, new Color(Colors.White, 0.8f * fade));
     }
 
-    /// <summary>Name and damage, with a small arrow down to the box.</summary>
+    /// <summary>Name and damage, with a small arrow down to the fighter.</summary>
     private void DrawTag(in BoxFighter fighter, string name, Color color)
     {
         if (!fighter.Active)
             return;
 
         var head = _camera.ToScreen(ToUnits(fighter.Pos) + new Vector2(0, BoxRules.BoxHeight * 1.1f));
-        DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
+        _overlay.DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
 
         // The number jumps up in size when it changes.
         var pop = WasHitWithin(fighter, TagPopTicks) ? 1 - (_state!.Tick - fighter.HitTick) / (float)TagPopTicks : 0;
@@ -247,8 +290,8 @@ public sealed partial class BoxArena : Node2D
     {
         var width = Look.PlainBold.GetStringSize(text, fontSize: size).X;
         var start = baselineCentre - new Vector2(width / 2, 0);
-        DrawStringOutline(Look.PlainBold, start, text, fontSize: size, size: 5, modulate: Look.Soot);
-        DrawString(Look.PlainBold, start, text, fontSize: size, modulate: color);
+        _overlay.DrawStringOutline(Look.PlainBold, start, text, fontSize: size, size: 5, modulate: Look.Soot);
+        _overlay.DrawString(Look.PlainBold, start, text, fontSize: size, modulate: color);
     }
 
     private bool WasHitWithin(in BoxFighter fighter, int ticks) =>

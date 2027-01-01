@@ -57,11 +57,13 @@ internal sealed class BotInput(int seed)
             buttons |= Buttons.Jump;
         if (_random.Next(3) == 0)
             buttons |= Buttons.Attack;
+        if (_random.Next(8) == 0)
+            buttons |= Buttons.Smash;
         if (_random.Next(20) == 0)
             buttons |= Buttons.Shield;
 
         var x = (sbyte)(_random.Next(-1, 2) * (_random.Next(3) == 0 ? 50 : BoxRules.StickRange));
-        var y = (sbyte)(_random.Next(8) == 0 ? -BoxRules.StickRange : 0);
+        var y = (sbyte)(_random.Next(8) switch { 0 => -BoxRules.StickRange, 1 => BoxRules.StickRange, _ => 0 });
         return new InputFrame(x, y, buttons);
     }
 }

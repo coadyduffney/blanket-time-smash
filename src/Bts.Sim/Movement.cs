@@ -11,6 +11,9 @@ public enum Motion : byte
     Crouch,
     JumpSquat,
     Landing,
+
+    /// <summary>Landing in the middle of an attack.</summary>
+    AttackLanding,
     HeavyLanding,
     Air,
     AirDodge,
@@ -47,6 +50,7 @@ public static class Movement
         ReadButton(input, Buttons.Jump, ref fighter.JumpHeld, ref fighter.JumpBuffer);
         ReadButton(input, Buttons.Attack, ref fighter.AttackHeld, ref fighter.AttackBuffer);
         ReadButton(input, Buttons.Shield, ref fighter.ShieldHeld, ref fighter.ShieldBuffer);
+        ReadButton(input, Buttons.Smash, ref fighter.SmashHeld, ref fighter.SmashBuffer);
         fighter.TiltX = NextTilt(fighter.TiltX, input.StickX);
         fighter.TiltY = NextTilt(fighter.TiltY, input.StickY);
     }
@@ -75,7 +79,7 @@ public static class Movement
 
         fighter.MotionTicks++;
         if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
-        if (fighter.AttackTicks > 0 && ++fighter.AttackTicks > BoxRules.AttackDuration) fighter.AttackTicks = 0;
+        Combat.Advance(ref fighter);
 
         if (fighter.HitstunTicks > 0)
         {
@@ -90,6 +94,7 @@ public static class Movement
         CountDown(ref fighter.JumpBuffer);
         CountDown(ref fighter.AttackBuffer);
         CountDown(ref fighter.ShieldBuffer);
+        CountDown(ref fighter.SmashBuffer);
 
         if (IsOnLedge(fighter)) MoveAtLedge(ref fighter);
         else Move(state, slot, y);
@@ -121,20 +126,28 @@ public static class Movement
 
     private static void ControlOnGround(ref BoxFighter fighter, int x, int y, int tick)
     {
-        bool isHeavy = fighter.Motion == Motion.HeavyLanding;
-        if (isHeavy || fighter.Motion == Motion.Landing)
+        int landing = fighter.Motion switch
         {
-            if (fighter.MotionTicks < (isHeavy ? MovementRules.HeavyLandingTicks : MovementRules.LandingTicks))
-            {
-                Slow(ref fighter, isHeavy ? MovementRules.SlideFriction : MovementRules.Friction);
-                return;
-            }
-            SetMotion(ref fighter, Motion.Stand);
+            Motion.Landing => MovementRules.LandingTicks,
+            Motion.AttackLanding => fighter.LandingLag,
+            Motion.HeavyLanding => MovementRules.HeavyLandingTicks,
+            _ => 0,
+        };
+        if (fighter.MotionTicks < landing)
+        {
+            bool slides = fighter.Motion == Motion.HeavyLanding;
+            Slow(ref fighter, slides ? MovementRules.SlideFriction : MovementRules.Friction);
+            return;
         }
+        if (landing > 0) SetMotion(ref fighter, Motion.Stand);
 
         if (fighter.AttackTicks > 0)
         {
-            Slow(ref fighter, MovementRules.Friction);
+            if (Moves.Get(fighter.Move).Push is { } push
+                && fighter.AttackTicks >= push.From && fighter.AttackTicks <= push.To)
+                fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * push.Speed) };
+            else
+                Slow(ref fighter, MovementRules.Friction);
             return;
         }
         if (Take(ref fighter.JumpBuffer))
@@ -142,10 +155,11 @@ public static class Movement
             SetMotion(ref fighter, Motion.JumpSquat);
             return;
         }
-        if (Take(ref fighter.AttackBuffer))
+        bool smash = Take(ref fighter.SmashBuffer);
+        if (Take(ref fighter.AttackBuffer) || smash)
         {
+            Combat.StartOnGround(ref fighter, x, y, smash, tick);
             SetMotion(ref fighter, Motion.Stand);
-            StartAttack(ref fighter, x, tick);
             Slow(ref fighter, MovementRules.Friction);
             return;
         }
@@ -247,8 +261,8 @@ public static class Movement
                 fighter.Vel = new FixVec2(
                     Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange), Fix.FromInt(MovementRules.AirJumpSpeed));
             }
-            if (Take(ref fighter.AttackBuffer)) StartAttack(ref fighter, x, tick);
-            else if (fighter.TiltX != 0) fighter.Facing = (sbyte)Math.Sign(fighter.TiltX);
+            bool smash = Take(ref fighter.SmashBuffer);
+            if (Take(ref fighter.AttackBuffer) || smash) Combat.StartInAir(ref fighter, x, y, tick);
         }
 
         Fix wanted = Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange);
@@ -256,7 +270,9 @@ public static class Movement
             && (fighter.TiltX == 0 || fighter.Vel.X > default(Fix) == x > 0);
         Approach(ref fighter, wanted, isFasterThanWanted ? MovementRules.AirFriction : MovementRules.AirAcceleration);
 
-        if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Vel.Y <= default(Fix)) fighter.FastFalling = true;
+        // The smash button comes with a direction, which is not a wish to fall.
+        if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Vel.Y <= default(Fix) && !fighter.SmashHeld)
+            fighter.FastFalling = true;
     }
 
     /// <summary>Goes the way the stick points, at any angle, or stays in place if it points nowhere.</summary>
@@ -372,7 +388,9 @@ public static class Movement
         {
             Fix fall = fighter.FastFalling
                 ? Fix.FromInt(-MovementRules.FastFallSpeed)
-                : Fix.Max(fighter.Vel.Y - MovementRules.Gravity, Fix.FromInt(-MovementRules.FallSpeed));
+                : Fix.Max(
+                    fighter.Vel.Y - (fighter.HitstunTicks > 0 ? BoxRules.HitstunGravity : MovementRules.Gravity),
+                    Fix.Min(fighter.Vel.Y, Fix.FromInt(-MovementRules.FallSpeed)));
             fighter.Vel = fighter.Vel with { Y = fall };
         }
 
@@ -433,6 +451,13 @@ public static class Movement
         fighter.Grounded = true;
         fighter.LandTick = tick;
         ResetAir(ref fighter);
+        fighter.LandingLag = fighter.AttackTicks > 0 ? Moves.Get(fighter.Move).Landing : 0;
+        if (fighter.LandingLag > 0)
+        {
+            Combat.Stop(ref fighter);
+            SetMotion(ref fighter, Motion.AttackLanding);
+            return true;
+        }
         SetMotion(ref fighter, isHeavy ? Motion.HeavyLanding : Motion.Landing);
         return true;
     }
@@ -496,14 +521,6 @@ public static class Movement
         fighter.LedgeGrabs = Math.Min(grabs + 1, 2);
         fighter.LedgeTick = state.Tick;
         SetMotion(ref fighter, Motion.LedgeHang);
-    }
-
-    private static void StartAttack(ref BoxFighter fighter, int x, int tick)
-    {
-        if (Math.Abs(x) >= MovementRules.TiltZone) fighter.Facing = (sbyte)Math.Sign(x);
-        fighter.AttackTicks = 1;
-        fighter.HitMask = 0;
-        fighter.SwingTick = tick;
     }
 
     private static void ResetAir(ref BoxFighter fighter)
