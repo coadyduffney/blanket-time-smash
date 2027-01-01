@@ -34,6 +34,9 @@ internal sealed class FighterSprites
         Material = new ShaderMaterial { Shader = new Shader { Code = TintShader } };
     }
 
+    /// <summary>A square picture of the head, for the panels. It needs the same material.</summary>
+    public Texture2D Portrait { get; } = GD.Load<Texture2D>(Folder + "portrait.png");
+
     /// <summary>Whatever the fighters are drawn on has to use this.</summary>
     public ShaderMaterial Material { get; }
 

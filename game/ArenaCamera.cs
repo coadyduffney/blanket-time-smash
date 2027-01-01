@@ -9,10 +9,10 @@ internal sealed class ArenaCamera
     private const float MinZoom = 0.5f;
     private const float MaxZoom = 1.15f;
 
-    /// <summary>Space around the fighters, in units. There is more below, where the key hints are.</summary>
+    /// <summary>Space around the fighters, in units. There is more below, where the damage panels are.</summary>
     private const float SideMargin = 200;
     private const float TopMargin = 170;
-    private const float BottomMargin = 190;
+    private const float BottomMargin = 250;
 
     /// <summary>The part of the way covered per tick. Moving out is faster, so nobody leaves the view.</summary>
     private const float MoveIn = 0.05f;

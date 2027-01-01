@@ -16,7 +16,8 @@ public sealed partial class MatchScreen : Control
     private readonly EventFeed _events = new();
     private readonly LocalInput _input = new();
 
-    private readonly BoxArena _arena = new();
+    private readonly BoxArena _arena;
+    private readonly DamagePanels _panels;
     private readonly Control _keyHints = CreateKeyHints();
     private readonly Label _watchHint = Look.Label("20XX. Press any control to take over from red.", Look.PlainBold, 18, Look.Cream);
     private readonly DebugOverlay _overlay = new() { Visible = false };
@@ -42,10 +43,12 @@ public sealed partial class MatchScreen : Control
         _localPlayer = config.LocalPlayer;
         _runner = new SessionRunner(new RollbackSession(config, transport));
         SetAnchorsPreset(LayoutPreset.FullRect);
-        AddChild(_arena);
+        var sprites = new FighterSprites();
+        AddChild(_arena = new BoxArena(sprites));
+        AddChild(_panels = new DamagePanels(sprites));
         AddChild(_keyHints);
         _watchHint.Visible = autopilot is not null;
-        _watchHint.Position = new Vector2(0, 24);
+        _watchHint.Position = new Vector2(0, 60);
         _watchHint.Size = new Vector2(1280, 24);
         _watchHint.HorizontalAlignment = HorizontalAlignment.Center;
         AddChild(_watchHint);
@@ -100,7 +103,10 @@ public sealed partial class MatchScreen : Control
             return;
 
         if (key.Keycode == Key.F3)
+        {
             _overlay.Visible = _arena.ShowsHitAreas = !_overlay.Visible;
+            _keyHints.Visible = !_overlay.Visible && !_showsEnd; // They share a corner.
+        }
         else if (key.Keycode == Key.Escape)
         {
             Sounds.Play("menu_choose");
@@ -114,6 +120,7 @@ public sealed partial class MatchScreen : Control
         foreach (var matchEvent in events)
             MatchSounds.Play(matchEvent, Session.Current, _localPlayer);
         _arena.Show(Session.Current, _names, events, _localPlayer);
+        _panels.Show(Session.Current, _names);
         _overlay.Show(Session, _waitingTicks);
         _waitingNotice.Show(
             _waitingStreak > TicksBeforeNotice && Session.WaitingFor is { } player ? _names[player] : null);
@@ -153,7 +160,7 @@ public sealed partial class MatchScreen : Control
 
     private static HBoxContainer CreateKeyHints()
     {
-        var hints = new HBoxContainer { Position = new Vector2(36, 678) };
+        var hints = new HBoxContainer { Position = new Vector2(36, 16) };
         hints.AddThemeConstantOverride("separation", 26);
         foreach (var (key, action) in new[]
             { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("K", "Smash"), ("L", "Shield, dodge"), ("F3", "Overlay"), ("Esc", "Leave") })

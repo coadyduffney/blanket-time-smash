@@ -9,7 +9,6 @@ public sealed partial class BoxArena : Node2D
 {
     private const float PlatformThickness = 12;
     private const int TagFontSize = 15;
-    private const int TagLineHeight = 18;
 
     /// <summary>Launch speed at which hits look their strongest.</summary>
     private const float FullStrengthPower = 24;
@@ -19,7 +18,6 @@ public sealed partial class BoxArena : Node2D
 
     private const int FlashTicks = 4;
     private const int StretchTicks = 8;
-    private const int TagPopTicks = 14;
 
     private static readonly Color Outside = new("171c1f");
     private static readonly Color Inside = new("1c2225");
@@ -27,15 +25,9 @@ public sealed partial class BoxArena : Node2D
     private static readonly Color AttackFill = new("e0202b8c");
     private static readonly Color AttackEdge = new("ff5b52");
 
-    private static readonly Color[] PlayerColors =
-    [
-        new("e8352e"), new("2f7de1"), new("f2c230"), new("3daa5c"),
-        new("9b5de0"), new("f08bc0"), new("27b7b7"), new("e9e4d4"),
-    ];
-
     private readonly ArenaCamera _camera = new();
     private readonly ImpactEffects _effects = new();
-    private readonly FighterSprites _sprites = new();
+    private readonly FighterSprites _sprites;
 
     /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _fighters = new();
@@ -46,6 +38,8 @@ public sealed partial class BoxArena : Node2D
 
     /// <summary>Whether to draw exactly where attacks hit.</summary>
     public bool ShowsHitAreas { get; set; }
+
+    internal BoxArena(FighterSprites sprites) => _sprites = sprites;
 
     public override void _Ready()
     {
@@ -96,14 +90,14 @@ public sealed partial class BoxArena : Node2D
             case MatchEventKind.Hit:
                 var strength = Math.Min(1, fighter.HitPower / FullStrengthPower);
                 var direction = ToUnits(fighter.Vel);
-                _effects.AddHit(Middle(feet), direction, strength, PlayerColors[matchEvent.By]);
+                _effects.AddHit(Middle(feet), direction, strength, Look.PlayerColors[matchEvent.By]);
                 _camera.Shake((3 + 12 * strength) * share, direction);
                 break;
             case MatchEventKind.Fall:
                 // By now the fighter is back at the start, so this needs where they were before.
                 var from = _lastFeet[matchEvent.Player];
                 var centre = new Vector2(0, (BoxRules.BoundaryTop + BoxRules.BoundaryBottom) / 2f);
-                _effects.AddKnockout(from, centre - from, PlayerColors[matchEvent.Player]);
+                _effects.AddKnockout(from, centre - from, Look.PlayerColors[matchEvent.Player]);
                 _camera.Shake(20 * share, from - centre);
                 break;
             case MatchEventKind.AirJump:
@@ -121,7 +115,7 @@ public sealed partial class BoxArena : Node2D
                 _camera.Shake(2 * share, ToUnits(fighter.Vel));
                 break;
             case MatchEventKind.Break:
-                _effects.AddHit(Middle(feet), Vector2.Up, 1, PlayerColors[matchEvent.Player]);
+                _effects.AddHit(Middle(feet), Vector2.Up, 1, Look.PlayerColors[matchEvent.Player]);
                 _camera.Shake(12 * share, Vector2.Up);
                 break;
             case MatchEventKind.Jump or MatchEventKind.Land:
@@ -148,7 +142,7 @@ public sealed partial class BoxArena : Node2D
     {
         // Player 0 goes over the others.
         for (var player = _state is null ? -1 : _state.PlayerCount - 1; player >= 0; player--)
-            DrawFighter(_state!.Fighters[player], PlayerColors[player]);
+            DrawFighter(_state!.Fighters[player], Look.PlayerColors[player]);
     }
 
     private void DrawOverlay()
@@ -159,13 +153,13 @@ public sealed partial class BoxArena : Node2D
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
         {
             DrawAttack(_state.Fighters[player]);
-            DrawShield(_state.Fighters[player], PlayerColors[player]);
+            DrawShield(_state.Fighters[player], Look.PlayerColors[player]);
             DrawStars(_state.Fighters[player]);
         }
 
         _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
-            DrawTag(_state.Fighters[player], _names[player], PlayerColors[player]);
+            DrawTag(_state.Fighters[player], _names[player], Look.PlayerColors[player]);
     }
 
     private void DrawStage()
@@ -325,7 +319,7 @@ public sealed partial class BoxArena : Node2D
         _overlay.DrawColoredPolygon(shape, new Color(Colors.White, 0.8f * fade));
     }
 
-    /// <summary>Name and damage, with a small arrow down to the fighter.</summary>
+    /// <summary>The name, with a small arrow down to the fighter.</summary>
     private void DrawTag(in BoxFighter fighter, string name, Color color)
     {
         if (!fighter.Active)
@@ -334,13 +328,7 @@ public sealed partial class BoxArena : Node2D
         var head = _camera.ToScreen(ToUnits(fighter.Pos) + new Vector2(0, BoxRules.BoxHeight * 1.1f));
         _overlay.DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
 
-        // The number jumps up in size when it changes.
-        var pop = WasHitWithin(fighter, TagPopTicks) ? 1 - (_state!.Tick - fighter.HitTick) / (float)TagPopTicks : 0;
-        var heat = Math.Min(1, fighter.Damage / 150f);
-        DrawTagLine(
-            $"{fighter.Damage}%", head + new Vector2(0, -12), TagFontSize + (int)(12 * pop),
-            Colors.White.Lerp(new Color("ff4a36"), heat));
-        DrawTagLine(name, head + new Vector2(0, -12 - TagLineHeight - 10 * pop), TagFontSize, Colors.White);
+        DrawTagLine(name, head + new Vector2(0, -12), TagFontSize, Colors.White);
     }
 
     private void DrawTagLine(string text, Vector2 baselineCentre, int size, Color color)

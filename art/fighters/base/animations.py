@@ -179,6 +179,10 @@ def create(moves):
     }
 
 
+# The close-up for the damage panels: the pose, then the middle of the picture and its size in units.
+PORTRAIT = pose(2, 4, -2, look=-22)
+PORTRAIT_VIEW = (2, 46, 36)
+
 # The soles touch the ground in these. In the others, the body stays at its normal height.
 GROUNDED = {
     "idle", "walk", "run", "dash", "skid", "crouch", "squat", "land", "jab", "dashAttack", "forwardTilt", "upTilt",

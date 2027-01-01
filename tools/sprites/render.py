@@ -108,6 +108,17 @@ def set_up_scene():
     return scene
 
 
+def render_portrait(armature, scene, module, path):
+    """A square close-up of the head for the damage panels."""
+    apply(armature, module.PORTRAIT, True, False)
+    centre_x, centre_z, size = module.PORTRAIT_VIEW
+    scene.camera.location = (centre_x, -300, centre_z)
+    scene.camera.data.ortho_scale = size
+    scene.render.resolution_x = scene.render.resolution_y = 256
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+
+
 def read_pixels(path):
     """Rows from top to bottom, with red, green, blue and alpha from 0 to 1."""
     image = bpy.data.images.load(str(path))
@@ -247,6 +258,8 @@ def main():
     save(sheet, target / "sheet.png")
     (target / "frames.json").write_text(
         json.dumps({"pixelsPerUnit": PIXELS_PER_UNIT, "animations": frames}, separators=(",", ":")), "utf-8", newline="\n")
+    render_portrait(armature, scene, module, target / "portrait.png")
+
     # Only for looking at the model. The next render makes a new one.
     scene_file = ROOT / "build" / "fighters" / f"{arguments.fighter}.blend"
     scene_file.parent.mkdir(parents=True, exist_ok=True)
