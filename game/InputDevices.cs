@@ -50,6 +50,11 @@ internal sealed partial class InputDevices : CanvasLayer
     /// <summary>Whether to explain the controls of a controller instead of the keys.</summary>
     public static bool UsesPad => Effective == InputChoice.Controller || (Effective == InputChoice.Auto && _wasPad);
 
+    /// <summary>
+    /// Whether the last press came from a controller, whatever the fight listens to. Menus that differ go by this.
+    /// </summary>
+    public static bool WasPad => _wasPad;
+
     /// <summary>The names of the buttons on the controller that is in use, or that would be.</summary>
     public static PadNames Pad => PadNames.For(PadName);
 

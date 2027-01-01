@@ -52,10 +52,21 @@ public sealed partial class MenuScreen : Control
         host.Pressed += () => HostChosen?.Invoke();
         join.Pressed += () =>
         {
-            if (_code.Text.Length == 0)
+            if (InputDevices.WasPad)
+                OpenCodePad(join);
+            else if (_code.Text.Length == 0)
                 _code.Edit();
             else
                 Join();
+        };
+        _code.GuiInput += input =>
+        {
+            if (input is not InputEventJoypadButton || !input.IsActionPressed("ui_accept"))
+                return;
+
+            _code.AcceptEvent(); // Or the box would start to wait for keys.
+            Sounds.Play("menu_choose");
+            OpenCodePad(_code);
         };
         _code.TextSubmitted += _ =>
         {
@@ -130,6 +141,30 @@ public sealed partial class MenuScreen : Control
         _note.Visible = true;
         if (isError && _code.IsEditing())
             _code.SelectAll(); // Typing replaces the wrong code.
+    }
+
+    /// <summary>Lets a player without a keyboard choose the letters of the code.</summary>
+    /// <param name="from">What to select again afterwards.</param>
+    private void OpenCodePad(Control from)
+    {
+        var pad = new CodePad(_code.Text);
+        void Close(string code)
+        {
+            _code.Text = code;
+            pad.QueueFree();
+            if (from is InkButton button)
+                button.SelectQuietly();
+            else
+                from.GrabFocus();
+        }
+
+        pad.Closed += Close;
+        pad.Chosen += code =>
+        {
+            Close(code);
+            Join();
+        };
+        AddChild(pad);
     }
 
     private void Join()

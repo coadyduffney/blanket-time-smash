@@ -60,6 +60,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Which sound plays when | `game/MatchSounds.cs` |
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
 | The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |
+| Typing a join code | `game/MenuScreen.cs`, and `game/CodePad.cs` with a controller |
 | Steam | `game/steam/SteamLobbyService.cs` |
 
 The reasons behind these choices are in the [foundation design](superpowers/specs/2026-12-31-game-foundation-design.md). It is the original plan, so where it differs from the code, the code is right.

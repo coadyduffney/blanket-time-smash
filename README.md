@@ -12,7 +12,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
 
 Download the Windows or Linux file from the [releases page](https://github.com/coadyduffney/blanket-time-smash/releases), unpack it, open Steam and start the game. `HOW TO PLAY.txt` inside has the details.
 
-- **Host / Join:** play online. The host gets a 5-character code for the others to type in. Everyone needs the same version.
+- **Host / Join:** play online. The host gets a 5-character code for the others to type in, or to pick letter by letter with a controller. Everyone needs the same version.
 - **Practice:** against up to seven bots.
 - **20XX:** one against one, John against John, with a bot that plays like a machine. Always on 3 AM.
 

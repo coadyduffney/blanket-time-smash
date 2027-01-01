@@ -12,7 +12,7 @@ START
 
 PLAY TOGETHER
   One of you chooses Host and sends the others the 5-character code.
-  The others type it in next to Join.
+  The others type it in next to Join. With a controller, choose Join and pick the letters.
   Pick a fighter and press Ready. The host picks the stage and starts the match.
   Everyone needs the same version of the game. Windows and Linux can play together.
   Steam will show that you're playing "Spacewar". That's normal for a test game.
