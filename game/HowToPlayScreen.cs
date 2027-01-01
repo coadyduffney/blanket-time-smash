@@ -255,8 +255,8 @@ internal sealed partial class HowToPlayScreen : Control
         basicsHeading.Position = new Vector2(776, 128);
         _controlsPage.AddChild(basicsHeading);
 
-        var basicsStack = new VBoxContainer { Position = new Vector2(776, 174), Size = new Vector2(432, 490) };
-        basicsStack.AddThemeConstantOverride("separation", 12);
+        var basicsStack = new VBoxContainer { Position = new Vector2(776, 166), Size = new Vector2(432, 496) };
+        basicsStack.AddThemeConstantOverride("separation", 7);
         foreach (var (title, body) in Basics)
         {
             var panel = new PanelContainer();
