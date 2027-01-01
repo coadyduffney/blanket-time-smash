@@ -256,6 +256,7 @@ public class SimulationTests
             (ref BoxFighter f) => f.ShieldAge++, (ref BoxFighter f) => f.CancelTick++,
             (ref BoxFighter f) => f.TechTicks++, (ref BoxFighter f) => f.TechLockout++,
             (ref BoxFighter f) => f.TechTick++, (ref BoxFighter f) => f.DownTick++,
+            (ref BoxFighter f) => f.MustGetUp = !f.MustGetUp,
             (ref BoxFighter f) => f.VineAt = new FixVec2(Fix.FromRaw(1), default),
             (ref BoxFighter f) => f.VineAt = new FixVec2(default, Fix.FromRaw(1)),
         };

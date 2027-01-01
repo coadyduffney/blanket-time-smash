@@ -24,9 +24,44 @@ public static class Knockdown
     public const int ThudTicks = 26;
     public const int LieTicks = 60;
 
+    public const int GetUpTicks = 30;
+    public const int GetUpSafeTo = 22;
+    public const int GetUpRollTicks = 35;
+    public const int GetUpRollSafeTo = 20;
+    public const int GetUpRollMoveFrom = 3;
+    public const int GetUpRollMoveTo = 28;
+
+    /// <summary>A hit for less than this does not launch someone who lies down: it only forces them up.</summary>
+    public const int ResetDamage = 7;
+    public const int ResetTicks = 13;
+
     /// <summary>Whether attacks pass through the fighter.</summary>
     internal static bool IsSafe(in BoxFighter fighter) =>
-        fighter.Motion is Motion.Tech or Motion.TechRoll && fighter.MotionTicks <= TechSafeTo;
+        fighter.Motion switch
+        {
+            Motion.Tech or Motion.TechRoll => fighter.MotionTicks <= TechSafeTo,
+            Motion.GetUp => fighter.MotionTicks <= GetUpSafeTo,
+            Motion.GetUpRoll => fighter.MotionTicks <= GetUpRollSafeTo,
+            _ => false,
+        };
+
+    /// <summary>Whether the fighter is on the ground after tumbling, and not back in control yet.</summary>
+    internal static bool IsRecovering(in BoxFighter fighter) =>
+        fighter.Motion is Motion.Down or Motion.Tech or Motion.TechRoll or Motion.GetUp or Motion.GetUpRoll;
+
+    /// <summary>How tall someone who lies down is.</summary>
+    public static int LyingHeight(FighterKind kind) => Bodies.Get(kind).CrouchHeight * 2 / 3;
+
+    /// <summary>Whether a hit is too weak to launch this fighter off the floor. That works once per knockdown.</summary>
+    internal static bool OnlyForcesUp(in BoxFighter fighter, int damage) =>
+        fighter.Motion == Motion.Down && !fighter.MustGetUp && damage < ResetDamage;
+
+    internal static void ForceUp(ref BoxFighter fighter)
+    {
+        Movement.SetMotion(ref fighter, Motion.Down);
+        fighter.MustGetUp = true;
+        fighter.HitPower = 0;
+    }
 
     /// <summary>Opens and closes the time in which landing is a tech. Call it every tick, even while frozen.</summary>
     internal static void ReadShield(ref BoxFighter fighter)
@@ -47,6 +82,7 @@ public static class Knockdown
         if (fighter.TechTicks == 0)
         {
             fighter.DownTick = tick;
+            fighter.MustGetUp = false;
             Movement.SetMotion(ref fighter, Motion.Down);
             return;
         }
@@ -77,18 +113,49 @@ public static class Knockdown
     }
 
     /// <summary>For someone who is on the ground after tumbling.</summary>
-    internal static void Control(ref BoxFighter fighter)
+    internal static void Control(ref BoxFighter fighter, int x, int y)
     {
-        int length = fighter.Motion switch
+        if (fighter.Motion == Motion.Down)
         {
-            Motion.Tech => TechTicks,
-            Motion.TechRoll => TechRollTicks,
-            _ => ThudTicks + LieTicks,
+            Movement.Slow(ref fighter, MovementRules.Friction);
+            ChooseHowToGetUp(ref fighter, x, y);
+            return;
+        }
+
+        (int length, int from, int to) = fighter.Motion switch
+        {
+            Motion.Tech => (TechTicks, 0, -1),
+            Motion.TechRoll => (TechRollTicks, 1, TechRollMoveTo),
+            Motion.GetUpRoll => (GetUpRollTicks, GetUpRollMoveFrom, GetUpRollMoveTo),
+            _ => (GetUpTicks, 0, -1),
         };
-        if (fighter.Motion == Motion.TechRoll && fighter.MotionTicks <= TechRollMoveTo)
-            fighter.Vel = fighter.Vel with { X = Fix.FromInt(-fighter.Facing * RollSpeed) };
-        else
-            Movement.Slow(ref fighter, fighter.Motion == Motion.TechRoll ? Fix.FromInt(RollSpeed) : MovementRules.Friction);
+        bool isRoll = to > 0;
+        bool moves = fighter.MotionTicks >= from && fighter.MotionTicks <= to;
+        if (isRoll) fighter.Vel = fighter.Vel with { X = moves ? Fix.FromInt(-fighter.Facing * RollSpeed) : default };
+        else Movement.Slow(ref fighter, MovementRules.Friction);
         if (fighter.MotionTicks >= length) Movement.SetMotion(ref fighter, Motion.Stand);
+    }
+
+    private static void ChooseHowToGetUp(ref BoxFighter fighter, int x, int y)
+    {
+        if (fighter.MustGetUp)
+        {
+            if (fighter.MotionTicks >= ResetTicks) GetUp(ref fighter);
+            return;
+        }
+        if (fighter.MotionTicks < ThudTicks) return;
+
+        if (Math.Abs(x) >= MovementRules.FullZone && Math.Abs(x) >= Math.Abs(y))
+            StartRoll(ref fighter, Motion.GetUpRoll);
+        else if (y >= MovementRules.FullZone || fighter.JumpBuffer > 0 || fighter.ShieldBuffer > 0
+            || fighter.MotionTicks >= ThudTicks + LieTicks)
+            GetUp(ref fighter);
+    }
+
+    private static void GetUp(ref BoxFighter fighter)
+    {
+        fighter.MustGetUp = false;
+        fighter.JumpBuffer = fighter.ShieldBuffer = 0;
+        Movement.SetMotion(ref fighter, Motion.GetUp);
     }
 }

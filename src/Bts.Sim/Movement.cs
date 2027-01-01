@@ -57,6 +57,10 @@ public enum Motion : byte
     /// <summary>Springing up at once, because shield was pressed just before landing.</summary>
     Tech,
     TechRoll,
+
+    /// <summary>Getting up from the floor, on the spot or with a roll.</summary>
+    GetUp,
+    GetUpRoll,
 }
 
 /// <summary>How fighters get around. Everything here treats left and right as exact mirrors.</summary>
@@ -79,8 +83,12 @@ public static class Movement
         _ => Knockdown.IsSafe(fighter),
     };
 
-    public static int HeightOf(in BoxFighter fighter) =>
-        fighter.Motion == Motion.Crouch ? Bodies.Get(fighter.Kind).CrouchHeight : Bodies.Get(fighter.Kind).Height;
+    public static int HeightOf(in BoxFighter fighter) => fighter.Motion switch
+    {
+        Motion.Crouch => Bodies.Get(fighter.Kind).CrouchHeight,
+        Motion.Down => Knockdown.LyingHeight(fighter.Kind),
+        _ => Bodies.Get(fighter.Kind).Height,
+    };
 
     /// <summary>Notes what the player does, even while the fighter cannot react to it.</summary>
     internal static void ReadInput(ref BoxFighter fighter, InputFrame input)
@@ -163,8 +171,8 @@ public static class Movement
             case Motion.Tumble:
                 Knockdown.Tumble(ref fighter, x, y, tick);
                 break;
-            case Motion.Down or Motion.Tech or Motion.TechRoll:
-                Knockdown.Control(ref fighter);
+            case Motion.Down or Motion.Tech or Motion.TechRoll or Motion.GetUp or Motion.GetUpRoll:
+                Knockdown.Control(ref fighter, x, y);
                 break;
             case Motion.AirDodge:
                 Glide(ref fighter);
@@ -721,9 +729,9 @@ public static class Movement
             if (surface.IsUnder(fighter.Pos.X)) return;
 
             bool stops = fighter.HitstunTicks == 0 && !Combat.IsCharging(fighter)
-                && fighter.Motion is Motion.Stand or Motion.Crouch or Motion.Skid or Motion.JumpSquat
+                && (Knockdown.IsRecovering(fighter) || fighter.Motion is Motion.Stand or Motion.Crouch or Motion.Skid or Motion.JumpSquat
                     or Motion.Shield or Motion.ShieldDrop or Motion.Roll or Motion.SpotDodge or Motion.Broken
-                    or Motion.Hold or Motion.Release;
+                    or Motion.Hold or Motion.Release);
             if (stops)
             {
                 int side = fighter.Pos.X > Fix.FromInt(surface.X) ? 1 : -1;

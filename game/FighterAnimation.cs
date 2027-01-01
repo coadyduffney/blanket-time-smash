@@ -109,6 +109,8 @@ internal static class FighterAnimation
             Motion.Down => ("crouch", ticks),
             Motion.Tech => ("spotDodge", ticks),
             Motion.TechRoll => ("dodgeRoll", ticks),
+            Motion.GetUp => ("land", ticks),
+            Motion.GetUpRoll => ("dodgeRoll", ticks),
             _ => InAir(fighter, tick),
         };
     }

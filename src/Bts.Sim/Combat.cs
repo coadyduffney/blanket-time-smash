@@ -219,13 +219,15 @@ public static class Combat
         {
             ref Tally tally = ref tallies[t];
             ref BoxFighter target = ref state.Fighters[t];
+            bool launches = tally.Damage > 0 && !Knockdown.OnlyForcesUp(target, tally.Damage);
             if (tally.Damage > 0)
             {
                 tally.Freeze = FreezeFor(tally.Damage, tally.Speed);
                 target.Damage += tally.Damage;
                 target.HitTick = state.Tick;
                 target.HitBy = (sbyte)tally.By;
-                Launch(ref target, tally.Speed, tally.Angle, tally.Side);
+                if (launches) Launch(ref target, tally.Speed, tally.Angle, tally.Side);
+                else Knockdown.ForceUp(ref target);
             }
             if (tally.Blocked > 0)
             {
@@ -240,7 +242,7 @@ public static class Combat
                 }
                 target.ShieldHealth = Math.Max(target.ShieldHealth, 0);
             }
-            if (tally.Damage > 0) Stun(ref target);
+            if (launches) Stun(ref target);
         }
 
         // Everyone in a hit stops for as long as the longest of their hits. Whoever threw something plays on.
@@ -311,6 +313,7 @@ public static class Combat
         if (target.HitPower >= Knockdown.TumblePower) Movement.SetMotion(ref target, Motion.Tumble);
         Stop(ref target);
         target.Bonus = 0;
+        target.MustGetUp = false;
         target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
     }
 

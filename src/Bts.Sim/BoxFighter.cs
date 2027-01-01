@@ -44,6 +44,9 @@ public struct BoxFighter
     /// <summary>Ticks during which another press of shield is no tech.</summary>
     public int TechLockout;
 
+    /// <summary>Whether a weak hit on the floor has taken away the choice of how to get up.</summary>
+    public bool MustGetUp;
+
     /// <summary>Specials that rushed through the air since the last landing or hit, one bit for each.</summary>
     public byte AirSpecials;
 

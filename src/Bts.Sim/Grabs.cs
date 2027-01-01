@@ -223,7 +223,7 @@ public static class Grabs
             ref readonly BoxFighter target = ref state.Fighters[t];
             // Nobody can be caught while stunned, or a throw could lead to the next catch for ever.
             if (t == slot || !target.Active || target.Partner != None || target.HitstunTicks > 0
-                || Movement.IsOnLedge(target) || Movement.IsInvulnerable(target)
+                || target.Motion == Motion.Down || Movement.IsOnLedge(target) || Movement.IsInvulnerable(target)
                 || !Combat.Overlaps(grabber, target, area.X, area.Y, area.Width, area.Height))
                 continue;
 

@@ -86,6 +86,7 @@ public sealed class MatchState
         fighter.ShieldAge = MovementRules.ShieldAgeMax;
         fighter.TechTicks = 0;
         fighter.TechLockout = 0;
+        fighter.MustGetUp = false;
         Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
@@ -195,6 +196,7 @@ public sealed class MatchState
             Add(ref hash, fighter.TechLockout);
             Add(ref hash, fighter.TechTick);
             Add(ref hash, fighter.DownTick);
+            Add(ref hash, fighter.MustGetUp ? 1 : 0);
         }
         foreach (ref readonly Shot shot in Shots.AsSpan())
         {

@@ -266,4 +266,185 @@ public class KnockdownTests
         ref BoxFighter fighter = ref state.Fighters[0];
         Assert.Equal((Motion.Held, 0, 0), (fighter.Motion, fighter.TechTicks, fighter.TechLockout));
     }
+
+    /// <summary>John lying on the floor, and an opponent standing at the same place.</summary>
+    private static MatchState Lying(int ticks = 0, int x = 0, StageId stage = default)
+    {
+        var state = MatchState.Create(2, 1, stage: stage);
+        ref BoxFighter fighter = ref state.Fighters[0];
+        fighter.Pos = new FixVec2(F(x), default);
+        fighter.Facing = 1;
+        fighter.Motion = Motion.Down;
+        fighter.MotionTicks = ticks;
+        state.Fighters[1].Pos = new FixVec2(F(-35), default);
+        state.Fighters[1].Facing = 1;
+        return state;
+    }
+
+    private static void Play(MatchState state, int ticks, InputFrame input)
+    {
+        for (int i = 0; i < ticks; i++) Simulation.Step(state, [input, Idle]);
+    }
+
+    /// <summary>The opponent hits this tick, for the given damage.</summary>
+    private static void Hit(MatchState state, int damage)
+    {
+        MoveId move = damage < 7 ? MoveId.Jab : MoveId.ForwardSmash;
+        ref BoxFighter attacker = ref state.Fighters[1];
+        HitArea area = Moves.Get(move).Hits[0];
+        Assert.Equal(damage < 7, area.Damage < 7);
+        attacker.Pos = state.Fighters[0].Pos - new FixVec2(F(area.X + 10), F(area.Y - 5));
+        attacker.Move = move;
+        attacker.HitMask = 0;
+        attacker.FreezeTicks = 0;
+        attacker.AttackTicks = area.From;
+        Combat.ResolveHits(state);
+        attacker.AttackTicks = 0;
+        attacker.Move = MoveId.None;
+        attacker.Pos = new FixVec2(F(-300), default);
+        Assert.Equal(state.Tick, state.Fighters[0].HitTick);
+    }
+
+    public static TheoryData<int, int, Buttons> AnyInput => new()
+    {
+        { 0, 100, Buttons.None }, { 100, 0, Buttons.None }, { -100, 0, Buttons.None },
+        { 0, 0, Buttons.Jump }, { 0, 0, Buttons.Shield }, { 0, 0, Buttons.Attack }, { 0, 0, Buttons.Special },
+    };
+
+    [Theory, MemberData(nameof(AnyInput))]
+    public void NothingWorksBeforeTheThudIsOver(int x, int y, Buttons buttons)
+    {
+        var state = Lying();
+        for (int i = 0; i < 25; i++)
+        {
+            Play(state, 1, i % 2 == 0 ? Stick(x, y, buttons) : Idle);
+            Assert.Equal(Motion.Down, state.Fighters[0].Motion);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 100, Buttons.None), InlineData(0, 0, Buttons.Jump), InlineData(0, 0, Buttons.Shield)]
+    public void UpJumpAndShieldGetUpOnTheSpot(int x, int y, Buttons buttons)
+    {
+        var state = Lying(25);
+        Play(state, 1, Stick(x, y, buttons));
+        ref BoxFighter fighter = ref state.Fighters[0];
+        Assert.Equal(Motion.GetUp, fighter.Motion);
+        Play(state, 29, Idle);
+        Assert.Equal(Motion.GetUp, fighter.Motion);
+        Play(state, 1, Idle);
+        Assert.Equal((Motion.Stand, default(Fix)), (fighter.Motion, fighter.Pos.X));
+    }
+
+    [Theory, InlineData(1), InlineData(-1)]
+    public void TheStickRollsAway(int side)
+    {
+        var state = Lying(25);
+        Play(state, 1, Stick(100 * side));
+        ref BoxFighter fighter = ref state.Fighters[0];
+        Assert.Equal(Motion.GetUpRoll, fighter.Motion);
+        Play(state, 34, Idle);
+        Assert.Equal(Motion.GetUpRoll, fighter.Motion);
+        Play(state, 1, Idle);
+        Assert.Equal((Motion.Stand, F(130 * side)), (fighter.Motion, fighter.Pos.X));
+    }
+
+    [Fact]
+    public void TheyGetUpByThemselvesAfterAWhile()
+    {
+        var state = Lying();
+        Play(state, 85, Idle);
+        Assert.Equal(Motion.Down, state.Fighters[0].Motion);
+        Play(state, 1, Idle);
+        Assert.Equal(Motion.GetUp, state.Fighters[0].Motion);
+    }
+
+    [Theory, InlineData(Motion.GetUp, 22), InlineData(Motion.GetUpRoll, 20)]
+    public void GettingUpIsSafeOnlyAtFirst(Motion motion, int safeTo)
+    {
+        Assert.False(IsHit(motion, safeTo));
+        Assert.True(IsHit(motion, safeTo + 1));
+    }
+
+    [Fact]
+    public void NobodyCanGrabSomeoneLyingDown()
+    {
+        foreach (var motion in new[] { Motion.Stand, Motion.Down })
+        {
+            var state = Lying();
+            state.Fighters[0].Motion = motion;
+            state.Fighters[1].Move = MoveId.Grab;
+            state.Fighters[1].AttackTicks = Moves.Get(MoveId.Grab).Grab!.From - 1;
+            Play(state, 1, Idle);
+            Assert.Equal(motion == Motion.Stand, state.Fighters[0].Motion == Motion.Held);
+        }
+    }
+
+    [Theory, InlineData(FighterKind.John), InlineData(FighterKind.Meatball), InlineData(FighterKind.Anne)]
+    public void AHighAttackMissesThem(FighterKind kind)
+    {
+        var state = Lying();
+        ref BoxFighter fighter = ref state.Fighters[0];
+        fighter.Kind = kind;
+        int height = Bodies.Get(kind).CrouchHeight * 2 / 3;
+        Assert.True(Combat.Overlaps(state.Fighters[1], fighter, 0, height - 1, 80, 20));
+        Assert.False(Combat.Overlaps(state.Fighters[1], fighter, 0, height, 80, 20));
+    }
+
+    [Fact]
+    public void AWeakHitForcesThemUpWithoutAChoice()
+    {
+        var state = Lying(40);
+        ref BoxFighter fighter = ref state.Fighters[0];
+        Hit(state, 4);
+        Assert.Equal((Motion.Down, true, true), (fighter.Motion, fighter.MustGetUp, fighter.Grounded));
+        Assert.Equal((Moves.Get(MoveId.Jab).Hits[0].Damage, 0), (fighter.Damage, fighter.HitstunTicks));
+
+        Play(state, fighter.FreezeTicks, Stick(-100));
+        Play(state, 12, Stick(-100));
+        Assert.Equal(Motion.Down, fighter.Motion);
+        Play(state, 1, Stick(-100));
+        Assert.Equal((Motion.GetUp, false), (fighter.Motion, fighter.MustGetUp));
+    }
+
+    [Fact]
+    public void ASecondWeakHitLaunchesThem()
+    {
+        var state = Lying(40);
+        Hit(state, 4);
+        state.Tick++;
+        Hit(state, 4);
+        ref BoxFighter fighter = ref state.Fighters[0];
+        Assert.Equal((false, false), (fighter.Grounded, fighter.MustGetUp));
+        Assert.True(fighter.HitstunTicks > 0);
+    }
+
+    [Fact]
+    public void AStrongHitLaunchesThemFromTheFloor()
+    {
+        var state = Lying(40);
+        Hit(state, 16);
+        Assert.Equal((false, false), (state.Fighters[0].Grounded, state.Fighters[0].MustGetUp));
+    }
+
+    [Theory]
+    [InlineData(Motion.Down, 1), InlineData(Motion.Down, -1), InlineData(Motion.GetUp, 1)]
+    [InlineData(Motion.GetUpRoll, 1), InlineData(Motion.GetUpRoll, -1), InlineData(Motion.Tech, 1)]
+    [InlineData(Motion.TechRoll, 1), InlineData(Motion.TechRoll, -1)]
+    public void TheyStayOnWhatTheyFellOn(Motion motion, int side)
+    {
+        var state = Lying();
+        int edge = state.Stage.FloorHalfWidth;
+        ref BoxFighter fighter = ref state.Fighters[0];
+        fighter.Pos = new FixVec2(F(side * (edge - 2)), default);
+        fighter.Facing = (sbyte)-side;
+        fighter.Motion = motion;
+        fighter.Vel = new FixVec2(F(side * 9), default);
+        for (int i = 0; i < 30; i++)
+        {
+            Play(state, 1, Idle);
+            Assert.True(fighter.Grounded);
+        }
+        Assert.Equal(F(side * edge), fighter.Pos.X);
+    }
 }
