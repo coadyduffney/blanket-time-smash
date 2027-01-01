@@ -28,6 +28,8 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Special | U | B |
 | Shield, dodge | L or Shift | Triggers or left bumper |
 | Grab | H | Right bumper |
+| Tech: spring up from a strong hit | Shield just before landing, with a direction to roll | The same |
+| Land faster from an air attack | Shield just before landing | The same |
 | Move sets / How to play | F1 | |
 | Leave | Esc | |
 | Connection info | F3 | |
@@ -108,7 +110,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, five fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, five fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

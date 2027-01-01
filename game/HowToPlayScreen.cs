@@ -37,11 +37,12 @@ internal sealed partial class HowToPlayScreen : Control
 
     private static readonly (string Title, string Body)[] Basics =
     [
-        ("Tilts & Aerials", "Hold a direction and press Attack (J / X) on the ground for tilts, or in mid-air for aerials."),
+        ("Tilts & Aerials", "Direction + Attack (J / X), on the ground or in mid-air. Tap Shield just before landing to recover twice as fast."),
         ("Smash Attacks", "Direction + Smash (K / Right stick). Hold to charge for heavier damage and launch."),
         ("Specials & Recovery", "Press Special (U / B) neutral, side, up, or down. Up Special helps you recover to the stage."),
         ("Shield & Dodge", "Hold Shield (L / Shift) to block. Press side to roll, down to spot-dodge, or Shield in mid-air to air-dodge."),
         ("Grab & Throw", "Press Grab (H / RB) up close. Tap Attack to pummel, or push a direction to throw."),
+        ("Knockdown & Tech", "Strong hits knock you down. Tap Shield right before landing to spring up, or up, roll or attack from the floor."),
         ("Knockouts", "Higher damage % launches you farther. Send opponents past the blast zones to take their lives."),
     ];
 
@@ -256,14 +257,16 @@ internal sealed partial class HowToPlayScreen : Control
         _controlsPage.AddChild(basicsHeading);
 
         var basicsStack = new VBoxContainer { Position = new Vector2(776, 166), Size = new Vector2(432, 496) };
-        basicsStack.AddThemeConstantOverride("separation", 7);
+        basicsStack.AddThemeConstantOverride("separation", 4);
         foreach (var (title, body) in Basics)
         {
             var panel = new PanelContainer();
-            panel.AddThemeStyleboxOverride("panel", CreatePanelStyle(PanelBg, accentLeft: true));
+            var style = CreatePanelStyle(PanelBg, accentLeft: true);
+            style.ContentMarginTop = style.ContentMarginBottom = 4;
+            panel.AddThemeStyleboxOverride("panel", style);
 
             var box = new VBoxContainer();
-            box.AddThemeConstantOverride("separation", 3);
+            box.AddThemeConstantOverride("separation", 1);
             box.AddChild(Look.Label(title, Look.PlainBold, 15, Look.Paper));
 
             var desc = Look.Label(body, Look.Plain, 13, Look.Cream);
