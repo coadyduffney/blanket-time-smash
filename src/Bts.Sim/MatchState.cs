@@ -24,6 +24,7 @@ public sealed class MatchState
         foreach (ref BoxFighter slot in state.Fighters.AsSpan())
         {
             slot.SwingTick = slot.HitTick = slot.JumpTick = slot.LandTick = slot.FallTick = BoxRules.Never;
+            slot.AirJumpTick = slot.DashTick = slot.DodgeTick = slot.LedgeTick = BoxRules.Never;
         }
         for (int i = 0; i < playerCount; i++)
         {
@@ -47,6 +48,11 @@ public sealed class MatchState
         fighter.Vel = default;
         fighter.Facing = (sbyte)(x <= default(Fix) ? 1 : -1);
         fighter.Grounded = true;
+        fighter.AirJumpsUsed = 0;
+        fighter.FastFalling = false;
+        fighter.LedgeCooldown = 0;
+        fighter.LedgeGrabs = 0;
+        Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
     /// <summary>Overwrites this state with another. Allocates nothing.</summary>
@@ -88,6 +94,22 @@ public sealed class MatchState
             Add(ref hash, fighter.JumpTick);
             Add(ref hash, fighter.LandTick);
             Add(ref hash, fighter.FallTick);
+            Add(ref hash, fighter.ShieldHeld ? 1 : 0);
+            Add(ref hash, fighter.JumpBuffer);
+            Add(ref hash, fighter.AttackBuffer);
+            Add(ref hash, fighter.ShieldBuffer);
+            Add(ref hash, fighter.TiltX);
+            Add(ref hash, fighter.TiltY);
+            Add(ref hash, (byte)fighter.Motion);
+            Add(ref hash, fighter.MotionTicks);
+            Add(ref hash, fighter.AirJumpsUsed);
+            Add(ref hash, fighter.FastFalling ? 1 : 0);
+            Add(ref hash, fighter.LedgeCooldown);
+            Add(ref hash, fighter.LedgeGrabs);
+            Add(ref hash, fighter.AirJumpTick);
+            Add(ref hash, fighter.DashTick);
+            Add(ref hash, fighter.DodgeTick);
+            Add(ref hash, fighter.LedgeTick);
         }
         return hash;
     }

@@ -30,6 +30,18 @@ internal static class MatchSounds
             case MatchEventKind.Jump:
                 Sounds.Play("jump", volume - 2);
                 break;
+            case MatchEventKind.AirJump:
+                Sounds.Play("air_jump", volume - 2);
+                break;
+            case MatchEventKind.Dash:
+                Sounds.Play("dash", volume - 4);
+                break;
+            case MatchEventKind.Dodge:
+                Sounds.Play("dodge", volume);
+                break;
+            case MatchEventKind.Ledge:
+                Sounds.Play("ledge", volume);
+                break;
             case MatchEventKind.Land:
                 Sounds.Play("land", volume - 2);
                 break;

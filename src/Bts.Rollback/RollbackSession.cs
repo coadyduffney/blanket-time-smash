@@ -415,7 +415,7 @@ public sealed class RollbackSession
     private static InputFrame Sanitise(InputFrame input) => new(
         Math.Clamp(input.StickX, (sbyte)-BoxRules.StickRange, (sbyte)BoxRules.StickRange),
         Math.Clamp(input.StickY, (sbyte)-BoxRules.StickRange, (sbyte)BoxRules.StickRange),
-        input.Buttons & (Buttons.Jump | Buttons.Attack));
+        input.Buttons & Buttons.Playable);
 
     /// <summary>Saves the state, then simulates one tick, predicting any input that is missing.</summary>
     private void StepOnce()

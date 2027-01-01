@@ -52,7 +52,6 @@ public static class Packets
     private const int InputSize = 4;
     private const int MaxPlayers = 8;
     private const int MaxStick = 100;
-    private const Buttons SendableButtons = Buttons.Jump | Buttons.Attack;
 
     public static byte[] Write(object packet)
     {
@@ -99,7 +98,7 @@ public static class Packets
     private static bool IsValidInput(InputFrame input) =>
         input.StickX is >= -MaxStick and <= MaxStick
         && input.StickY is >= -MaxStick and <= MaxStick
-        && (input.Buttons & ~SendableButtons) == 0;
+        && (input.Buttons & ~Buttons.Playable) == 0;
 
     /// <summary>Decodes the fields without judging their values. Null if the type or length is wrong.</summary>
     private static object? Parse(ReadOnlySpan<byte> data)

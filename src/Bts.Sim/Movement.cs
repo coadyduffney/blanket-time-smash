@@ -1,0 +1,564 @@
+namespace Bts.Sim;
+
+/// <summary>What a fighter is doing with their body. An attack runs beside it, on the ground or in the air.</summary>
+public enum Motion : byte
+{
+    Stand,
+    Walk,
+    Dash,
+    Run,
+    Skid,
+    Crouch,
+    JumpSquat,
+    Landing,
+    HeavyLanding,
+    Air,
+    AirDodge,
+
+    /// <summary>Falling after an air dodge, able to drift but not to act until landing or grabbing a ledge.</summary>
+    Helpless,
+    LedgeHang,
+    LedgeClimb,
+    LedgeRoll,
+}
+
+/// <summary>How fighters get around. Everything here treats left and right as exact mirrors.</summary>
+public static class Movement
+{
+    private static readonly Fix FloorEdge = Fix.FromInt(BoxRules.FloorHalfWidth);
+    private static readonly Fix HalfWidth = Fix.FromInt(BoxRules.BoxWidth / 2);
+
+    /// <summary>Whether attacks pass through the fighter.</summary>
+    public static bool IsInvulnerable(in BoxFighter fighter) => fighter.Motion switch
+    {
+        Motion.AirDodge => fighter.MotionTicks is >= MovementRules.AirDodgeSafeFrom and <= MovementRules.AirDodgeSafeTo,
+        // Only the first grab since touching the ground, so that nobody can stay safe by grabbing again and again.
+        Motion.LedgeHang => fighter.LedgeGrabs == 1 && fighter.MotionTicks <= MovementRules.HangSafeTicks,
+        Motion.LedgeClimb or Motion.LedgeRoll => true,
+        _ => false,
+    };
+
+    public static int HeightOf(in BoxFighter fighter) =>
+        fighter.Motion == Motion.Crouch ? BoxRules.CrouchHeight : BoxRules.BoxHeight;
+
+    /// <summary>Notes what the player does, even while the fighter cannot react to it.</summary>
+    internal static void ReadInput(ref BoxFighter fighter, InputFrame input)
+    {
+        ReadButton(input, Buttons.Jump, ref fighter.JumpHeld, ref fighter.JumpBuffer);
+        ReadButton(input, Buttons.Attack, ref fighter.AttackHeld, ref fighter.AttackBuffer);
+        ReadButton(input, Buttons.Shield, ref fighter.ShieldHeld, ref fighter.ShieldBuffer);
+        fighter.TiltX = NextTilt(fighter.TiltX, input.StickX);
+        fighter.TiltY = NextTilt(fighter.TiltY, input.StickY);
+    }
+
+    private static void ReadButton(InputFrame input, Buttons button, ref bool held, ref int buffer)
+    {
+        bool down = (input.Buttons & button) != 0;
+        if (down && !held) buffer = MovementRules.BufferTicks;
+        held = down;
+    }
+
+    /// <summary>Counts how long the stick has been on one side: up from 1 for plus, down from -1 for minus.</summary>
+    private static int NextTilt(int tilt, int stick)
+    {
+        int side = Math.Abs(stick) >= MovementRules.TiltZone ? Math.Sign(stick) : 0;
+        if (side == 0 || Math.Sign(tilt) != side) return side;
+        return side * Math.Min(Math.Abs(tilt) + 1, MovementRules.HangMaxTicks);
+    }
+
+    /// <summary>Advances one fighter who is not frozen. Call <see cref="ReadInput"/> first.</summary>
+    internal static void Step(MatchState state, int slot, InputFrame input)
+    {
+        ref BoxFighter fighter = ref state.Fighters[slot];
+        int x = Math.Clamp((int)input.StickX, -BoxRules.StickRange, BoxRules.StickRange);
+        int y = Math.Clamp((int)input.StickY, -BoxRules.StickRange, BoxRules.StickRange);
+
+        fighter.MotionTicks++;
+        if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
+        if (fighter.AttackTicks > 0 && ++fighter.AttackTicks > BoxRules.AttackDuration) fighter.AttackTicks = 0;
+
+        if (fighter.HitstunTicks > 0)
+        {
+            fighter.HitstunTicks--;
+            if (fighter.Grounded) Slow(ref fighter, MovementRules.Friction);
+        }
+        else
+        {
+            Control(ref fighter, x, y, state.Tick);
+        }
+
+        CountDown(ref fighter.JumpBuffer);
+        CountDown(ref fighter.AttackBuffer);
+        CountDown(ref fighter.ShieldBuffer);
+
+        if (IsOnLedge(fighter)) MoveAtLedge(ref fighter);
+        else Move(state, slot, y);
+    }
+
+    private static void Control(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        switch (fighter.Motion)
+        {
+            case Motion.JumpSquat:
+                if (fighter.MotionTicks >= MovementRules.JumpSquatTicks) TakeOff(ref fighter, x, y, tick);
+                break;
+            case Motion.Air or Motion.Helpless:
+                ControlInAir(ref fighter, x, y, tick);
+                break;
+            case Motion.AirDodge:
+                Glide(ref fighter);
+                break;
+            case Motion.LedgeHang:
+                ControlAtLedge(ref fighter, tick);
+                break;
+            case Motion.LedgeClimb or Motion.LedgeRoll:
+                break;
+            default:
+                ControlOnGround(ref fighter, x, y, tick);
+                break;
+        }
+    }
+
+    private static void ControlOnGround(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        bool isHeavy = fighter.Motion == Motion.HeavyLanding;
+        if (isHeavy || fighter.Motion == Motion.Landing)
+        {
+            if (fighter.MotionTicks < (isHeavy ? MovementRules.HeavyLandingTicks : MovementRules.LandingTicks))
+            {
+                Slow(ref fighter, isHeavy ? MovementRules.SlideFriction : MovementRules.Friction);
+                return;
+            }
+            SetMotion(ref fighter, Motion.Stand);
+        }
+
+        if (fighter.AttackTicks > 0)
+        {
+            Slow(ref fighter, MovementRules.Friction);
+            return;
+        }
+        if (Take(ref fighter.JumpBuffer))
+        {
+            SetMotion(ref fighter, Motion.JumpSquat);
+            return;
+        }
+        if (Take(ref fighter.AttackBuffer))
+        {
+            SetMotion(ref fighter, Motion.Stand);
+            StartAttack(ref fighter, x, tick);
+            Slow(ref fighter, MovementRules.Friction);
+            return;
+        }
+        if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Pos.Y > default(Fix))
+        {
+            fighter.Pos = fighter.Pos with { Y = fighter.Pos.Y - Fix.FromInt(1) };
+            fighter.Vel = fighter.Vel with { Y = default };
+            fighter.TiltY = -(MovementRules.FlickTicks + 1); // The same flick must not start a fast fall as well.
+            LeaveGround(ref fighter);
+            return;
+        }
+
+        Walk(ref fighter, x, y, tick);
+    }
+
+    /// <summary>Everything that the stick alone does on the ground.</summary>
+    private static void Walk(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        bool isFull = Math.Abs(x) >= MovementRules.FullZone;
+        bool isForward = Math.Sign(x) == fighter.Facing;
+        bool isFlicked = IsFlicked(fighter.TiltX, x);
+
+        switch (fighter.Motion)
+        {
+            case Motion.Dash when !isFlicked || isForward:
+                if (fighter.MotionTicks < MovementRules.DashMinTicks
+                    || (isFull && isForward && fighter.MotionTicks < MovementRules.DashTicks))
+                    return;
+                break;
+            case Motion.Run when fighter.TiltX != 0 && !isForward:
+                SetMotion(ref fighter, Motion.Skid);
+                break;
+        }
+        if (fighter.Motion == Motion.Skid && fighter.MotionTicks < MovementRules.SkidTicks)
+        {
+            Slow(ref fighter, MovementRules.Friction);
+            return;
+        }
+
+        // Dashing on after a dash, without letting go, is running.
+        if (isFlicked && !(isForward && fighter.Motion is Motion.Dash or Motion.Run))
+        {
+            fighter.Facing = (sbyte)Math.Sign(x);
+            SetMotion(ref fighter, Motion.Dash);
+            fighter.DashTick = tick;
+            fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * MovementRules.DashSpeed) };
+        }
+        else if (isFull)
+        {
+            fighter.Facing = (sbyte)Math.Sign(x);
+            KeepMotion(ref fighter, Motion.Run);
+            fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * MovementRules.RunSpeed) };
+        }
+        else if (y <= -MovementRules.CrouchZone)
+        {
+            KeepMotion(ref fighter, Motion.Crouch);
+            Slow(ref fighter, MovementRules.Friction);
+        }
+        else if (Math.Abs(x) >= MovementRules.TiltZone)
+        {
+            fighter.Facing = (sbyte)Math.Sign(x);
+            KeepMotion(ref fighter, Motion.Walk);
+            Fix wanted = MovementRules.WalkSpeed * Fix.Ratio(Math.Abs(x), MovementRules.FullZone);
+            Approach(ref fighter, fighter.Facing < 0 ? -wanted : wanted, MovementRules.WalkAcceleration);
+        }
+        else
+        {
+            KeepMotion(ref fighter, Motion.Stand);
+            Slow(ref fighter, MovementRules.Friction);
+        }
+    }
+
+    private static void TakeOff(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        Fix most = Fix.FromInt(MovementRules.RunSpeed);
+        Fix push = Fix.Ratio(MovementRules.JumpPush * x, BoxRules.StickRange);
+        fighter.Vel = new FixVec2(
+            Fix.Clamp(fighter.Vel.X + push, -most, most),
+            Fix.FromInt(fighter.JumpHeld ? MovementRules.FullHopSpeed : MovementRules.ShortHopSpeed));
+        fighter.JumpTick = tick;
+        LeaveGround(ref fighter);
+        if (Take(ref fighter.ShieldBuffer)) StartAirDodge(ref fighter, x, y, tick);
+    }
+
+    private static void ControlInAir(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        if (fighter.Motion == Motion.Air && fighter.AttackTicks == 0)
+        {
+            if (Take(ref fighter.ShieldBuffer))
+            {
+                StartAirDodge(ref fighter, x, y, tick);
+                return;
+            }
+            if (fighter.AirJumpsUsed < MovementRules.AirJumps && Take(ref fighter.JumpBuffer))
+            {
+                fighter.AirJumpsUsed++;
+                fighter.AirJumpTick = tick;
+                fighter.FastFalling = false;
+                fighter.Vel = new FixVec2(
+                    Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange), Fix.FromInt(MovementRules.AirJumpSpeed));
+            }
+            if (Take(ref fighter.AttackBuffer)) StartAttack(ref fighter, x, tick);
+            else if (fighter.TiltX != 0) fighter.Facing = (sbyte)Math.Sign(fighter.TiltX);
+        }
+
+        Fix wanted = Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange);
+        bool isFasterThanWanted = Fix.Abs(fighter.Vel.X) > Fix.Abs(wanted)
+            && (fighter.TiltX == 0 || fighter.Vel.X > default(Fix) == x > 0);
+        Approach(ref fighter, wanted, isFasterThanWanted ? MovementRules.AirFriction : MovementRules.AirAcceleration);
+
+        if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Vel.Y <= default(Fix)) fighter.FastFalling = true;
+    }
+
+    /// <summary>Goes the way the stick points, at any angle, or stays in place if it points nowhere.</summary>
+    private static void StartAirDodge(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        SetMotion(ref fighter, Motion.AirDodge);
+        fighter.DodgeTick = tick;
+        fighter.FastFalling = false;
+        if (fighter.TiltX == 0 && fighter.TiltY == 0)
+        {
+            fighter.Vel = default;
+            return;
+        }
+
+        // The length is worked out in 256ths, so that every angle gets the same speed.
+        int length = SquareRoot((x * x + y * y) << 16);
+        const int speed = MovementRules.AirDodgeSpeed * 256;
+        fighter.Vel = new FixVec2(Fix.Ratio(speed * x, length), Fix.Ratio(speed * y, length));
+    }
+
+    private static int SquareRoot(int value)
+    {
+        int root = 0;
+        for (int bit = 1 << 15; bit > 0; bit >>= 1)
+        {
+            long tried = root | bit;
+            if (tried * tried <= value) root |= bit;
+        }
+        return root;
+    }
+
+    private static void Glide(ref BoxFighter fighter)
+    {
+        if (fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks)
+        {
+            Fix slowdown = Fix.FromInt(MovementRules.AirDodgeSlowdown);
+            fighter.Vel = new FixVec2(
+                fighter.Vel.X - fighter.Vel.X / slowdown, fighter.Vel.Y - fighter.Vel.Y / slowdown);
+        }
+        else if (fighter.MotionTicks >= MovementRules.AirDodgeTicks)
+        {
+            SetMotion(ref fighter, Motion.Helpless);
+        }
+    }
+
+    private static void ControlAtLedge(ref BoxFighter fighter, int tick)
+    {
+        if (fighter.MotionTicks < MovementRules.HangMinTicks) return;
+
+        // A stick held since before the grab is how the fighter got here, not a wish to leave.
+        int inwards = -Side(fighter);
+        int x = Math.Abs(fighter.TiltX) < fighter.MotionTicks ? Math.Sign(fighter.TiltX) : 0;
+        int y = Math.Abs(fighter.TiltY) < fighter.MotionTicks ? Math.Sign(fighter.TiltY) : 0;
+
+        if (Take(ref fighter.JumpBuffer))
+        {
+            LetGo(ref fighter);
+            fighter.JumpTick = tick;
+            fighter.Vel = new FixVec2(default, Fix.FromInt(MovementRules.LedgeJumpSpeed));
+        }
+        else if (Take(ref fighter.ShieldBuffer))
+        {
+            SetMotion(ref fighter, Motion.LedgeRoll);
+        }
+        else if (x == inwards || y > 0)
+        {
+            SetMotion(ref fighter, Motion.LedgeClimb);
+        }
+        else if (x != 0 || y < 0 || fighter.MotionTicks >= MovementRules.HangMaxTicks)
+        {
+            LetGo(ref fighter);
+        }
+    }
+
+    private static void LetGo(ref BoxFighter fighter)
+    {
+        SetMotion(ref fighter, Motion.Air);
+        fighter.LedgeCooldown = MovementRules.LedgeCooldownTicks;
+    }
+
+    /// <summary>First up beside the edge, then in over it. A fighter who only hangs stays where they are.</summary>
+    private static void MoveAtLedge(ref BoxFighter fighter)
+    {
+        if (fighter.Motion == Motion.LedgeHang) return;
+
+        bool isRoll = fighter.Motion == Motion.LedgeRoll;
+        int total = isRoll ? MovementRules.LedgeRollTicks : MovementRules.ClimbTicks;
+        int distance = isRoll ? MovementRules.LedgeRollDistance : MovementRules.ClimbDistance;
+        int up = total / 3;
+        int side = Side(fighter);
+        Fix outside = FloorEdge + HalfWidth;
+
+        Fix x = outside;
+        Fix y = default;
+        if (fighter.MotionTicks < up)
+            y = Fix.Ratio(-MovementRules.HangDepth * (up - fighter.MotionTicks), up);
+        else
+            x = outside - (HalfWidth + Fix.FromInt(distance)) * Fix.Ratio(fighter.MotionTicks - up, total - up);
+        fighter.Pos = new FixVec2(side < 0 ? -x : x, y);
+
+        if (fighter.MotionTicks < total) return;
+        fighter.Grounded = true;
+        ResetAir(ref fighter);
+        SetMotion(ref fighter, Motion.Stand);
+    }
+
+    private static void Move(MatchState state, int slot, int y)
+    {
+        ref BoxFighter fighter = ref state.Fighters[slot];
+        bool isGliding = fighter.Motion == Motion.AirDodge
+            && fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks;
+        if (!fighter.Grounded && !isGliding)
+        {
+            Fix fall = fighter.FastFalling
+                ? Fix.FromInt(-MovementRules.FastFallSpeed)
+                : Fix.Max(fighter.Vel.Y - MovementRules.Gravity, Fix.FromInt(-MovementRules.FallSpeed));
+            fighter.Vel = fighter.Vel with { Y = fall };
+        }
+
+        FixVec2 old = fighter.Pos;
+        fighter.Pos += fighter.Vel;
+        if (fighter.Grounded)
+        {
+            StayOnSurface(ref fighter, old);
+        }
+        else if (!TryLand(ref fighter, old, state.Tick))
+        {
+            HitFloorFromOutside(ref fighter, old);
+            TryGrabLedge(state, slot, y);
+        }
+    }
+
+    /// <summary>Someone who is not going anywhere stops at the edge. Anyone else falls off.</summary>
+    private static void StayOnSurface(ref BoxFighter fighter, FixVec2 old)
+    {
+        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan())
+        {
+            if (Fix.FromInt(surface.Y) != old.Y || !surface.IsUnder(old.X)) continue;
+            if (surface.IsUnder(fighter.Pos.X)) return;
+
+            bool stops = fighter.HitstunTicks == 0
+                && fighter.Motion is Motion.Stand or Motion.Crouch or Motion.Skid or Motion.JumpSquat;
+            if (stops)
+            {
+                int side = fighter.Pos.X > Fix.FromInt(surface.X) ? 1 : -1;
+                fighter.Pos = fighter.Pos with { X = Fix.FromInt(surface.X + side * surface.HalfWidth) };
+                fighter.Vel = fighter.Vel with { X = default };
+                return;
+            }
+            break;
+        }
+
+        LeaveGround(ref fighter);
+    }
+
+    private static bool TryLand(ref BoxFighter fighter, FixVec2 old, int tick)
+    {
+        if (fighter.Vel.Y > default(Fix)) return false;
+
+        bool found = false;
+        Fix highest = default;
+        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan())
+        {
+            Fix height = Fix.FromInt(surface.Y);
+            if (old.Y < height || fighter.Pos.Y > height || !surface.IsUnder(fighter.Pos.X)) continue;
+            if (!found || height > highest) highest = height;
+            found = true;
+        }
+        if (!found) return false;
+
+        bool isHeavy = fighter.Motion is Motion.AirDodge or Motion.Helpless;
+        fighter.Pos = fighter.Pos with { Y = highest };
+        fighter.Vel = fighter.Vel with { Y = default };
+        fighter.Grounded = true;
+        fighter.LandTick = tick;
+        ResetAir(ref fighter);
+        SetMotion(ref fighter, isHeavy ? Motion.HeavyLanding : Motion.Landing);
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps a fighter out of the floor. Their middle can never get in, and their sides are eased out, so that
+    /// walking off the edge does not make them jump sideways.
+    /// </summary>
+    private static void HitFloorFromOutside(ref BoxFighter fighter, FixVec2 old)
+    {
+        Fix height = Fix.FromInt(BoxRules.BoxHeight);
+        Fix bottom = Fix.FromInt(-Stage.FloorDepth);
+        Fix reach = Fix.Abs(fighter.Pos.X);
+        if (fighter.Pos.Y >= default(Fix) || fighter.Pos.Y + height <= bottom || reach >= FloorEdge + HalfWidth) return;
+
+        if (old.Y + height <= bottom)
+        {
+            fighter.Pos = fighter.Pos with { Y = bottom - height };
+            fighter.Vel = fighter.Vel with { Y = Fix.Min(fighter.Vel.Y, default) };
+            return;
+        }
+
+        int side = Side(fighter);
+        Fix eased = Fix.Min(Fix.Max(reach, FloorEdge) + Fix.FromInt(4), FloorEdge + HalfWidth);
+        fighter.Pos = fighter.Pos with { X = side < 0 ? -eased : eased };
+        if (fighter.Vel.X != default && fighter.Vel.X < default(Fix) == side > 0)
+            fighter.Vel = fighter.Vel with { X = default };
+    }
+
+    /// <summary>Grabs the edge of the floor while falling past it, unless the stick points away or down.</summary>
+    private static void TryGrabLedge(MatchState state, int slot, int y)
+    {
+        ref BoxFighter fighter = ref state.Fighters[slot];
+        int side = Side(fighter);
+        Fix beside = Fix.Abs(fighter.Pos.X) - FloorEdge;
+        if (fighter.Motion is not (Motion.Air or Motion.Helpless)
+            || fighter.HitstunTicks > 0
+            || fighter.AttackTicks > 0
+            || fighter.LedgeCooldown > 0
+            || fighter.Vel.Y > default(Fix)
+            || Math.Sign(fighter.TiltX) == side
+            || y <= -MovementRules.CrouchZone
+            || beside < default(Fix)
+            || beside > Fix.FromInt(MovementRules.LedgeReach)
+            || fighter.Pos.Y > Fix.FromInt(MovementRules.LedgeFeetTop)
+            || fighter.Pos.Y < Fix.FromInt(MovementRules.LedgeFeetBottom))
+            return;
+
+        for (int other = 0; other < state.PlayerCount; other++)
+        {
+            ref readonly BoxFighter holder = ref state.Fighters[other];
+            if (other != slot && holder.Active && IsOnLedge(holder) && Side(holder) == side) return;
+        }
+
+        Fix x = FloorEdge + HalfWidth;
+        fighter.Pos = new FixVec2(side < 0 ? -x : x, Fix.FromInt(-MovementRules.HangDepth));
+        fighter.Vel = default;
+        fighter.Facing = (sbyte)-side;
+        int grabs = fighter.LedgeGrabs;
+        ResetAir(ref fighter);
+        fighter.LedgeGrabs = Math.Min(grabs + 1, 2);
+        fighter.LedgeTick = state.Tick;
+        SetMotion(ref fighter, Motion.LedgeHang);
+    }
+
+    private static void StartAttack(ref BoxFighter fighter, int x, int tick)
+    {
+        if (Math.Abs(x) >= MovementRules.TiltZone) fighter.Facing = (sbyte)Math.Sign(x);
+        fighter.AttackTicks = 1;
+        fighter.HitMask = 0;
+        fighter.SwingTick = tick;
+    }
+
+    private static void ResetAir(ref BoxFighter fighter)
+    {
+        fighter.AirJumpsUsed = 0;
+        fighter.FastFalling = false;
+        fighter.LedgeGrabs = 0;
+    }
+
+    /// <summary>Puts a fighter in the air, whatever they were doing. Their speed is left as it is.</summary>
+    internal static void LeaveGround(ref BoxFighter fighter)
+    {
+        fighter.Grounded = false;
+        fighter.FastFalling = false;
+        SetMotion(ref fighter, Motion.Air);
+    }
+
+    internal static void SetMotion(ref BoxFighter fighter, Motion motion)
+    {
+        fighter.Motion = motion;
+        fighter.MotionTicks = 0;
+    }
+
+    private static void KeepMotion(ref BoxFighter fighter, Motion motion)
+    {
+        if (fighter.Motion != motion) SetMotion(ref fighter, motion);
+    }
+
+    private static bool IsOnLedge(in BoxFighter fighter) =>
+        fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll;
+
+    /// <summary>The half of the stage that the fighter is on: 1 for right, -1 for left.</summary>
+    private static int Side(in BoxFighter fighter) => fighter.Pos.X > default(Fix) ? 1 : -1;
+
+    private static bool IsFlicked(int tilt, int stick) =>
+        Math.Abs(stick) >= MovementRules.FullZone && Math.Abs(tilt) <= MovementRules.FlickTicks;
+
+    /// <summary>Uses up a button press, if there is one.</summary>
+    private static bool Take(ref int buffer)
+    {
+        bool wasPressed = buffer > 0;
+        buffer = 0;
+        return wasPressed;
+    }
+
+    private static void CountDown(ref int ticks)
+    {
+        if (ticks > 0) ticks--;
+    }
+
+    private static void Slow(ref BoxFighter fighter, Fix friction) => Approach(ref fighter, default, friction);
+
+    private static void Approach(ref BoxFighter fighter, Fix wanted, Fix step)
+    {
+        Fix change = Fix.Clamp(wanted - fighter.Vel.X, -step, step);
+        fighter.Vel = fighter.Vel with { X = fighter.Vel.X + change };
+    }
+}

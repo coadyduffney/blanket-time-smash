@@ -6,6 +6,12 @@ public enum Buttons : ushort
     None = 0,
     Jump = 1,
     Attack = 2,
+    Shield = 4,
+
+    /// <summary>Every button that a player can press.</summary>
+    Playable = Jump | Attack | Shield,
+
+    /// <summary>Not a button: the player has dropped out.</summary>
     Gone = 0x8000,
 }
 

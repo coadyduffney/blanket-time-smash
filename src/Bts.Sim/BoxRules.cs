@@ -10,15 +10,12 @@ public static class BoxRules
 
     public const int BoxWidth = 40;
     public const int BoxHeight = 60;
+    public const int CrouchHeight = 36;
 
     /// <summary>The floor is at y = 0 and reaches this far either side of x = 0.</summary>
     public const int FloorHalfWidth = 400;
 
-    public const int RunSpeed = 6;
     public const int StickRange = 100;
-    public const int JumpSpeed = 14;
-    public static readonly Fix Gravity = Fix.Ratio(3, 4);
-    public const int MaxFallSpeed = 14;
 
     public const int BoundaryX = 900;
     public const int BoundaryBottom = -500;

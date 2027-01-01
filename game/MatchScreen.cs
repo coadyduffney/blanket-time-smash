@@ -123,7 +123,7 @@ public sealed partial class MatchScreen : Control
         var hints = new HBoxContainer { Position = new Vector2(36, 678) };
         hints.AddThemeConstantOverride("separation", 26);
         foreach (var (key, action) in new[]
-            { ("A D", "Move"), ("Space", "Jump"), ("J", "Attack"), ("F3", "Overlay"), ("Esc", "Leave") })
+            { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("L", "Air dodge"), ("F3", "Overlay"), ("Esc", "Leave") })
         {
             var cap = Look.Label(key, Look.PlainBold, 14, Look.Soot);
             cap.AddThemeStyleboxOverride("normal", CreateKeyCap());

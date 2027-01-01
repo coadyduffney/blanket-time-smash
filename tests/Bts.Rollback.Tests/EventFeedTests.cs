@@ -27,12 +27,15 @@ public class EventFeedTests
     {
         ref var fighter = ref _state.Fighters[1];
         fighter.SwingTick = fighter.JumpTick = fighter.LandTick = fighter.FallTick = fighter.HitTick = 20;
+        fighter.AirJumpTick = fighter.DashTick = fighter.DodgeTick = fighter.LedgeTick = 20;
         fighter.HitBy = 2;
 
         Assert.Equal(
             [
                 new(MatchEventKind.Swing, 1, 1, 20), new(MatchEventKind.Hit, 1, 2, 20),
-                new(MatchEventKind.Jump, 1, 1, 20), new(MatchEventKind.Land, 1, 1, 20),
+                new(MatchEventKind.Jump, 1, 1, 20), new(MatchEventKind.AirJump, 1, 1, 20),
+                new(MatchEventKind.Dash, 1, 1, 20), new(MatchEventKind.Dodge, 1, 1, 20),
+                new(MatchEventKind.Ledge, 1, 1, 20), new(MatchEventKind.Land, 1, 1, 20),
                 new(MatchEventKind.Fall, 1, 1, 20),
             ],
             ReadAt(21));
@@ -98,7 +101,7 @@ public class EventFeedTests
         bool IsSame(MatchEvent a, MatchEvent b) =>
             a.Kind == b.Kind && a.Player == b.Player && a.By == b.By && Math.Abs(a.Tick - b.Tick) <= 8;
         var hits = happened.Count(e => e.Kind == MatchEventKind.Hit);
-        Assert.True(hits >= 5, $"only {hits} hits in {happened.Count} events");
+        Assert.True(hits >= players, $"only {hits} hits in {happened.Count} events");
         var lastKnown = happened[^1].Tick;
         var lost = happened.Count(e => !shown.Any(s => IsSame(s, e)));
         var wrong = shown.Count(s => s.Tick < lastKnown && !happened.Any(e => IsSame(s, e)));

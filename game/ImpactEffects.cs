@@ -30,6 +30,9 @@ internal sealed class ImpactEffects
     public void AddDust(Vector2 at, Vector2 velocity, float size = 9) =>
         _sparks.Add(new Spark(at, velocity, size, 14, new Color("d2c9ad80")));
 
+    /// <summary>A small ring, for a jump or dodge in the air.</summary>
+    public void AddPuff(Vector2 at) => _rings.Add(new Ring(at, 30, Life: 8));
+
     /// <summary>A column of light from where somebody left the arena.</summary>
     public void AddKnockout(Vector2 at, Vector2 inwards, Color color)
     {

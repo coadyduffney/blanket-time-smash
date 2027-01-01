@@ -114,7 +114,7 @@ public sealed partial class MenuScreen : Control
     /// <summary>The number of bots, between two arrows for the mouse.</summary>
     private MarginContainer CreateBotRow()
     {
-        _botLabel.CustomMinimumSize = new Vector2(72, 0);
+        _botLabel.CustomMinimumSize = new Vector2(88, 0);
         _botLabel.HorizontalAlignment = HorizontalAlignment.Center;
         ShowBotCount();
 
@@ -207,7 +207,7 @@ public sealed partial class MenuScreen : Control
 
     private void ChangeBots(int change)
     {
-        var count = Mathf.Clamp(_botCount + change, 1, OfflineTest.MaxBots);
+        var count = Mathf.Clamp(_botCount + change, 0, OfflineTest.MaxBots);
         if (count == _botCount)
             return;
 
@@ -217,7 +217,12 @@ public sealed partial class MenuScreen : Control
     }
 
     private void ShowBotCount() =>
-        _botLabel.Text = _botCount == 1 ? "1 bot" : $"{_botCount} bots";
+        _botLabel.Text = _botCount switch
+        {
+            0 => "No bots",
+            1 => "1 bot",
+            _ => $"{_botCount} bots",
+        };
 
     private static LineEdit CreateCodeBox()
     {

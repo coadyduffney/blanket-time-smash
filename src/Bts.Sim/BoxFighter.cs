@@ -19,6 +19,30 @@ public struct BoxFighter
     /// <summary>Whether the button was down last tick, so that only a new press counts.</summary>
     public bool JumpHeld;
     public bool AttackHeld;
+    public bool ShieldHeld;
+
+    /// <summary>Ticks for which the latest press still counts, if nothing has used it yet.</summary>
+    public int JumpBuffer;
+    public int AttackBuffer;
+    public int ShieldBuffer;
+
+    /// <summary>How long the stick has been held to one side, as a negative number for left and down.</summary>
+    public int TiltX;
+    public int TiltY;
+
+    public Motion Motion;
+
+    /// <summary>Ticks since the motion started.</summary>
+    public int MotionTicks;
+
+    public int AirJumpsUsed;
+    public bool FastFalling;
+
+    /// <summary>Ticks until a ledge can be grabbed again.</summary>
+    public int LedgeCooldown;
+
+    /// <summary>Ledge grabs since last touching the ground. It stops counting at two.</summary>
+    public int LedgeGrabs;
 
     /// <summary>The current tick of the attack, counting from 1. Zero when not attacking.</summary>
     public int AttackTicks;
@@ -43,6 +67,10 @@ public struct BoxFighter
     public sbyte HitBy;
 
     public int JumpTick;
+    public int AirJumpTick;
+    public int DashTick;
+    public int DodgeTick;
+    public int LedgeTick;
     public int LandTick;
     public int FallTick;
 }

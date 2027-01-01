@@ -7,7 +7,7 @@ namespace Bts.Game;
 /// <summary>Draws a match with boxes for fighters, and the effects of what happens in it.</summary>
 public sealed partial class BoxArena : Node2D
 {
-    private const float FloorThickness = 20;
+    private const float PlatformThickness = 12;
     private const int TagFontSize = 15;
     private const int TagLineHeight = 18;
 
@@ -23,6 +23,7 @@ public sealed partial class BoxArena : Node2D
 
     private static readonly Color Outside = new("171c1f");
     private static readonly Color Inside = new("1c2225");
+    private static readonly Color FloorSide = new("4a4a41");
     private static readonly Color AttackFill = new("e0202b8c");
     private static readonly Color AttackEdge = new("ff5b52");
 
@@ -55,8 +56,13 @@ public sealed partial class BoxArena : Node2D
         {
             ref readonly var fighter = ref state.Fighters[player];
             _lastFeet[player] = ToUnits(fighter.Pos);
-            if (fighter is { Active: true, HitstunTicks: > 0, FreezeTicks: 0 } && state.Tick % 2 == 0)
+            if (!fighter.Active || state.Tick % 2 != 0)
+                continue;
+
+            if (fighter is { HitstunTicks: > 0, FreezeTicks: 0 } or { Motion: Motion.AirDodge })
                 _effects.AddDust(Middle(_lastFeet[player]), Vector2.Zero, 16);
+            else if (fighter.Motion is Motion.Skid or Motion.HeavyLanding)
+                _effects.AddDust(_lastFeet[player], new Vector2(0, 1));
         }
 
         _camera.Follow(state);
@@ -83,6 +89,16 @@ public sealed partial class BoxArena : Node2D
                 _effects.AddKnockout(from, centre - from, PlayerColors[matchEvent.Player]);
                 _camera.Shake(20 * share, from - centre);
                 break;
+            case MatchEventKind.AirJump:
+                _effects.AddPuff(feet);
+                break;
+            case MatchEventKind.Dodge:
+                _effects.AddPuff(Middle(feet));
+                break;
+            case MatchEventKind.Dash:
+                for (var i = 0; i < 3; i++)
+                    _effects.AddDust(feet, new Vector2(-fighter.Facing * (2 + 2 * i), 1 + i * 0.6f));
+                break;
             case MatchEventKind.Jump or MatchEventKind.Land:
                 _effects.AddDust(feet, new Vector2(-4, 0.5f));
                 _effects.AddDust(feet, new Vector2(4, 0.5f));
@@ -100,9 +116,7 @@ public sealed partial class BoxArena : Node2D
             Area(-BoxRules.BoundaryX, BoxRules.BoundaryBottom, 2 * BoxRules.BoundaryX,
                 BoxRules.BoundaryTop - BoxRules.BoundaryBottom),
             Inside);
-        DrawRect(
-            Area(-BoxRules.FloorHalfWidth, -FloorThickness, 2 * BoxRules.FloorHalfWidth, FloorThickness),
-            Look.Cream);
+        DrawStage();
 
         // Tags go over everything, and player 0 goes over the others.
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
@@ -112,6 +126,21 @@ public sealed partial class BoxArena : Node2D
         _effects.Draw(this, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawTag(_state.Fighters[player], _names[player], PlayerColors[player]);
+    }
+
+    private void DrawStage()
+    {
+        const float lip = 14;
+        var floor = Stage.Surfaces[0];
+        DrawRect(Area(floor.X - floor.HalfWidth, -Stage.FloorDepth, 2 * floor.HalfWidth, Stage.FloorDepth), FloorSide);
+        DrawRect(Area(floor.X - floor.HalfWidth, -lip, 2 * floor.HalfWidth, lip), Look.Cream);
+        foreach (var platform in Stage.Surfaces.Skip(1))
+        {
+            DrawRect(
+                Area(platform.X - platform.HalfWidth, platform.Y - PlatformThickness, 2 * platform.HalfWidth,
+                    PlatformThickness),
+                Look.Cream);
+        }
     }
 
     private void DrawBox(in BoxFighter fighter, Color color)
@@ -125,16 +154,30 @@ public sealed partial class BoxArena : Node2D
         if (fighter.FreezeTicks > 0 && fighter.HitstunTicks > 0)
             feet.X += fighter.FreezeTicks % 2 == 0 ? 4 : -4; // Whoever was hit rattles in place.
 
+        else if (Movement.IsInvulnerable(fighter))
+            color = color.Lerp(Colors.White, _state!.Tick / 3 % 2 == 0 ? 0.65f : 0.25f);
+        else if (fighter.Motion is Motion.AirDodge or Motion.Helpless)
+            color = color.Darkened(0.4f);
+
         var height = BoxRules.BoxHeight * Stretch(fighter);
         var width = BoxRules.BoxWidth * BoxRules.BoxHeight / height;
         DrawRect(Area(feet.X - width / 2, feet.Y, width, height), color);
+
+        // An eye, to show which way the fighter faces.
+        var eye = new Vector2(feet.X + fighter.Facing * width * 0.25f, feet.Y + height * 0.72f);
+        DrawRect(Area(eye.X - 4, eye.Y - 5, 8, 10), Look.Soot);
     }
 
-    /// <summary>How tall to draw a fighter: taller after a jump, flatter after a landing.</summary>
+    /// <summary>How tall to draw a fighter: taller after a jump, flatter before it and after a landing.</summary>
     private float Stretch(in BoxFighter fighter)
     {
         float After(int tick) => tick == BoxRules.Never ? 0 : Math.Max(0, 1 - (_state!.Tick - tick) / (float)StretchTicks);
-        return 1 + 0.25f * After(fighter.JumpTick) - 0.25f * After(fighter.LandTick);
+        return fighter.Motion switch
+        {
+            Motion.Crouch => BoxRules.CrouchHeight / (float)BoxRules.BoxHeight,
+            Motion.JumpSquat or Motion.HeavyLanding => 0.75f,
+            _ => 1 + 0.25f * After(Math.Max(fighter.JumpTick, fighter.AirJumpTick)) - 0.25f * After(fighter.LandTick),
+        };
     }
 
     private void DrawAttack(in BoxFighter fighter)

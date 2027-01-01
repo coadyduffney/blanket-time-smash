@@ -104,6 +104,32 @@ def jump(rng, v):
     return finish(out, 1.2, 0.35)
 
 
+def air_jump(rng, v):
+    out = silence(0.2)
+    add_sweep(out, 320 + 20 * v, 760 + 40 * v, 0.07, 0.8, 0.06, attack=0.008)
+    add_noise(out, rng, 900, 4000, 1, swell(0.15))
+    return finish(out, 1.2, 0.35)
+
+
+def dash(rng, v):
+    out = silence(0.13)
+    add_noise(out, rng, 300 + 60 * v, 1700 + 200 * v, 1, swell(0.12), 200, 800)
+    return finish(out, 1.3, 0.3)
+
+
+def dodge(rng, v):
+    out = silence(0.24)
+    add_noise(out, rng, 1200, 3500 + 300 * v, 1, swell(0.22), 500, 1400)
+    return finish(out, 1.2, 0.35)
+
+
+def ledge(rng, v):
+    out = silence(0.16)
+    add_noise(out, rng, 600, 3000, 1.6, fade(0.018))
+    add_sweep(out, 300 + 20 * v, 170, 0.04, 1, 0.02)
+    return finish(out, 1.8, 0.5)
+
+
 def land(rng, v):
     out = silence(0.13)
     add_sweep(out, 130 + 10 * v, 60, 0.035, 1, 0.02)
@@ -126,7 +152,8 @@ def menu_choose(rng, v):
 
 
 SOUNDS = {
-    swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, land: 2, menu_move: 1, menu_choose: 1,
+    swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
+    land: 2, menu_move: 1, menu_choose: 1,
 }
 
 
