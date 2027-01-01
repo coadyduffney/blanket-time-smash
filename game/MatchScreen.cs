@@ -154,6 +154,7 @@ public sealed partial class MatchScreen : Control
         _arena.Show(Session.Current, _seats, events, _localPlayer);
         _panels.Show(Session.Current, _seats);
         _clock.Show(Session.Current);
+        Music.Follow(Session.Current);
         _outNotice.Visible = !Session.Current.HasEnded && !Session.Current.Fighters[_localPlayer].Active;
         _overlay.Show(Session, _waitingTicks);
         _waitingNotice.Show(
@@ -166,6 +167,7 @@ public sealed partial class MatchScreen : Control
         if (_finishTicks++ == 0)
         {
             Sounds.Play("finish_bell");
+            Music.Stop();
             var isTimeUp = Session.Current.Fighters.Count(fighter => fighter.Active) > 1;
             AddChild(new InkBanner(isTimeUp ? "Time's up!" : "Finished!"));
         }
@@ -183,6 +185,7 @@ public sealed partial class MatchScreen : Control
         };
         _results.LeaveChosen += Leave;
         AddChild(_results);
+        Music.Play(Music.Menu);
     }
 
     private static Control CreateOutNotice()

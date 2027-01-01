@@ -16,7 +16,9 @@ public sealed partial class Main : Node
 
     public override void _Ready()
     {
+        GetTree().AutoAcceptQuit = false; // Closing the window goes through Quit, like the menu does.
         AddChild(new Sounds());
+        AddChild(new Music());
         ShowMenu();
     }
 
@@ -24,6 +26,20 @@ public sealed partial class Main : Node
     {
         var nowMs = _offlineTest?.Update() ?? (long)Time.GetTicksMsec();
         (_screen as MatchScreen)?.Advance(nowMs);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest)
+            Quit();
+    }
+
+    /// <summary>Gives the audio a moment to let go of the music, which would otherwise be reported as leaked.</summary>
+    private async void Quit()
+    {
+        Music.Silence();
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        GetTree().Quit();
     }
 
     private void Open(Node screen)
@@ -36,16 +52,18 @@ public sealed partial class Main : Node
     private void ShowMenu()
     {
         _offlineTest = null;
+        Music.Play(Music.Menu);
         var menu = new MenuScreen();
         menu.PracticeChosen += ShowSelect;
         menu.TwentyXxChosen += () => StartOffline(() => OfflineTest.TwentyXx(GD.Randi()), ShowMenu, "Back to menu");
-        menu.QuitChosen += () => GetTree().Quit();
+        menu.QuitChosen += Quit;
         Open(menu);
     }
 
     private void ShowSelect()
     {
         _offlineTest = null;
+        Music.Play(Music.Menu);
         var select = new SelectScreen(_choice);
         select.Left += choice =>
         {
@@ -65,6 +83,7 @@ public sealed partial class Main : Node
     private void StartOffline(Func<OfflineTest> create, Action leave, string leaveText)
     {
         var test = _offlineTest = create();
+        Music.Play(Music.RandomBattle());
         var match = new MatchScreen(test.Config, test.Transport, test.Seats, test.Autopilot, canRematch: true, leaveText);
         match.Left += leave;
         match.RematchChosen += () => StartOffline(create, leave, leaveText);
