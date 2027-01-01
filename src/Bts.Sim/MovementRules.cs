@@ -86,4 +86,6 @@ public static class MovementRules
     public const int ClimbDistance = 25;
     public const int LedgeRollTicks = 30;
     public const int LedgeRollDistance = 130;
+    public const int LedgeAttackClimbTicks = 14;
+    public const int LedgeAttackDistance = 45;
 }

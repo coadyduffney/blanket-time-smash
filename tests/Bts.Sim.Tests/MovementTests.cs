@@ -329,6 +329,161 @@ public class MovementTests
         Assert.Equal(new FixVec2(F(400 - MovementRules.LedgeRollDistance), default), Fighter.Pos);
     }
 
+    [Theory]
+    [InlineData(Buttons.Attack)]
+    [InlineData(Buttons.Smash)]
+    [InlineData(Buttons.Special)]
+    public void LedgeAttackTriggersFromHangAndEndsOnTheFloor(Buttons button)
+    {
+        Hang();
+        Run(1, new InputFrame(0, 0, button));
+        Assert.Equal(Motion.LedgeAttack, Fighter.Motion);
+        Assert.Equal(MoveId.LedgeAttack, Fighter.Move);
+        Assert.True(Movement.IsInvulnerable(Fighter));
+
+        // Still climbing and invulnerable before the climb finishes.
+        Run(MovementRules.LedgeAttackClimbTicks - 1, Idle);
+        Assert.Equal(Motion.LedgeAttack, Fighter.Motion);
+        Assert.True(Movement.IsInvulnerable(Fighter));
+
+        // Lands on the floor when the climb finishes, and becomes vulnerable while the attack plays out.
+        Run(1, Idle);
+        Assert.True(Fighter.Grounded);
+        Assert.Equal(Motion.Stand, Fighter.Motion);
+        Assert.Equal(MoveId.LedgeAttack, Fighter.Move);
+        Assert.False(Movement.IsInvulnerable(Fighter));
+        Assert.Equal(new FixVec2(F(400 - MovementRules.LedgeAttackDistance), default), Fighter.Pos);
+
+        // Cannot move during recovery, then finishes cleanly.
+        Run(Moves.Get(MoveId.LedgeAttack).Ticks - MovementRules.LedgeAttackClimbTicks - 1, Left);
+        Assert.Equal(MoveId.LedgeAttack, Fighter.Move);
+        Assert.Equal(new FixVec2(F(400 - MovementRules.LedgeAttackDistance), default), Fighter.Pos);
+
+        Run(1, Idle);
+        Assert.Equal(MoveId.None, Fighter.Move);
+        Assert.Equal(0, Fighter.AirJumpsUsed);
+    }
+
+    [Fact]
+    public void LedgeAttackDoesNotTriggerBeforeHangMinTicks()
+    {
+        PutInAir(425, -20);
+        RunUntil(f => f.Motion == Motion.LedgeHang, Idle);
+        Run(1, new InputFrame(0, 0, Buttons.Attack));
+        Assert.Equal(Motion.LedgeHang, Fighter.Motion);
+        Assert.Equal(MoveId.None, Fighter.Move);
+    }
+
+    [Fact]
+    public void LedgeAttackHitsAnOpponentNearTheEdge()
+    {
+        var two = MatchState.Create(2, 1);
+        two.Fighters[0].Pos = new FixVec2(F(425), F(-20));
+        two.Fighters[0].Grounded = false;
+        two.Fighters[0].Motion = Motion.Air;
+        two.Fighters[1].Pos = new FixVec2(F(320), default);
+        two.Fighters[1].Facing = 1;
+
+        for (int i = 0; i < 40 && two.Fighters[0].Motion != Motion.LedgeHang; i++)
+            Simulation.Step(two, [Idle, Idle]);
+        for (int i = 0; i < MovementRules.HangMinTicks; i++)
+            Simulation.Step(two, [Idle, Idle]);
+
+        Simulation.Step(two, [new InputFrame(0, 0, Buttons.Attack), Idle]);
+        for (int i = 0; i < Moves.Get(MoveId.LedgeAttack).Ticks; i++)
+            Simulation.Step(two, [Idle, Idle]);
+
+        HitArea hit = Moves.Get(MoveId.LedgeAttack).Hits[0];
+        Assert.Equal(hit.Damage, two.Fighters[1].Damage);
+        Assert.True(two.Fighters[1].Pos.X < F(320));
+    }
+
+    [Fact]
+    public void LedgeAttackCanBeBlockedAndInterruptedDuringRecovery()
+    {
+        var two = MatchState.Create(2, 1);
+        two.Fighters[0].Pos = new FixVec2(F(425), F(-20));
+        two.Fighters[0].Grounded = false;
+        two.Fighters[0].Motion = Motion.Air;
+        two.Fighters[1].Pos = new FixVec2(F(320), default);
+        two.Fighters[1].Facing = 1;
+
+        for (int i = 0; i < 40 && two.Fighters[0].Motion != Motion.LedgeHang; i++)
+            Simulation.Step(two, [Idle, Idle]);
+        for (int i = 0; i < MovementRules.HangMinTicks; i++)
+            Simulation.Step(two, [Idle, Idle]);
+
+        // Opponent shields the ledge attack.
+        Simulation.Step(two, [new InputFrame(0, 0, Buttons.Attack), Shield]);
+        int activeEnd = Moves.Get(MoveId.LedgeAttack).Hits[0].To;
+        for (int i = 0; i < activeEnd + 2; i++)
+            Simulation.Step(two, [Idle, Shield]);
+
+        Assert.Equal(0, two.Fighters[1].Damage);
+        Assert.True(two.Fighters[1].ShieldHealth < BoxRules.ShieldMax);
+
+        // Opponent drops shield? Instead, test interruption on a clean setup where opponent jabs during recovery.
+        two.Fighters[1].Pos = new FixVec2(F(330), default);
+        two.Fighters[1].Motion = Motion.Stand;
+        two.Fighters[1].MotionTicks = 0;
+        two.Fighters[1].ShieldStun = 0;
+        Simulation.Step(two, [Idle, new InputFrame(0, 0, Buttons.Attack)]);
+        for (int i = 0; i < 6; i++)
+            Simulation.Step(two, [Idle, Idle]);
+
+        Assert.Equal(MoveId.None, two.Fighters[0].Move);
+        Assert.True(two.Fighters[0].HitstunTicks > 0);
+    }
+
+    [Fact]
+    public void LedgeAttackIsMirroredOnTheLeftLedge()
+    {
+        PutInAir(-425, -20);
+        RunUntil(f => f.Motion == Motion.LedgeHang, Idle);
+        Run(MovementRules.HangMinTicks, Idle);
+
+        Run(1, new InputFrame(0, 0, Buttons.Attack));
+        Assert.Equal(Motion.LedgeAttack, Fighter.Motion);
+        Assert.Equal(1, Fighter.Facing);
+
+        Run(MovementRules.LedgeAttackClimbTicks, Idle);
+        Assert.True(Fighter.Grounded);
+        Assert.Equal(new FixVec2(F(-400 + MovementRules.LedgeAttackDistance), default), Fighter.Pos);
+    }
+
+    [Fact]
+    public void LedgeIsOccupiedDuringLedgeAttackClimbAndFreeAfter()
+    {
+        var two = MatchState.Create(2, 1);
+        two.Fighters[0].Pos = new FixVec2(F(425), F(-20));
+        two.Fighters[0].Grounded = false;
+        two.Fighters[0].Motion = Motion.Air;
+
+        for (int i = 0; i < 40 && two.Fighters[0].Motion != Motion.LedgeHang; i++)
+            Simulation.Step(two, [Idle, Idle]);
+        for (int i = 0; i < MovementRules.HangMinTicks; i++)
+            Simulation.Step(two, [Idle, Idle]);
+
+        // Start ledge attack and put fighter 1 next to the same ledge during climb-up.
+        Simulation.Step(two, [new InputFrame(0, 0, Buttons.Attack), Idle]);
+        two.Fighters[1].Pos = new FixVec2(F(425), F(-20));
+        two.Fighters[1].Vel = default;
+        two.Fighters[1].Grounded = false;
+        two.Fighters[1].Motion = Motion.Air;
+        Simulation.Step(two, [Idle, Idle]);
+        Assert.Equal(Motion.Air, two.Fighters[1].Motion);
+
+        // Once fighter 0 finishes climbing onto the floor, fighter 1 can grab the ledge.
+        for (int i = 0; i < MovementRules.LedgeAttackClimbTicks; i++)
+            Simulation.Step(two, [Idle, Idle]);
+        two.Fighters[1].Pos = new FixVec2(F(425), F(-20));
+        two.Fighters[1].Vel = default;
+        two.Fighters[1].Grounded = false;
+        two.Fighters[1].Motion = Motion.Air;
+        Simulation.Step(two, [Idle, Idle]);
+        Assert.Equal(Motion.LedgeHang, two.Fighters[1].Motion);
+    }
+
     [Fact]
     public void JumpingFromTheLedgeKeepsTheAirJump()
     {

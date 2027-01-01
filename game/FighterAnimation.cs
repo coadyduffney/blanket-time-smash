@@ -101,6 +101,7 @@ internal static class FighterAnimation
             Motion.LedgeHang => ("hang", ticks),
             Motion.LedgeClimb => ("climb", ticks),
             Motion.LedgeRoll => ("roll", ticks),
+            Motion.LedgeAttack => ("ledgeAttack", ticks),
             _ => InAir(fighter, tick),
         };
     }
