@@ -65,8 +65,12 @@ internal sealed partial class SelectScreen : Control
             if (character is null)
                 continue;
 
-            tile.FocusEntered += () => Choose(_choice with { Character = character });
-            tile.Pressed += () => fight.GrabFocus();
+            tile.Pressed += () =>
+            {
+                Choose(_choice with { Character = character });
+                color.FocusNeighborTop = color.GetPathTo(tile);
+                fight.GrabFocus();
+            };
             _tiles.Add(tile);
         }
 

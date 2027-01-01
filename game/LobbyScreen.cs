@@ -84,8 +84,11 @@ internal sealed partial class LobbyScreen : Control
                 Position = TilesCorner + new Vector2(i * TileStep, 0),
                 Size = new Vector2(TileSize, TileSize),
             };
-            tile.FocusEntered += () => _room.Choose(character.Kind, _room.Mine.Color);
-            tile.Pressed += () => _go.GrabFocus();
+            tile.Pressed += () =>
+            {
+                _room.Choose(character.Kind, _room.Mine.Color);
+                _go.GrabFocus();
+            };
             AddChild(tile);
             _tiles.Add(tile);
         }
