@@ -291,22 +291,55 @@ public static class Movement
         return true;
     }
 
-    /// <summary>Whether the vine of a fighter in the air outside the stage can take hold of the edge right now.</summary>
-    internal static bool IsLedgeWithin(in BoxFighter fighter, Vine vine)
+    /// <summary>Takes hold of the edge or a platform, if the vine can do so right now.</summary>
+    internal static bool TryHook(ref BoxFighter fighter, Vine vine)
     {
+        if (fighter.AttackTicks < vine.From || fighter.AttackTicks > vine.To) return false;
+
+        int side = Side(fighter);
         Fix beside = Fix.Abs(fighter.Pos.X) - FloorEdge;
-        return !fighter.Grounded && fighter.AttackTicks >= vine.From && fighter.AttackTicks <= vine.To
-            && fighter.Facing == -Side(fighter)
+        if (!fighter.Grounded && fighter.Facing == -side
             && beside > default(Fix) && beside <= Fix.FromInt(vine.Reach)
-            && fighter.Pos.Y <= default(Fix) && fighter.Pos.Y >= Fix.FromInt(-vine.Up);
+            && fighter.Pos.Y <= default(Fix) && fighter.Pos.Y >= Fix.FromInt(-vine.Up))
+        {
+            fighter.VineAt = new FixVec2(side < 0 ? -FloorEdge : FloorEdge, default);
+            return true;
+        }
+
+        // An opponent who is in the way comes first, so this waits until the vine is fully out.
+        if (fighter.HitMask != 0 || fighter.AttackTicks < vine.From + Vine.GrowTicks - 1) return false;
+        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(1))
+        {
+            Fix above = Fix.FromInt(surface.Y) - fighter.Pos.Y;
+            if (above < Fix.FromInt(vine.Y) || above > Fix.FromInt(vine.TipY)) continue;
+
+            // Where the vine crosses the platform. It also holds on if it only just misses an end.
+            Fix ahead = Fix.FromInt(vine.X) + (above - Fix.FromInt(vine.Y)) * Fix.Ratio(vine.TipX - vine.X, vine.TipY - vine.Y);
+            Fix x = fighter.Pos.X + (fighter.Facing < 0 ? -ahead : ahead);
+            Fix middle = Fix.FromInt(surface.X), half = Fix.FromInt(surface.HalfWidth);
+            if (Fix.Abs(x - middle) > half + Fix.FromInt(MovementRules.VineGrip)) continue;
+
+            fighter.VineAt = new FixVec2(Fix.Clamp(x, middle - half, middle + half), Fix.FromInt(surface.Y));
+            if (fighter.Grounded) LeaveGround(ref fighter);
+            return true;
+        }
+        return false;
     }
 
-    /// <summary>Pulls a fighter straight to where they can grab the ledge. They let go of the vine there.</summary>
+    /// <summary>
+    /// Pulls a fighter straight to where they can grab the ledge, where they let go of the vine, or onto a platform.
+    /// </summary>
     private static void Reel(ref BoxFighter fighter)
     {
         int speed = Moves.Of(fighter).Vine!.Speed;
-        Fix x = FloorEdge + HalfWidth(fighter);
-        var goal = new FixVec2(Side(fighter) < 0 ? -x : x, Fix.FromInt(-MovementRules.HangDepth));
+        bool isLedge = fighter.VineAt.Y == default(Fix);
+        FixVec2 goal = fighter.VineAt;
+        if (isLedge)
+        {
+            Fix half = HalfWidth(fighter);
+            goal = new FixVec2(
+                goal.X + (goal.X < default(Fix) ? -half : half), Fix.FromInt(-MovementRules.HangDepth));
+        }
         Fix across = goal.X - fighter.Pos.X, up = goal.Y - fighter.Pos.Y;
         int wholeAcross = across.ToIntFloor(), wholeUp = up.ToIntFloor();
         int length = SquareRoot(wholeAcross * wholeAcross + wholeUp * wholeUp);
@@ -318,9 +351,11 @@ public static class Movement
             return;
         }
 
-        Combat.Stop(ref fighter);
         fighter.Pos = goal;
         fighter.Vel = default;
+        if (!isLedge) return; // They land in this tick, which ends the move.
+
+        Combat.Stop(ref fighter);
         fighter.LedgeCooldown = 0;
         SetMotion(ref fighter, Motion.Helpless);
     }

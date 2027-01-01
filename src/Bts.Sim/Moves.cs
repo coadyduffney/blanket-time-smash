@@ -93,12 +93,19 @@ public sealed record Smack(int At, int Heal, int Cooldown);
 
 /// <summary>
 /// Takes hold of the ledge ahead if it is within reach during some ticks of the move, and pulls a fighter who is in
-/// the air outside the stage to it.
+/// the air outside the stage to it. Anywhere else, it takes hold of a platform that it reaches, unless it hit someone,
+/// and pulls them up there.
 /// </summary>
 /// <param name="Reach">How far beside the edge they can be.</param>
 /// <param name="Up">How far below it they can be.</param>
 /// <param name="Pull">The tick at which the move waits while it pulls them.</param>
-public sealed record Vine(int From, int To, int Reach, int Up, int Speed, int Pull);
+/// <param name="X">Where it starts, from the feet, and ahead.</param>
+/// <param name="TipX">Where it ends once it is fully out.</param>
+public sealed record Vine(int From, int To, int Reach, int Up, int Speed, int Pull, int X, int Y, int TipX, int TipY)
+{
+    /// <summary>How long it takes to come out.</summary>
+    public const int GrowTicks = 3;
+}
 
 /// <summary>
 /// A drop that lasts as long as it has to. The move waits at the tick From, falling, and goes on at the tick Land
@@ -328,12 +335,14 @@ public static class Moves
 
     private static Vine ReadVine(JsonElement data, string place, int ticks)
     {
-        CheckNames(data, place, ["from", "to", "reach", "up", "speed", "pull"], []);
+        CheckNames(data, place, ["from", "to", "reach", "up", "speed", "pull", "x", "y", "tipX", "tipY"], []);
         int from = Number(data, place, "from", 1, ticks);
+        int y = Number(data, place, "y", 0, MaxLength);
         return new Vine(
             from, Number(data, place, "to", from, ticks), Number(data, place, "reach", 1, MaxLength),
             Number(data, place, "up", 1, MaxLength), Number(data, place, "speed", 1, 50),
-            Number(data, place, "pull", 1, ticks));
+            Number(data, place, "pull", 1, ticks), Number(data, place, "x", 0, MaxLength), y,
+            Number(data, place, "tipX", 0, MaxLength), Number(data, place, "tipY", y + 1, MaxLength));
     }
 
     private static Puddle ReadPuddle(JsonElement data, string place)

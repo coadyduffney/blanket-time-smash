@@ -451,27 +451,24 @@ public sealed partial class BoxArena : Node2D
     /// <summary>The vine shoots out, and then goes back or holds on to the ledge.</summary>
     private void DrawVine(in BoxFighter fighter)
     {
-        if (!fighter.Active || fighter.AttackTicks == 0 || Moves.Of(fighter) is not { Vine: { } vine } move)
+        if (!fighter.Active || fighter.AttackTicks == 0 || Moves.Of(fighter).Vine is not { } vine)
             return;
 
         var feet = ToUnits(fighter.Pos);
-        var hand = feet + new Vector2(fighter.Facing * 22, 57);
+        var hand = feet + new Vector2(fighter.Facing * vine.X, vine.Y);
         Vector2 tip;
         if (Combat.IsReeling(fighter))
         {
-            tip = new Vector2(Math.Sign(feet.X) * BoxRules.FloorHalfWidth, -2);
+            tip = ToUnits(fighter.VineAt) + new Vector2(0, -2);
         }
         else
         {
-            const int growTicks = 3;
             const int backTicks = 6;
-            var furthest = move.Hits[^1];
             var part = Math.Min(
-                (fighter.AttackTicks - vine.From + 1) / (float)growTicks, 1 - (fighter.AttackTicks - vine.To) / (float)backTicks);
+                (fighter.AttackTicks - vine.From + 1) / (float)Vine.GrowTicks, 1 - (fighter.AttackTicks - vine.To) / (float)backTicks);
             if (part <= 0)
                 return;
-            var end = feet + new Vector2(
-                fighter.Facing * (furthest.X + furthest.Width * 0.85f), furthest.Y + furthest.Height * 0.85f);
+            var end = feet + new Vector2(fighter.Facing * vine.TipX, vine.TipY);
             tip = hand.Lerp(end, Math.Min(1, part));
         }
 
@@ -489,7 +486,9 @@ public sealed partial class BoxArena : Node2D
         _overlay.DrawPolyline(shown, Look.Paper, 10 * _camera.Zoom, true);
         _overlay.DrawPolyline(shown, Look.Soot, 7.5f * _camera.Zoom, true);
         _overlay.DrawPolyline(shown, DarkMoss, 5 * _camera.Zoom, true);
-        for (var i = 2; i < pieces; i += 3)
+        // A short vine has fewer leaves, so that they do not bunch up.
+        var apart = Math.Max(3, (int)(pieces * 24 / Math.Max(1, hand.DistanceTo(tip))));
+        for (var i = 2; i < pieces; i += apart)
         {
             var leaf = line[i] + side * (i % 2 == 0 ? 5 : -5);
             DrawBlob(leaf, new Vector2(13, 8), side.Angle(), 2, Look.Soot);

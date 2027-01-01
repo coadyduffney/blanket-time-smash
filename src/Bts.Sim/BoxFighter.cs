@@ -88,6 +88,9 @@ public struct BoxFighter
     /// <summary>When this fighter lost their last life or left.</summary>
     public int OutTick;
 
+    /// <summary>What a <see cref="Vine"/> last took hold of: an edge of the floor, or a place on a platform.</summary>
+    public FixVec2 VineAt;
+
     /// <summary>Ticks until a <see cref="Smack"/> can heal again.</summary>
     public int RepackTicks;
 

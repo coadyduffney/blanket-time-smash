@@ -80,7 +80,7 @@ public static class Combat
         fighter.Grounded && fighter.HitMask == 0 && Moves.Of(fighter).Charge is { } charge
         && fighter.AttackTicks == charge.From;
 
-    /// <summary>Whether a vine is pulling the fighter to a ledge.</summary>
+    /// <summary>Whether a vine is pulling the fighter to a ledge or a platform.</summary>
     public static bool IsReeling(in BoxFighter fighter) =>
         fighter.ChargeTicks > 0 && !fighter.Grounded && Moves.Of(fighter).Vine is { } vine
         && fighter.AttackTicks == vine.Pull;
@@ -113,7 +113,7 @@ public static class Combat
             return;
         }
 
-        if (move.Vine is { } vine && Movement.IsLedgeWithin(fighter, vine))
+        if (move.Vine is { } vine && Movement.TryHook(ref fighter, vine))
         {
             fighter.AttackTicks = vine.Pull;
             fighter.ChargeTicks = 1;

@@ -43,7 +43,7 @@
   },
   "upSpecial": {
     "ticks": 44, "landing": 20, "helpless": 1,
-    "vine": { "from": 12, "to": 20, "reach": 300, "up": 320, "speed": 17, "pull": 21 },
+    "vine": { "from": 12, "to": 20, "reach": 300, "up": 320, "speed": 17, "pull": 21, "x": 22, "y": 57, "tipX": 142, "tipY": 158 },
     "rush": [{ "from": 1, "to": 22, "x": 0, "y": 0 }],
     "hits": [
       { "from": 12, "to": 20, "x": 8, "y": 34, "width": 44, "height": 48, "damage": 7, "angle": -165, "knockback": 7, "growth": 0 },

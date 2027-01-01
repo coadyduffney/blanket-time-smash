@@ -14,7 +14,8 @@ the skin stays green. Left alone, he lies down. When he wins, he lies on his sid
 **Moves.**
 - Neutral special, Spore Puff: flicks a clump of moss. Where it lands it grows a patch that slows whoever walks in it.
 - Side special, Caffeine Kick: chugs his coffee, dashes through people and hits them, then crashes, wide open.
-- Up special, Vine Swing: a vine shoots up at an angle. It pulls him to a ledge, or an opponent to him.
+- Up special, Vine Swing: a vine shoots up at an angle. It pulls him to a ledge or up onto a platform, or
+  an opponent to him.
 - Down special, Quick Smack: one bong rip heals 8%, and the cough pushes people away. A hit before that stops it. The
   bowl takes ten seconds to repack, and until then he only coughs.
 - Jab: limp backhand. Forward smash: swings the coat. Up smash: claps his ears. Down smash: flops on his back. Grab: an
@@ -30,5 +31,6 @@ the skin stays green. Left alone, he lies down. When he wins, he lies on his sid
 ## Calls made while building
 
 - The vine only takes hold of a ledge while he is in the air outside the stage, and once per time in the air.
+- Platforms were added after the owner tried him. An opponent in the way comes first, and he lands with a short pause.
 - He does not slow himself. People in the air are not slowed.
 - The recolouring now leaves dull greens alone, which the other fighters do not notice.

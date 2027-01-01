@@ -68,6 +68,9 @@ public static class MovementRules
     public const int HeavyLandingTicks = 10;
     public static readonly Fix SlideFriction = Fix.Ratio(1, 2);
 
+    /// <summary>How far beside a platform a vine can still take hold of its end.</summary>
+    public const int VineGrip = 15;
+
     /// <summary>How far beside the edge a fighter can be to grab it, and where their feet must be.</summary>
     public const int LedgeReach = 50;
     public const int LedgeFeetTop = -10;

@@ -253,9 +253,11 @@ public class SimulationTests
             (ref BoxFighter f) => f.AirSpecials++,
             (ref BoxFighter f) => f.BurstTick++,
             (ref BoxFighter f) => f.Kind++, (ref BoxFighter f) => f.RepackTicks++,
+            (ref BoxFighter f) => f.VineAt = new FixVec2(Fix.FromRaw(1), default),
+            (ref BoxFighter f) => f.VineAt = new FixVec2(default, Fix.FromRaw(1)),
         };
-        // Pos and Vel have two entries each.
-        Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);
+        // Pos, Vel and VineAt have two entries each.
+        Assert.Equal(typeof(BoxFighter).GetFields().Length + 3, changes.Length);
 
         var original = MatchState.Create(2, 1);
         var changed = MatchState.Create(2, 1);

@@ -174,6 +174,8 @@ public sealed class MatchState
             Add(ref hash, fighter.BurstTick);
             Add(ref hash, (byte)fighter.Kind);
             Add(ref hash, fighter.RepackTicks);
+            Add(ref hash, fighter.VineAt.X.Raw);
+            Add(ref hash, fighter.VineAt.Y.Raw);
         }
         foreach (ref readonly Shot shot in Shots.AsSpan())
         {

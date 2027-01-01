@@ -154,6 +154,57 @@ public class MossTests
         Assert.Equal((sbyte)facing, Me.Facing);
     }
 
+    /// <summary>From the floor to a side platform, from there to the top one, and from the air.</summary>
+    [Theory]
+    [InlineData(-290, 0, 1, 100)]
+    [InlineData(290, 0, -1, 100)]
+    [InlineData(-150, 0, -1, 100)]
+    [InlineData(-120, 100, 1, 200)]
+    [InlineData(-90, 130, 1, 200)]
+    public void TheVinePullsHimUpOntoAPlatform(int x, int y, int facing, int platform)
+    {
+        Place(x, 380, y);
+        Me.Facing = (sbyte)facing;
+        Run(1, new InputFrame(0, 100, Buttons.Special));
+        bool wasReeling = false;
+        for (int i = 0; i < 60 && Me.Motion != Motion.AttackLanding; i++)
+        {
+            Run(1, Idle);
+            wasReeling |= Combat.IsReeling(Me);
+        }
+        Assert.True(wasReeling);
+        Assert.Equal((Motion.AttackLanding, MoveId.None, true), (Me.Motion, Me.Move, Me.Grounded));
+        Assert.Equal(F(platform), Me.Pos.Y);
+        Assert.Equal(Data(MoveId.UpSpecial).Landing, Me.LandingLag);
+
+        Run(Data(MoveId.UpSpecial).Landing + 2, Idle);
+        Assert.Equal((Motion.Stand, F(platform)), (Me.Motion, Me.Pos.Y));
+    }
+
+    [Fact]
+    public void AnOpponentInTheWayComesBeforeThePlatform()
+    {
+        Place(-290, -250);
+        Run(1, new InputFrame(0, 100, Buttons.Special));
+        for (int i = 0; i < 60; i++)
+        {
+            Run(1, Idle);
+            Assert.False(Combat.IsReeling(Me));
+        }
+        Assert.True(Other.Damage > 0);
+        Assert.Equal(default, Me.Pos.Y);
+    }
+
+    [Theory, InlineData(0, 1), InlineData(-290, -1)]
+    public void WithoutAPlatformAheadHeStaysWhereHeIs(int x, int facing)
+    {
+        Place(x, 380);
+        Me.Facing = (sbyte)facing;
+        Run(1, new InputFrame(0, 100, Buttons.Special));
+        Run(Data(MoveId.UpSpecial).Ticks + 1, Idle);
+        Assert.Equal((F(x), default(Fix), true), (Me.Pos.X, Me.Pos.Y, Me.Grounded));
+    }
+
     [Fact]
     public void AVineThatFindsNothingLeavesHimHelpless()
     {
