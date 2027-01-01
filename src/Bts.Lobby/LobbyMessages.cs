@@ -41,10 +41,10 @@ public sealed record ChoiceMessage(FighterKind Kind, byte Color, Presence Presen
 
 /// <summary>How the lobby is. Sent by the host.</summary>
 /// <param name="Rules">Null for the normal rules, which depend on how many play.</param>
-public sealed record StateMessage(MatchRules? Rules, LobbySeat[] Seats)
+public sealed record StateMessage(MatchRules? Rules, StageId Stage, LobbySeat[] Seats)
 {
     private const byte Type = 2;
-    private const int HeaderSize = 4;
+    private const int HeaderSize = 5;
     private const int SeatSize = 12;
 
     public byte[] Write()
@@ -52,7 +52,8 @@ public sealed record StateMessage(MatchRules? Rules, LobbySeat[] Seats)
         var data = new byte[HeaderSize + Seats.Length * SeatSize];
         data[0] = Type;
         Wire.WriteRules(data.AsSpan(1), Rules);
-        data[3] = (byte)Seats.Length;
+        data[3] = (byte)Stage;
+        data[4] = (byte)Seats.Length;
         for (var i = 0; i < Seats.Length; i++)
         {
             var seat = data.AsSpan(HeaderSize + i * SeatSize);
@@ -71,10 +72,12 @@ public sealed record StateMessage(MatchRules? Rules, LobbySeat[] Seats)
         message = null;
         if (data.Length < HeaderSize || data[0] != Type || !Wire.TryReadRules(data[1..], out var rules))
             return false;
-        if (data[3] > BoxRules.MaxPlayers || data.Length != HeaderSize + data[3] * SeatSize)
+        if (!Enum.IsDefined((StageId)data[3]))
+            return false;
+        if (data[4] > BoxRules.MaxPlayers || data.Length != HeaderSize + data[4] * SeatSize)
             return false;
 
-        var seats = new LobbySeat[data[3]];
+        var seats = new LobbySeat[data[4]];
         for (var i = 0; i < seats.Length; i++)
         {
             var seat = data[(HeaderSize + i * SeatSize)..];
@@ -87,17 +90,17 @@ public sealed record StateMessage(MatchRules? Rules, LobbySeat[] Seats)
         if (seats.DistinctBy(seat => seat.Id).Count() != seats.Length)
             return false;
 
-        message = new StateMessage(rules, seats);
+        message = new StateMessage(rules, (StageId)data[3], seats);
         return true;
     }
 }
 
 /// <summary>Starts a match. Sent by the host.</summary>
 /// <param name="Seats">Who plays, in the order of the players.</param>
-public sealed record StartMessage(uint MatchId, uint Seed, MatchRules Rules, MatchSeat[] Seats)
+public sealed record StartMessage(uint MatchId, uint Seed, MatchRules Rules, StageId Stage, MatchSeat[] Seats)
 {
     private const byte Type = 3;
-    private const int HeaderSize = 12;
+    private const int HeaderSize = 13;
     private const int SeatSize = 10;
 
     public byte[] Write()
@@ -107,7 +110,8 @@ public sealed record StartMessage(uint MatchId, uint Seed, MatchRules Rules, Mat
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(1), MatchId);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(5), Seed);
         Wire.WriteRules(data.AsSpan(9), Rules);
-        data[11] = (byte)Seats.Length;
+        data[11] = (byte)Stage;
+        data[12] = (byte)Seats.Length;
         for (var i = 0; i < Seats.Length; i++)
         {
             var seat = data.AsSpan(HeaderSize + i * SeatSize);
@@ -126,13 +130,15 @@ public sealed record StartMessage(uint MatchId, uint Seed, MatchRules Rules, Mat
             return false;
         if (!Wire.TryReadRules(data[9..], out var rules) || rules is null)
             return false;
-        if (data[11] is < LobbyRoom.MinPlayers or > BoxRules.MaxPlayers
-            || data.Length != HeaderSize + data[11] * SeatSize)
+        if (!Enum.IsDefined((StageId)data[11]))
+            return false;
+        if (data[12] is < LobbyRoom.MinPlayers or > BoxRules.MaxPlayers
+            || data.Length != HeaderSize + data[12] * SeatSize)
         {
             return false;
         }
 
-        var seats = new MatchSeat[data[11]];
+        var seats = new MatchSeat[data[12]];
         for (var i = 0; i < seats.Length; i++)
         {
             var seat = data[(HeaderSize + i * SeatSize)..];
@@ -146,7 +152,7 @@ public sealed record StartMessage(uint MatchId, uint Seed, MatchRules Rules, Mat
 
         message = new StartMessage(
             BinaryPrimitives.ReadUInt32LittleEndian(data[1..]), BinaryPrimitives.ReadUInt32LittleEndian(data[5..]),
-            rules.Value, seats);
+            rules.Value, (StageId)data[11], seats);
         return true;
     }
 }

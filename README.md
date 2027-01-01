@@ -6,7 +6,7 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
-**Status:** playable test version, 0.1.0, for Windows and Linux. It has four fighters, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux. There is one plain stage so far.
+**Status:** playable test version, 0.1.0, for Windows and Linux. It has four fighters, six stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
 
 ## Play
 
@@ -14,7 +14,7 @@ Download the Windows or Linux file from the [releases page](https://github.com/c
 
 - **Host / Join:** play online. The host gets a 5-character code for the others to type in. Everyone needs the same version.
 - **Practice:** against up to seven bots.
-- **20XX:** one against one, John against John, with a bot that plays like a machine.
+- **20XX:** one against one, John against John, with a bot that plays like a machine. Always on 3 AM.
 
 Steam shows the game as "Spacewar", Valve's test app, because it has no Steam page of its own.
 
@@ -39,6 +39,19 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | **Meatball with Glasses** | Heavy and hard to launch | Bouncing small meatball | Binoclard Bash: headbutt, glasses first | Springs up high | Belly slam |
 | **Anne** | Light and slow, controls the stage | Double-Double: hot coffee that leaves a burning puddle | Walker Charge | Lid's Not On: rides a coffee geyser | Smoke Break: sits down and heals |
 | **Moss Guy** | Floaty, with long reach | Spore Puff: moss that slows people | Caffeine Kick: a dash, then a crash | Vine Swing: pulls him up, or an opponent to him | Quick Smack: one bong rip heals 8% |
+
+## Stages
+
+Whoever hosts picks the stage in the lobby. In practice you pick it yourself.
+
+| Stage | Platforms |
+|---|---|
+| **Blanket Fort** | Two pillows, and a blanket hanging above them |
+| **The Drive-Thru** | The roofs of two menu boards |
+| **The Bog** | Three mushrooms, each higher than the last |
+| **Sunday Sauce** | One wide lasagna in the middle |
+| **3 AM** | None, just a quilt in the sky |
+| **The Charging Lot** | Five solar roofs over the widest floor, made for 8 players |
 
 ## Goals
 
@@ -69,6 +82,7 @@ The music is not in git. `make_music.py` generates it, which takes about 5 minut
 | [Development setup](docs/development.md) | Tech stack, requirements, building, running, testing, tools, fixing common problems |
 | [Architecture](docs/architecture.md) | How the parts fit together, how online play works, the rules to follow |
 | [Adding a fighter](docs/adding-a-fighter.md) | From design to select screen |
+| [Adding a stage](docs/adding-a-stage.md) | Platforms, drawings and the select screen |
 | [Music and sound](docs/music-and-sound.md) | Generating the music, changing or adding tracks and sounds |
 | [Releasing](docs/releasing.md) | Versions, packaging and publishing |
 | [Contributing](CONTRIBUTING.md) | How we work, and which docs to update when |
@@ -77,24 +91,24 @@ The music is not in git. `make_music.py` generates it, which takes about 5 minut
 ```
 src/          simulation, rollback and lobby
 tests/        tests for all three
-game/         Godot project, with the rendered fighters and sounds
-art/          what the fighters are rendered from
+game/         Godot project, with the rendered fighters, stages and sounds
+art/          what the fighters and stages are rendered from
 assets/       logos
 lib/steam/    Steam's files for Windows and Linux
 packaging/    texts that go into the packages
-tools/        scripts for sprites, sounds, music, docs and packaging
+tools/        scripts for sprites, stages, sounds, music, docs and packaging
 docs/         the guides above; docs/superpowers has the original designs, plans and mockups
 ```
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, four fighters, character select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, four fighters, six stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 
 1. Test online with friends in different homes.
 2. Review the code written since the first playable version, and run the 10-minute online stress test.
-3. More fighters, and real stages.
+3. More fighters.
 4. An 8-player camera and markers for fighters off the screen.
 5. A rematch vote, and changing the controls in the game.
 

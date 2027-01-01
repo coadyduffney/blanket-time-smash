@@ -101,6 +101,19 @@ public class LobbyRoomTests
     }
 
     [Fact]
+    public void OnlyTheHostChoosesTheStage()
+    {
+        JoinTwo();
+        Room(2).SetStage(StageId.Lot);
+        Run();
+        Assert.Equal((StageId.Fort, StageId.Fort), (Room(1).Stage, Room(2).Stage));
+
+        Room(1).SetStage(StageId.Sauce);
+        Run();
+        Assert.Equal(StageId.Sauce, Room(2).Stage);
+    }
+
+    [Fact]
     public void RulesFollowTheNumberOfPlayersUntilTheHostChangesThem()
     {
         for (ulong id = 1; id <= 5; id++)
@@ -135,6 +148,7 @@ public class LobbyRoomTests
     {
         JoinTwo();
         Room(1).SetRules(3, 5);
+        Room(1).SetStage(StageId.Bog);
         StartMatch();
 
         var host = Room(1).Match!;
@@ -142,6 +156,7 @@ public class LobbyRoomTests
         Assert.Equal((host.MatchId, host.Seed, host.Rules), (guest.MatchId, guest.Seed, guest.Rules));
         Assert.Equal(host.Seats, guest.Seats);
         Assert.Equal(new MatchRules(3, 5 * 3600), guest.Rules);
+        Assert.Equal((StageId.Bog, StageId.Bog), (host.Stage, guest.Stage));
         Assert.True(_lobby.IsPlaying);
         Assert.All(Room(1).Seats, seat => Assert.Equal(Presence.Playing, seat.Presence));
     }
@@ -199,13 +214,14 @@ public class LobbyRoomTests
         JoinTwo();
         Join(3, FighterKind.Moss, 4);
         Room(1).SetRules(7, 3);
+        Room(1).SetStage(StageId.Lot);
         Run();
         Leave(1);
         Run();
 
         Assert.True(Room(2).IsHost);
         Assert.Equal([2ul, 3ul], Room(3).Seats.Select(seat => seat.Id));
-        Assert.Equal((7, 3), (Room(3).Lives, Room(3).Minutes));
+        Assert.Equal((7, 3, StageId.Lot), (Room(3).Lives, Room(3).Minutes, Room(3).Stage));
         Room(3).SetReady(true);
         Run();
         Room(2).Start(_random);
@@ -235,9 +251,9 @@ public class LobbyRoomTests
         JoinTwo();
         Join(3, FighterKind.Moss, 4);
         Run();
-        var fake = new StartMessage(9, 9, Wire.ToRules(1, 1), [new(2, FighterKind.John, 0), new(3, FighterKind.John, 1)]);
+        var fake = new StartMessage(9, 9, Wire.ToRules(1, 1), StageId.Fort, [new(2, FighterKind.John, 0), new(3, FighterKind.John, 1)]);
         _players[2].Service.Send(2, Channel.Lobby, fake.Write(), reliable: true);
-        _players[2].Service.Send(2, Channel.Lobby, new StateMessage(null, []).Write(), reliable: true);
+        _players[2].Service.Send(2, Channel.Lobby, new StateMessage(null, StageId.Fort, []).Write(), reliable: true);
         Room(2).Update(_nowMs);
 
         Assert.Null(Room(2).Match);

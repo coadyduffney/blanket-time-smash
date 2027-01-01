@@ -31,30 +31,32 @@ public class MessageTests
     [Fact]
     public void StartMessageRoundTrips()
     {
-        var sent = new StartMessage(0xDEADBEEF, 42, Rules, Seats(8));
+        var sent = new StartMessage(0xDEADBEEF, 42, Rules, StageId.Bog, Seats(8));
 
         Assert.True(StartMessage.TryRead(sent.Write(), out var read));
-        Assert.Equal((sent.MatchId, sent.Seed, sent.Rules), (read.MatchId, read.Seed, read.Rules));
+        Assert.Equal((sent.MatchId, sent.Seed, sent.Rules, sent.Stage), (read.MatchId, read.Seed, read.Rules, read.Stage));
         Assert.Equal(sent.Seats, read.Seats);
     }
 
     [Fact]
     public void StartMessageRejectsBadData()
     {
-        var good = new StartMessage(1, 2, Rules, Seats(3)).Write();
+        var good = new StartMessage(1, 2, Rules, StageId.Bog, Seats(3)).Write();
         for (var length = 0; length < good.Length; length++)
             Assert.False(StartMessage.TryRead(good.AsSpan(0, length), out _));
         Assert.False(StartMessage.TryRead([.. good, 0], out _));
 
-        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, []).Write(), out _));
-        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, Seats(1)).Write(), out _));
-        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, Seats(9)).Write(), out _));
-        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, [Seats(1)[0], Seats(1)[0]]).Write(), out _));
-        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, default, Seats(2)).Write(), out _));
+        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, StageId.Bog, []).Write(), out _));
+        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, StageId.Bog, Seats(1)).Write(), out _));
+        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, StageId.Bog, Seats(9)).Write(), out _));
+        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, StageId.Bog, [Seats(1)[0], Seats(1)[0]]).Write(), out _));
+        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, default, StageId.Bog, Seats(2)).Write(), out _));
         Assert.False(StartMessage.TryRead(
-            new StartMessage(1, 2, Rules, [Seats(1)[0], new MatchSeat(9, (FighterKind)200, 1)]).Write(), out _));
+            new StartMessage(1, 2, Rules, StageId.Bog, [Seats(1)[0], new MatchSeat(9, (FighterKind)200, 1)]).Write(), out _));
         Assert.False(StartMessage.TryRead(
-            new StartMessage(1, 2, Rules, [Seats(1)[0], new MatchSeat(9, FighterKind.John, 8)]).Write(), out _));
+            new StartMessage(1, 2, Rules, StageId.Bog, [Seats(1)[0], new MatchSeat(9, FighterKind.John, 8)]).Write(), out _));
+        Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, (StageId)200, Seats(2)).Write(), out _));
+        Assert.False(StateMessage.TryRead(new StateMessage(Rules, (StageId)200, []).Write(), out _));
     }
 
     [Fact]
@@ -67,8 +69,8 @@ public class MessageTests
 
         foreach (var rules in new MatchRules?[] { null, Rules })
         {
-            Assert.True(StateMessage.TryRead(new StateMessage(rules, seats).Write(), out var read));
-            Assert.Equal(rules, read.Rules);
+            Assert.True(StateMessage.TryRead(new StateMessage(rules, StageId.Lot, seats).Write(), out var read));
+            Assert.Equal((rules, StageId.Lot), (read.Rules, read.Stage));
             Assert.Equal(seats, read.Seats);
         }
     }

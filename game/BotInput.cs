@@ -8,14 +8,15 @@ namespace Bts.Game;
 /// </summary>
 internal sealed class BotInput(int seed)
 {
-    private const int SafeHalfWidth = 300;
+    /// <summary>This close to the edge of the floor it turns back.</summary>
+    private const int EdgeMargin = 100;
 
     private readonly Random _random = new(seed);
     private InputFrame _held;
     private int _ticksLeft;
 
     /// <param name="self">The bot's own box, as its session sees it.</param>
-    public InputFrame Next(in BoxFighter self)
+    public InputFrame Next(in BoxFighter self, Stage stage)
     {
         if (_ticksLeft == 0)
         {
@@ -25,11 +26,11 @@ internal sealed class BotInput(int seed)
 
         _ticksLeft--;
         var x = self.Pos.X.ToIntFloor();
-        if (Math.Abs(x) <= SafeHalfWidth)
+        if (Math.Abs(x) <= stage.FloorHalfWidth - EdgeMargin)
             return _held;
 
         var home = (sbyte)(-Math.Sign(x) * BoxRules.StickRange);
-        return Math.Abs(x) > BoxRules.FloorHalfWidth
+        return Math.Abs(x) > stage.FloorHalfWidth
             ? Recover(self, home)
             : _held with { StickX = home, StickY = 0, Buttons = _held.Buttons & ~Buttons.Shield };
     }

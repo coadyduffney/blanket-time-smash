@@ -144,7 +144,7 @@ public class AnneTests
         Me.Pos = new FixVec2(F(-294), F(100));
         Me.Grounded = true;
         Shot puddle = Spill();
-        Surface platform = Stage.Surfaces.First(s => F(s.Y) == puddle.Pos.Y);
+        Surface platform = _state.Stage.Surfaces.First(s => F(s.Y) == puddle.Pos.Y);
         Assert.True(Fix.Abs(puddle.Pos.X - F(platform.X)) + F(Coffee.Width / 2) <= F(platform.HalfWidth));
     }
 
@@ -186,10 +186,10 @@ public class AnneTests
             Assert.Equal(MoveId.SideSpecial, Me.Move);
         }
         Assert.False(Me.Grounded);
-        Assert.True(Me.Pos.X > F(BoxRules.FloorHalfWidth));
+        Assert.True(Me.Pos.X > F(_state.Stage.FloorHalfWidth));
 
         var bot = new BotInput(1);
-        for (int i = 0; i < 400 && Me.Falls == 0 && !Me.Grounded && !Movement.IsOnLedge(Me); i++) Run(1, bot.Next(Me));
+        for (int i = 0; i < 400 && Me.Falls == 0 && !Me.Grounded && !Movement.IsOnLedge(Me); i++) Run(1, bot.Next(Me, _state.Stage));
         Assert.Equal(0, Me.Falls);
     }
 

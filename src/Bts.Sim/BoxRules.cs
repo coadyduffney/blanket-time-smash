@@ -1,6 +1,6 @@
 namespace Bts.Sim;
 
-/// <summary>Tuning for the box fighting stage. Lengths are in units, speeds in units per tick.</summary>
+/// <summary>Tuning that is the same for every fighter and stage. Lengths are in units, speeds in units per tick.</summary>
 public static class BoxRules
 {
     public const int MaxPlayers = 8;
@@ -12,22 +12,12 @@ public static class BoxRules
     public const int BoxHeight = 60;
     public const int CrouchHeight = 36;
 
-    /// <summary>The floor is at y = 0 and reaches this far either side of x = 0.</summary>
-    public const int FloorHalfWidth = 400;
-
     public const int StickRange = 100;
 
-    public const int BoundaryX = 900;
+    /// <summary>Whoever falls this low loses a life. How far up and out they can get depends on the stage.</summary>
     public const int BoundaryBottom = -500;
-    public const int BoundaryTop = 700;
 
-    /// <summary>Players spawn evenly spaced from minus this to plus this.</summary>
-    public const int SpawnHalfWidth = 300;
-
-    /// <summary>Whoever lost a life comes back on a small platform this high up, nearer to the centre.</summary>
-    public const int ReturnHeight = 330;
-
-    /// <summary>The platform vanishes after this long, or as soon as they do something else.</summary>
+    /// <summary>The platform of someone who comes back vanishes after this long, or as soon as they do something else.</summary>
     public const int ReturnTicks = 180;
 
     /// <summary>It ignores the controls for a moment, so that a last desperate press does not count.</summary>

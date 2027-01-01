@@ -7,7 +7,6 @@ namespace Bts.Game;
 /// <summary>Draws the stage and the fighters of a match, and the effects of what happens in it.</summary>
 public sealed partial class BoxArena : Node2D
 {
-    private const float PlatformThickness = 12;
     private const int TagFontSize = 15;
 
     /// <summary>Launch speed at which hits look their strongest.</summary>
@@ -25,9 +24,8 @@ public sealed partial class BoxArena : Node2D
     private const int FlashTicks = 4;
     private const int StretchTicks = 8;
 
-    private static readonly Color Outside = new("171c1f");
-    private static readonly Color Inside = new("1c2225");
-    private static readonly Color FloorSide = new("4a4a41");
+    /// <summary>Lies over everything beyond the boundary.</summary>
+    private static readonly Color Outside = new("0a0c0e73");
     private static readonly Color AttackFill = new("e0202b8c");
     private static readonly Color AttackEdge = new("ff5b52");
     private static readonly Color Coffee = new("5b3219");
@@ -43,6 +41,7 @@ public sealed partial class BoxArena : Node2D
     private readonly Node2D _overlay = new();
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
     private MatchState? _state;
+    private StagePictures? _stage;
     private IReadOnlyList<Seat> _seats = [];
 
     /// <summary>Whether to draw exactly where attacks hit.</summary>
@@ -50,6 +49,7 @@ public sealed partial class BoxArena : Node2D
 
     public override void _Ready()
     {
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         _fighters.Material = FighterSprites.Material;
         _fighters.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         _fighters.Draw += DrawFighters;
@@ -63,6 +63,7 @@ public sealed partial class BoxArena : Node2D
         MatchState state, IReadOnlyList<Seat> seats, IReadOnlyList<MatchEvent> events, int localPlayer)
     {
         _state = state;
+        _stage ??= new StagePictures(state.StageId);
         _seats = seats;
         _effects.Advance();
         foreach (var matchEvent in events)
@@ -122,7 +123,7 @@ public sealed partial class BoxArena : Node2D
             case MatchEventKind.Fall:
                 // By now the fighter is back at the start, so this needs where they were before.
                 var from = _lastFeet[matchEvent.Player];
-                var centre = new Vector2(0, (BoxRules.BoundaryTop + BoxRules.BoundaryBottom) / 2f);
+                var centre = new Vector2(0, (state.Stage.BoundaryTop + BoxRules.BoundaryBottom) / 2f);
                 _effects.AddKnockout(from, centre - from, ColorOf(matchEvent.Player));
                 _camera.Shake(20 * share, from - centre);
                 break;
@@ -175,12 +176,8 @@ public sealed partial class BoxArena : Node2D
         if (_state is null)
             return;
 
-        DrawRect(new Rect2(0, 0, 1280, 720), Outside);
-        DrawRect(
-            Area(-BoxRules.BoundaryX, BoxRules.BoundaryBottom, 2 * BoxRules.BoundaryX,
-                BoxRules.BoundaryTop - BoxRules.BoundaryBottom),
-            Inside);
-        DrawStage();
+        _stage!.Draw(this, _camera);
+        DrawOutside(_state.Stage);
         for (var player = 0; player < _state.PlayerCount; player++)
             DrawReturnPlatform(_state.Fighters[player], ColorOf(player));
     }
@@ -218,19 +215,15 @@ public sealed partial class BoxArena : Node2D
             DrawTag(_state.Fighters[player], _seats[player].Name, ColorOf(player));
     }
 
-    private void DrawStage()
+    /// <summary>Darkens what is beyond the boundary, so that everyone sees how far they can go.</summary>
+    private void DrawOutside(Stage stage)
     {
-        const float lip = 14;
-        var floor = Stage.Surfaces[0];
-        DrawRect(Area(floor.X - floor.HalfWidth, -Stage.FloorDepth, 2 * floor.HalfWidth, Stage.FloorDepth), FloorSide);
-        DrawRect(Area(floor.X - floor.HalfWidth, -lip, 2 * floor.HalfWidth, lip), Look.Cream);
-        foreach (var platform in Stage.Surfaces.Skip(1))
-        {
-            DrawRect(
-                Area(platform.X - platform.HalfWidth, platform.Y - PlatformThickness, 2 * platform.HalfWidth,
-                    PlatformThickness),
-                Look.Cream);
-        }
+        const float far = 4000;
+        var height = stage.BoundaryTop - BoxRules.BoundaryBottom;
+        DrawRect(Area(-far, stage.BoundaryTop, 2 * far, far), Outside);
+        DrawRect(Area(-far, BoxRules.BoundaryBottom - far, 2 * far, far), Outside);
+        DrawRect(Area(-far, BoxRules.BoundaryBottom, far - stage.BoundaryX, height), Outside);
+        DrawRect(Area(stage.BoundaryX, BoxRules.BoundaryBottom, far - stage.BoundaryX, height), Outside);
     }
 
     private void DrawFighter(in BoxFighter fighter, FighterSprites sprites, Color color)

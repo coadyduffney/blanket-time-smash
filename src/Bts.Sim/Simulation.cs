@@ -35,7 +35,7 @@ public static class Simulation
             }
 
             Movement.Step(state, i, inputs[i]);
-            if (IsOutOfBounds(fighter.Pos)) LoseLife(state, i);
+            if (IsOutOfBounds(state.Stage, fighter.Pos)) LoseLife(state, i);
         }
 
         for (int i = 0; i < state.PlayerCount; i++) Movement.TryGrabLedge(state, i, inputs[i].StickY);
@@ -46,10 +46,10 @@ public static class Simulation
         state.Tick++;
     }
 
-    private static bool IsOutOfBounds(FixVec2 pos) =>
-        Fix.Abs(pos.X) > Fix.FromInt(BoxRules.BoundaryX)
+    private static bool IsOutOfBounds(Stage stage, FixVec2 pos) =>
+        Fix.Abs(pos.X) > Fix.FromInt(stage.BoundaryX)
         || pos.Y < Fix.FromInt(BoxRules.BoundaryBottom)
-        || pos.Y > Fix.FromInt(BoxRules.BoundaryTop);
+        || pos.Y > Fix.FromInt(stage.BoundaryTop);
 
     /// <summary>Whether time is up, or at most one of several players is left.</summary>
     private static bool IsDecided(MatchState state)

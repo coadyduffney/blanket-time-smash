@@ -2,24 +2,29 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Where a player chooses their fighter, their colour and how many bots to fight.</summary>
+/// <summary>Where a player chooses their fighter, their colour, how many bots to fight, and where.</summary>
 internal sealed partial class SelectScreen : Control
 {
     private const int TileColumns = 4;
     private const int TileRows = 2;
-    private const float TileSize = 138;
+    private const float TileSize = 122;
     private const float TileGap = 16;
     private const float RowLeft = 582;
     private const float ValueLeft = 810;
+    private const float ColorTop = 384;
+    private const float BotsTop = 440;
+    private const float StageTop = 496;
     private const float CardWidth = 98;
     private const float CardTop = 606;
     private const float CardFace = 66;
 
-    private static readonly Vector2 TilesCorner = new(620, 112);
+    private static readonly Vector2 TilesCorner = new(620, 104);
 
     private readonly List<FighterTile> _tiles = [];
     private readonly List<Button> _swatches = [];
-    private readonly Label _botLabel = Look.Label("", Look.PlainBold, 20, Look.Soot);
+    private readonly Label _botLabel = CreateValue(88);
+    private readonly Label _stageLabel = CreateValue(186);
+    private readonly StagePreview _stagePreview = new();
 
     /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _pictures = new();
@@ -41,15 +46,18 @@ internal sealed partial class SelectScreen : Control
     {
         var color = InkButton.ForMenu("Colour", 36);
         var bots = InkButton.ForMenu("Bots", 36);
+        var stage = InkButton.ForMenu("Stage", 36);
         var fight = InkButton.ForDark("Fight!", 44);
         var back = InkButton.ForDark("Back");
-        color.Position = new Vector2(RowLeft, 424);
-        bots.Position = new Vector2(RowLeft, 486);
+        color.Position = new Vector2(RowLeft, ColorTop);
+        bots.Position = new Vector2(RowLeft, BotsTop);
+        stage.Position = new Vector2(RowLeft, StageTop);
         fight.Position = new Vector2(880, 622);
         back.Position = new Vector2(1114, 630);
 
         color.ChangesWith(change => ChangeColor((_choice.Color + change + Seating.Colors) % Seating.Colors));
         bots.ChangesWith(ChangeBots);
+        stage.ChangesWith(ChangeStage);
         fight.Pressed += () => Chosen?.Invoke(_choice);
         back.Pressed += () => Left?.Invoke(_choice);
 
@@ -74,11 +82,12 @@ internal sealed partial class SelectScreen : Control
             _tiles.Add(tile);
         }
 
-        foreach (var item in new[] { color, bots, fight, back })
+        foreach (var item in new[] { color, bots, stage, fight, back })
             AddChild(item);
         for (var i = 0; i < Seating.Colors; i++)
             AddChild(CreateSwatch(i));
-        AddChild(CreateBotRow());
+        AddChild(CreateRow(BotsTop + 11, ChangeBots, _botLabel));
+        AddChild(CreateRow(StageTop + 2, ChangeStage, _stagePreview, _stageLabel));
 
         _pictures.Material = FighterSprites.Material;
         _pictures.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
@@ -90,8 +99,9 @@ internal sealed partial class SelectScreen : Control
         foreach (var tile in _tiles)
             tile.FocusNeighborBottom = tile.GetPathTo(color);
         Connect(color, bots);
-        Connect(bots, fight);
-        back.FocusNeighborTop = back.GetPathTo(bots);
+        Connect(bots, stage);
+        Connect(stage, fight);
+        back.FocusNeighborTop = back.GetPathTo(stage);
         foreach (var (from, to) in new[] { (fight, back), (back, fight) })
             from.FocusNeighborLeft = from.FocusNeighborRight = from.GetPathTo(to);
 
@@ -136,10 +146,18 @@ internal sealed partial class SelectScreen : Control
         Choose(_choice with { BotCount = count });
     }
 
+    private void ChangeStage(int change)
+    {
+        Sounds.Play("menu_move");
+        Choose(_choice with { Stage = StagePictures.After(_choice.Stage, change) });
+    }
+
     private void Choose(FighterChoice choice)
     {
         _choice = choice;
         _botLabel.Text = choice.BotCount switch { 0 => "No bots", 1 => "1 bot", _ => $"{choice.BotCount} bots" };
+        _stageLabel.Text = StagePictures.NameOf(choice.Stage);
+        _stagePreview.Show(choice.Stage);
         _pictures.QueueRedraw();
         _texts.QueueRedraw();
         _swatches.ForEach(swatch => swatch.QueueRedraw());
@@ -179,7 +197,7 @@ internal sealed partial class SelectScreen : Control
         foreach (var tile in _tiles)
         {
             _pictures.DrawTextureRect(
-                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(13, 2), 112, 112),
+                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(11, 2), 100, 100),
                 tile: false, Look.ColorOf(_choice.Color));
         }
 
@@ -242,7 +260,7 @@ internal sealed partial class SelectScreen : Control
         {
             Flat = true,
             FocusMode = FocusModeEnum.None,
-            Position = new Vector2(ValueLeft + color * 47, 430),
+            Position = new Vector2(ValueLeft + color * 47, ColorTop + 6),
             Size = new Vector2(44, 44),
         };
         swatch.Draw += () =>
@@ -258,30 +276,38 @@ internal sealed partial class SelectScreen : Control
         return swatch;
     }
 
-    /// <summary>The number of bots, between two arrows for the mouse.</summary>
-    private HBoxContainer CreateBotRow()
+    private static Label CreateValue(float width)
     {
-        _botLabel.CustomMinimumSize = new Vector2(88, 0);
-        _botLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        var row = new HBoxContainer { Position = new Vector2(ValueLeft + 4, 497) };
+        var label = Look.Label("", Look.PlainBold, 20, Look.Soot);
+        label.CustomMinimumSize = new Vector2(width, 0);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        return label;
+    }
+
+    /// <summary>What was chosen, between two arrows for the mouse.</summary>
+    private static HBoxContainer CreateRow(float top, Action<int> apply, params Control[] values)
+    {
+        var row = new HBoxContainer { Position = new Vector2(ValueLeft + 4, top) };
         row.AddThemeConstantOverride("separation", 8);
-        row.AddChild(CreateArrow("<", -1));
-        row.AddChild(_botLabel);
-        row.AddChild(CreateArrow(">", 1));
+        row.AddChild(CreateArrow("<", () => apply(-1)));
+        foreach (var value in values)
+            row.AddChild(value);
+        row.AddChild(CreateArrow(">", () => apply(1)));
         return row;
     }
 
-    private Button CreateArrow(string text, int change)
+    private static Button CreateArrow(string text, Action apply)
     {
         var arrow = new Button
         {
             Text = text,
             FocusMode = FocusModeEnum.None,
             CustomMinimumSize = new Vector2(34, 30),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         arrow.AddThemeFontOverride("font", Look.PlainBold);
         arrow.AddThemeFontSizeOverride("font_size", 18);
-        arrow.Pressed += () => ChangeBots(change);
+        arrow.Pressed += apply;
         return arrow;
     }
 }

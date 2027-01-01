@@ -354,7 +354,7 @@ public static class Moves
         else CheckNames(data, place, ["life", "width", "slow"], []);
         return new Puddle(
             Number(data, place, "life", 1, MaxLength),
-            Number(data, place, "width", 1, 2 * Stage.Surfaces.Min(surface => surface.HalfWidth)),
+            Number(data, place, "width", 1, 2 * Stage.NarrowestHalfWidth),
             burns ? Number(data, place, "every", 1, MaxLength) : 1,
             burns ? Number(data, place, "damage", 1, 100) : 0,
             burns ? Number(data, place, "hop", 1, 50) : 0,

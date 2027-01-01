@@ -150,7 +150,7 @@ public class ShieldTests
         Run(5, Idle, Shield);
         Run(40, Idle, Hold(100, 0));
         Assert.True(Fighter.Grounded);
-        Assert.Equal(Fix.FromInt(BoxRules.FloorHalfWidth), Fighter.Pos.X);
+        Assert.Equal(Fix.FromInt(_state.Stage.FloorHalfWidth), Fighter.Pos.X);
     }
 
     [Theory, InlineData(0, -100, Motion.SpotDodge), InlineData(100, 0, Motion.Roll)]
@@ -190,7 +190,7 @@ public class ShieldTests
     public void FallingGivesAFreshShield()
     {
         Fighter.ShieldHealth = 10;
-        Fighter.Pos = new FixVec2(Fix.FromInt(BoxRules.BoundaryX + 50), default);
+        Fighter.Pos = new FixVec2(Fix.FromInt(_state.Stage.BoundaryX + 50), default);
         Run(1, Idle, Idle);
         Assert.Equal(BoxRules.ShieldMax, Fighter.ShieldHealth);
     }

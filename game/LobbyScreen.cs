@@ -32,6 +32,8 @@ internal sealed partial class LobbyScreen : Control
     private readonly InkButton _copy = InkButton.ForDark("Copy", 26);
     private readonly InkButton _lives = InkButton.ForMenu("Lives", 30);
     private readonly InkButton _minutes = InkButton.ForMenu("Minutes", 30);
+    private readonly InkButton _stage = InkButton.ForMenu("Stage", 30);
+    private readonly StagePreview _stagePreview = new() { Position = new Vector2(752, 177) };
     private readonly InkButton _color = InkButton.ForDark("Colour", 26);
     private readonly InkButton _go = InkButton.ForDark("Ready", 42);
     private readonly InkButton _leave = InkButton.ForDark("Leave", 26);
@@ -54,6 +56,7 @@ internal sealed partial class LobbyScreen : Control
         _copy.Position = new Vector2(468, 82);
         _lives.Position = new Vector2(860, 66);
         _minutes.Position = new Vector2(860, 122);
+        _stage.Position = new Vector2(860, 178);
         _color.Position = new Vector2(676, 508);
         _go.Position = new Vector2(908, 530);
         _leave.Position = new Vector2(1130, 660);
@@ -66,6 +69,7 @@ internal sealed partial class LobbyScreen : Control
         };
         _lives.ChangesWith(change => ChangeRules(change, 0));
         _minutes.ChangesWith(change => ChangeRules(0, change));
+        _stage.ChangesWith(ChangeStage);
         _color.ChangesWith(ChangeColor);
         _go.Pressed += () =>
         {
@@ -93,8 +97,9 @@ internal sealed partial class LobbyScreen : Control
             _tiles.Add(tile);
         }
 
-        foreach (var item in new[] { _copy, _lives, _minutes, _color, _go, _leave })
+        foreach (var item in new[] { _copy, _lives, _minutes, _stage, _color, _go, _leave })
             AddChild(item);
+        AddChild(_stagePreview);
         for (var i = 0; i < Seating.Colors; i++)
             AddChild(CreateSwatch(i));
 
@@ -115,6 +120,9 @@ internal sealed partial class LobbyScreen : Control
         _lives.FocusNeighborTop = _lives.GetPathTo(_copy);
         _lives.FocusNeighborBottom = _lives.GetPathTo(_minutes);
         _minutes.FocusNeighborTop = _minutes.GetPathTo(_lives);
+        _minutes.FocusNeighborBottom = _minutes.GetPathTo(_stage);
+        _stage.FocusNeighborTop = _stage.GetPathTo(_minutes);
+        _stage.FocusNeighborBottom = _stage.GetPathTo(_color);
 
         Refresh();
         ChosenTile().SelectQuietly();
@@ -155,25 +163,25 @@ internal sealed partial class LobbyScreen : Control
             item.FocusNeighborLeft = item.GetPathTo(chosen);
         _copy.FocusNeighborBottom = _copy.GetPathTo(chosen);
 
+        _stagePreview.Show(_room.Stage);
         _swatches.ForEach(swatch => swatch.QueueRedraw());
         _pictures.QueueRedraw();
         _texts.QueueRedraw();
         QueueRedraw();
     }
 
-    /// <summary>Only the host can change the rules. Everyone else just sees them.</summary>
+    /// <summary>Only the host can change the rules and the stage. Everyone else just sees them.</summary>
     private void ShowRole()
     {
         _wasHost = _room.IsHost;
-        foreach (var item in new[] { _lives, _minutes })
+        foreach (var item in new[] { _lives, _minutes, _stage })
         {
             item.Disabled = !_room.IsHost;
             item.FocusMode = _room.IsHost ? FocusModeEnum.All : FocusModeEnum.None;
         }
 
-        var aboveColor = _room.IsHost ? _minutes : _copy;
+        var aboveColor = _room.IsHost ? _stage : _copy;
         _color.FocusNeighborTop = _color.GetPathTo(aboveColor);
-        _minutes.FocusNeighborBottom = _minutes.GetPathTo(_color);
         if (_room.IsHost)
             _room.SetReady(false); // The host starts the match instead.
     }
@@ -186,6 +194,12 @@ internal sealed partial class LobbyScreen : Control
         _room.SetRules(_room.Lives + lives, _room.Minutes + minutes);
         if (_room.Rules != before)
             Sounds.Play("menu_move");
+    }
+
+    private void ChangeStage(int change)
+    {
+        Sounds.Play("menu_move");
+        _room.SetStage(StagePictures.After(_room.Stage, change));
     }
 
     /// <summary>Moves on to the next colour that nobody else has.</summary>
@@ -217,8 +231,9 @@ internal sealed partial class LobbyScreen : Control
         DrawString(Look.Shout, new Vector2(-254, 38), _service.Code, fontSize: 74);
         DrawSetTransform(Vector2.Zero);
 
-        DrawValue(_lives, _room.Lives);
-        DrawValue(_minutes, _room.Minutes);
+        DrawValue(_lives, $"{_room.Lives}", 1130, 30);
+        DrawValue(_minutes, $"{_room.Minutes}", 1130, 30);
+        DrawValue(_stage, StagePictures.NameOf(_room.Stage), 1160, 18);
 
         for (var spot = _room.Seats.Count; spot < Spots; spot++)
             DrawOpenSpot(spot);
@@ -229,13 +244,12 @@ internal sealed partial class LobbyScreen : Control
         DrawString(Look.Plain, new Vector2(934, 614), Hint(), fontSize: 16, modulate: Look.Cream);
     }
 
-    private void DrawValue(InkButton item, int value)
+    private void DrawValue(InkButton item, string value, float middle, int size)
     {
-        var middle = new Vector2(1130, item.Position.Y + item.Size.Y / 2 + 11);
-        var canChange = _room.IsHost;
+        const float room = 240;
         DrawString(
-            Look.Shout, middle - new Vector2(50, 0), canChange ? $"< {value} >" : $"{value}",
-            HorizontalAlignment.Center, 100, 30, Look.Soot);
+            Look.Shout, new Vector2(middle - room / 2, item.Position.Y + item.Size.Y / 2 + size * 0.37f),
+            _room.IsHost ? $"< {value} >" : value, HorizontalAlignment.Center, room, size, Look.Soot);
     }
 
     private string Hint()

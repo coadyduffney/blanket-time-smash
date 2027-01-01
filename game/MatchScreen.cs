@@ -72,6 +72,7 @@ public sealed partial class MatchScreen : Control
         _watchHint.Position = new Vector2(0, 112);
         _watchHint.Size = new Vector2(1280, 24);
         _watchHint.HorizontalAlignment = HorizontalAlignment.Center;
+        Outline(_watchHint);
         AddChild(_watchHint);
         AddChild(_waitingNotice);
         AddChild(_overlay);
@@ -272,11 +273,20 @@ public sealed partial class MatchScreen : Control
             var hint = new HBoxContainer();
             hint.AddThemeConstantOverride("separation", 7);
             hint.AddChild(cap);
-            hint.AddChild(Look.Label(action, Look.Plain, 16, Look.Cream));
+            var label = Look.Label(action, Look.Plain, 16, Look.Paper);
+            Outline(label);
+            hint.AddChild(label);
             hints.AddChild(hint);
         }
 
         return hints;
+    }
+
+    /// <summary>Makes a text readable on light stages too.</summary>
+    private static void Outline(Label label)
+    {
+        label.AddThemeConstantOverride("outline_size", 6);
+        label.AddThemeColorOverride("font_outline_color", Look.Soot);
     }
 
     private static StyleBoxFlat CreateKeyCap()
