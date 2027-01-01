@@ -72,6 +72,22 @@ public class RollbackTests
     }
 
     [Fact]
+    public void SaysWhoIsHoldingUpTheMatch()
+    {
+        var harness = new SessionHarness(players: 4, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 8);
+        harness.RunMs(5_000);
+        Assert.Null(harness.Session(0).WaitingFor);
+
+        harness.Pause(2);
+        harness.RunMs(500);
+        Assert.Equal(2, harness.Session(0).WaitingFor);
+
+        harness.Resume(2);
+        harness.RunMs(1_000);
+        Assert.Null(harness.Session(0).WaitingFor);
+    }
+
+    [Fact]
     public void LongFreezeAtTheLargestSettingsStaysInSync()
     {
         var harness = new SessionHarness(

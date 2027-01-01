@@ -1,0 +1,125 @@
+using Godot;
+
+namespace Bts.Game;
+
+/// <summary>The first screen. Positions are for 1280 x 720, and the window scales them.</summary>
+public sealed partial class MenuScreen : Control
+{
+    private static readonly Vector2 ScreenSize = new(1280, 720);
+
+    private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
+
+    public event Action? OfflineTestChosen;
+    public event Action? QuitChosen;
+
+    public override void _Ready()
+    {
+        var host = InkButton.ForMenu("Host");
+        var join = InkButton.ForMenu("Join");
+        var offlineTest = InkButton.ForMenu("Offline test");
+        var quit = InkButton.ForMenu("Quit");
+
+        // These two need online play, which does not exist yet.
+        foreach (var button in new[] { host, join })
+        {
+            button.Disabled = true;
+            button.FocusMode = FocusModeEnum.None;
+        }
+
+        offlineTest.Pressed += () => OfflineTestChosen?.Invoke();
+        quit.Pressed += () => QuitChosen?.Invoke();
+
+        var joinRow = new HBoxContainer();
+        joinRow.AddThemeConstantOverride("separation", 4);
+        joinRow.AddChild(join);
+        joinRow.AddChild(CreateCodeBox());
+
+        var items = new VBoxContainer
+        {
+            Position = new Vector2(800, 190),
+            RotationDegrees = -3,
+            PivotOffsetRatio = new Vector2(0.5f, 0.5f),
+        };
+        items.AddThemeConstantOverride("separation", 0);
+        foreach (var row in new Control[] { host, joinRow, offlineTest, quit })
+            items.AddChild(row);
+        AddChild(items);
+
+        var version = Look.Label(
+            $"Version {ProjectSettings.GetSetting("application/config/version")}", Look.Plain, 14, Look.Cream);
+        version.Position = new Vector2(1056, 688);
+        version.Size = new Vector2(200, 20);
+        version.HorizontalAlignment = HorizontalAlignment.Right;
+        AddChild(version);
+
+        offlineTest.FocusNeighborTop = offlineTest.GetPathTo(quit);
+        quit.FocusNeighborBottom = quit.GetPathTo(offlineTest);
+        offlineTest.GrabFocus();
+    }
+
+    public override void _Draw()
+    {
+        DrawGround();
+        DrawDarkCorner([new(0, 132), new(865, 0), new(0, 0)]);
+        DrawDarkCorner([new(0, 672), new(1280, 632), ScreenSize, new(0, 720)]);
+
+        // The ink runs off the left edge on purpose.
+        DrawTextureRect(_logo, new Rect2(-50, 6, 827, 827f * _logo.GetHeight() / _logo.GetWidth()), tile: false);
+    }
+
+    /// <summary>The orange gradient. Its stripes are tilted so that it runs towards the bottom right.</summary>
+    private void DrawGround()
+    {
+        const float tilt = -20;
+        const float halfWidth = 800;
+        var angle = Mathf.DegToRad(Mathf.Abs(tilt));
+        var halfLength = (ScreenSize.X * Mathf.Sin(angle) + ScreenSize.Y * Mathf.Cos(angle)) / 2;
+        (float Y, Color Color)[] stops =
+        [
+            (-halfLength, new Color("e58036")),
+            (0.04f * halfLength, new Color("d96a28")),
+            (halfLength, new Color("c0531b")),
+        ];
+
+        DrawSetTransform(ScreenSize / 2, Mathf.DegToRad(tilt));
+        for (var i = 1; i < stops.Length; i++)
+        {
+            var (top, topColor) = stops[i - 1];
+            var (bottom, bottomColor) = stops[i];
+            DrawPolygon(
+                [new(-halfWidth, top), new(halfWidth, top), new(halfWidth, bottom), new(-halfWidth, bottom)],
+                [topColor, topColor, bottomColor, bottomColor]);
+        }
+
+        DrawSetTransform(Vector2.Zero);
+    }
+
+    /// <summary>Fills a shape whose first two points are its sloping edge, which is smoothed.</summary>
+    private void DrawDarkCorner(Vector2[] points)
+    {
+        DrawColoredPolygon(points, Look.Soot);
+        DrawLine(points[0], points[1], Look.Soot, width: 1, antialiased: true);
+    }
+
+    private static LineEdit CreateCodeBox()
+    {
+        var box = new LineEdit
+        {
+            PlaceholderText = "CODE",
+            Editable = false,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(190, 58),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            Modulate = new Color(Colors.White, 0.6f),
+        };
+        var paper = new StyleBoxFlat { BgColor = Look.Paper, ContentMarginLeft = 16, ContentMarginRight = 16 };
+        paper.SetCornerRadiusAll(1); // Only rounded boxes get smooth edges, which the tilt needs.
+        box.AddThemeStyleboxOverride("normal", paper);
+        box.AddThemeStyleboxOverride("read_only", paper);
+        box.AddThemeFontOverride("font", Look.Shout);
+        box.AddThemeFontSizeOverride("font_size", 32);
+        box.AddThemeConstantOverride("minimum_character_width", 0);
+        box.AddThemeColorOverride("font_placeholder_color", new Color("757575"));
+        return box;
+    }
+}

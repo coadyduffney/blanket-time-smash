@@ -1,0 +1,36 @@
+using Godot;
+
+namespace Bts.Game;
+
+/// <summary>The colours and fonts that the screens share.</summary>
+internal static class Look
+{
+    public static readonly Color Soot = new("101416");
+    public static readonly Color Cream = new("d2c9ad");
+    public static readonly Color Paper = new("f3ecd8");
+
+    /// <summary>The display font, for anything that should shout.</summary>
+    public static Font Shout { get; } = Load<Font>("Bevan-Regular.ttf");
+
+    public static Font Plain { get; } = PlainFont(400);
+    public static Font PlainBold { get; } = PlainFont(700);
+
+    /// <summary>Loads a file from the branding folder.</summary>
+    public static T Load<T>(string file) where T : Resource => GD.Load<T>($"res://branding/{file}");
+
+    /// <summary>A line of text that takes its size and colour from here instead of a theme.</summary>
+    public static Label Label(string text, Font font, int size, Color color)
+    {
+        var label = new Label { Text = text };
+        label.AddThemeFontOverride("font", font);
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        return label;
+    }
+
+    private static SystemFont PlainFont(int weight) => new()
+    {
+        FontNames = ["Verdana", "DejaVu Sans", "Tahoma", "sans-serif"],
+        FontWeight = weight,
+    };
+}

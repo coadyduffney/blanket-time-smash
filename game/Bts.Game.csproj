@@ -1,0 +1,15 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <PropertyGroup>
+    <AssemblyName>Bts.Game</AssemblyName>
+    <RootNamespace>Bts.Game</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Bts.Rollback\Bts.Rollback.csproj" />
+  </ItemGroup>
+
+</Project>

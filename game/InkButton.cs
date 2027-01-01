@@ -1,0 +1,86 @@
+using Godot;
+
+namespace Bts.Game;
+
+/// <summary>A line of display text that sits on a dab of ink while it is selected. Pointing at it selects it.</summary>
+public sealed partial class InkButton : BaseButton
+{
+    /// <summary>How far the ink reaches past the button.</summary>
+    private const float InkSides = 44;
+    private const float InkTop = 16;
+    private const float InkBottom = 14;
+
+    private const float InkStartWidth = 0.55f;
+    private const float InkSeconds = 0.13f;
+    private const float DisabledAlpha = 0.6f;
+
+    private readonly string _text;
+    private readonly int _fontSize;
+    private readonly Vector2 _padding;
+    private readonly Texture2D _ink;
+    private readonly Color _color;
+    private readonly Color _selectedColor;
+
+    private float _inkWidth = 1;
+    private Tween? _inkTween;
+
+    private InkButton(string text, int fontSize, Vector2 padding, string ink, Color color, Color selectedColor)
+    {
+        _text = text;
+        _fontSize = fontSize;
+        _padding = padding;
+        _ink = Look.Load<Texture2D>(ink);
+        _color = color;
+        _selectedColor = selectedColor;
+
+        var textWidth = Look.Shout.GetStringSize(text, fontSize: fontSize).X;
+        CustomMinimumSize = new Vector2(textWidth + 2 * padding.X, fontSize + 2 * padding.Y + 4);
+        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        MouseEntered += () =>
+        {
+            if (!Disabled)
+                GrabFocus();
+        };
+        FocusEntered += SpreadInk;
+        FocusExited += QueueRedraw;
+    }
+
+    /// <summary>A large item for the orange menu.</summary>
+    public static InkButton ForMenu(string text) =>
+        new(text, 54, new Vector2(38, 9), "ink-dab.png", Look.Soot, Colors.White);
+
+    /// <summary>A smaller item for dark screens.</summary>
+    public static InkButton ForDark(string text) =>
+        new(text, 32, new Vector2(26, 8), "ink-dab-orange.png", Look.Cream, Look.Soot);
+
+    public override void _Draw()
+    {
+        var color = Disabled ? new Color(_color, DisabledAlpha) : _color;
+        if (HasFocus())
+        {
+            color = _selectedColor;
+            var inkSize = new Vector2((Size.X + 2 * InkSides) * _inkWidth, Size.Y + InkTop + InkBottom);
+            DrawTextureRect(_ink, new Rect2((Size.X - inkSize.X) / 2, -InkTop, inkSize), tile: false);
+        }
+
+        // Centres the font's own line in a line as high as the font size.
+        var ascent = Look.Shout.GetAscent(_fontSize);
+        var descent = Look.Shout.GetDescent(_fontSize);
+        var baseline = _padding.Y + (_fontSize + ascent - descent) / 2;
+        DrawString(Look.Shout, new Vector2(_padding.X, baseline), _text, fontSize: _fontSize, modulate: color);
+    }
+
+    private void SpreadInk()
+    {
+        _inkTween?.Kill();
+        _inkTween = CreateTween();
+        _inkTween.TweenMethod(Callable.From<float>(SetInkWidth), InkStartWidth, 1f, InkSeconds)
+            .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+    }
+
+    private void SetInkWidth(float width)
+    {
+        _inkWidth = width;
+        QueueRedraw();
+    }
+}

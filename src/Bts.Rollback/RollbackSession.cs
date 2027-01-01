@@ -122,6 +122,24 @@ public sealed class RollbackSession
     /// <summary>How many ticks the latest <see cref="Update"/> had to run again.</summary>
     public int LastRollbackTicks { get; private set; }
 
+    /// <summary>The player whose missing inputs keep the next tick from running, or null if it can run.</summary>
+    public int? WaitingFor
+    {
+        get
+        {
+            if (HasEnded || Current.Tick - ConfirmedTick <= _config.MaxPrediction)
+                return null;
+
+            for (var player = 0; player < _lastKnown.Length; player++)
+            {
+                if (_drops.IsActive(player) && _lastKnown[player] == ConfirmedTick)
+                    return player;
+            }
+
+            return null;
+        }
+    }
+
     public EndReason EndReason { get; private set; }
 
     /// <summary>What this PC had when the match ended as a desync, as readable text. Null until then.</summary>
