@@ -32,6 +32,9 @@ public sealed partial class Music : Node
 
     private static Music? _instance;
 
+    /// <summary>Set once the game is quitting: no track starts after that.</summary>
+    private static bool _isSilenced;
+
     private readonly Dictionary<string, AudioStreamSynchronized?> _tracks = [];
     private readonly List<AudioStreamWav> _wavs = [];
     private readonly AudioStreamPlayer[] _players = new AudioStreamPlayer[2];
@@ -41,6 +44,9 @@ public sealed partial class Music : Node
     private Tween? _fade;
     private Tween? _layer;
     private bool _hasWarned;
+
+    /// <summary>Counts requests, so that a delayed one is dropped if another came after it.</summary>
+    private int _request;
 
     public override void _Ready()
     {
@@ -68,14 +74,32 @@ public sealed partial class Music : Node
     }
 
     /// <summary>Fades over to a track from the start, unless it is already playing.</summary>
-    public static void Play(string track) => _instance?.FadeTo(track);
+    /// <param name="afterSeconds">Waits this long first. Any change to the music in the meantime cancels it.</param>
+    public static void Play(string track, double afterSeconds = 0)
+    {
+        var music = _instance;
+        if (_isSilenced || music is null)
+            return;
+        var request = ++music._request;
+        if (afterSeconds <= 0)
+        {
+            music.FadeTo(track);
+            return;
+        }
+        music.GetTree().CreateTimer(afterSeconds).Timeout += () =>
+        {
+            if (request == music._request && !_isSilenced && _instance == music)
+                music.FadeTo(track);
+        };
+    }
 
     /// <summary>One of the battle tracks, picked at random.</summary>
     public static string RandomBattle() => Battles[GD.RandRange(0, Battles.Length - 1)];
 
-    /// <summary>Stops the music at once and lets go of it, for quitting.</summary>
+    /// <summary>Stops the music at once, lets go of it, and starts no more, for quitting.</summary>
     public static void Silence()
     {
+        _isSilenced = true;
         if (_instance is null)
             return;
         _instance._fade?.Kill();
@@ -89,7 +113,13 @@ public sealed partial class Music : Node
     }
 
     /// <summary>Fades the music out, for the moment a match ends.</summary>
-    public static void Stop() => _instance?.FadeTo(null);
+    public static void Stop()
+    {
+        if (_instance is null)
+            return;
+        _instance._request++;
+        _instance.FadeTo(null);
+    }
 
     /// <summary>Brings in the tense layer while the match is close to its end. Call it every tick.</summary>
     public static void Follow(MatchState state) => _instance?.SetTense(IsTense(state));

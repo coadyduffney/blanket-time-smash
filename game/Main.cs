@@ -47,11 +47,12 @@ public sealed partial class Main : Node
             Quit();
     }
 
-    /// <summary>Gives the audio a moment to let go of the music, which would otherwise be reported as leaked.</summary>
+    /// <summary>Gives the audio a moment to let go of what is playing, which would otherwise be reported as leaked.</summary>
     private async void Quit()
     {
         (_screen as MatchScreen)?.SayGoodbye();
         Music.Silence();
+        Sounds.Silence();
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
         _service.Dispose(); // Only now, so that the goodbye gets out.
         GetTree().Quit();

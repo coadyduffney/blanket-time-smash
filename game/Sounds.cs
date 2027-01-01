@@ -16,6 +16,9 @@ public sealed partial class Sounds : Node
     private static Sounds? _instance;
     private static int _volume;
 
+    /// <summary>Set once the game is quitting: no sound starts after that.</summary>
+    private static bool _isSilenced;
+
     private readonly Dictionary<string, AudioStream[]> _versions = [];
     private readonly Dictionary<string, int> _lastVersion = [];
     private readonly AudioStreamPlayer[] _players = new AudioStreamPlayer[MaxAtOnce];
@@ -48,8 +51,22 @@ public sealed partial class Sounds : Node
     }
 
     /// <summary>Plays one of the versions of a sound, never the same one twice in a row if there are more.</summary>
-    public static void Play(string name, float volumeDb = 0, float pitch = 1) =>
-        _instance?.PlayVersion(name, volumeDb, pitch);
+    /// <returns>How many seconds it lasts, or 0 if nothing plays.</returns>
+    public static double Play(string name, float volumeDb = 0, float pitch = 1) =>
+        _isSilenced ? 0 : _instance?.PlayVersion(name, volumeDb, pitch) ?? 0;
+
+    /// <summary>Stops every sound and lets go of it, and starts no more, for quitting.</summary>
+    public static void Silence()
+    {
+        _isSilenced = true;
+        if (_instance is null)
+            return;
+        foreach (var player in _instance._players)
+        {
+            player.Stop();
+            player.Stream = null;
+        }
+    }
 
     private static void ApplyVolume(int volume)
     {
@@ -61,12 +78,12 @@ public sealed partial class Sounds : Node
         AudioServer.SetBusMute(0, _volume == 0);
     }
 
-    private void PlayVersion(string name, float volumeDb, float pitch)
+    private double PlayVersion(string name, float volumeDb, float pitch)
     {
         if (!_versions.TryGetValue(name, out var versions))
             _versions[name] = versions = LoadVersions(name);
         if (versions.Length == 0)
-            return;
+            return 0;
 
         var version = GD.RandRange(0, versions.Length - 1);
         if (_lastVersion.TryGetValue(name, out var last) && version == last)
@@ -79,6 +96,7 @@ public sealed partial class Sounds : Node
         player.VolumeDb = volumeDb;
         player.PitchScale = pitch * (float)GD.RandRange(1 - PitchSpread, 1 + PitchSpread);
         player.Play();
+        return player.Stream.GetLength() / player.PitchScale;
     }
 
     /// <summary>Loads name_1.wav, name_2.wav and so on, as many as there are.</summary>

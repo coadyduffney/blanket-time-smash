@@ -40,6 +40,9 @@ public sealed partial class MatchScreen : Control
 
     /// <summary>Updates since the match was surely over.</summary>
     private int _finishTicks;
+
+    /// <summary>How long the sound for winning or losing lasts.</summary>
+    private double _stingerSeconds;
     private readonly bool _canRematch;
     private readonly string _leaveText;
     private ResultsScreen? _results;
@@ -182,7 +185,8 @@ public sealed partial class MatchScreen : Control
     {
         if (_finishTicks++ == 0)
         {
-            Sounds.Play("finish_bell");
+            // Each PC plays it for its own player. Everyone sharing first place has won.
+            _stingerSeconds = Sounds.Play(Standings.PlaceOf(Session.Current, _localPlayer) == 1 ? "match_won" : "match_lost");
             Music.Stop();
             var isTimeUp = Session.Current.Fighters.Count(fighter => fighter.Active) > 1;
             AddChild(new InkBanner(isTimeUp ? "Time's up!" : "Finished!"));
@@ -201,7 +205,7 @@ public sealed partial class MatchScreen : Control
         };
         _results.LeaveChosen += Leave;
         AddChild(_results);
-        Music.Play(Music.Menu);
+        Music.Play(Music.Menu, afterSeconds: _stingerSeconds - FinishTicks / 60.0); // After the win or lose sound.
     }
 
     private static Control CreateOutNotice()

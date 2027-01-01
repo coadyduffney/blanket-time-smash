@@ -64,23 +64,6 @@ def swing(rng, v):
     return finish(out, 1.2, 0.45)
 
 
-def hit(rng, v):
-    out = silence(0.22)
-    add_noise(out, rng, 1800, 9000, 2.2, fade(0.012))
-    add_noise(out, rng, 500, 2600 + 300 * v, 2.0, fade(0.035))
-    add_sweep(out, 210 + 15 * v, 75, 0.07, 1.1, 0.02)
-    return finish(out, 2.5, 0.8)
-
-
-def heavy_hit(rng, v):
-    out = silence(0.5)
-    add_noise(out, rng, 1500, 10000, 2.6, fade(0.018))
-    add_noise(out, rng, 250, 1800 + 200 * v, 2.4, fade(0.09))
-    add_sweep(out, 190 + 12 * v, 44, 0.17, 1.6, 0.035)
-    add_sweep(out, 520 + 40 * v, 130, 0.05, 0.6, 0.02)
-    return finish(out, 3.5, 0.95)
-
-
 def launch(rng, v):
     out = silence(0.55)
     add_noise(out, rng, 400, 1200, 1, swell(0.55), 1400, 4200)
@@ -153,15 +136,6 @@ def grab(rng, v):
     return finish(out, 1.8, 0.55)
 
 
-def finish_bell(rng, v):
-    out = silence(1.6)
-    for at, strength in ((0, 1), (0.16, 0.8), (0.32, 1)):
-        for pitch, part, length in ((880, 1, 0.5), (1760 * 1.01, 0.5, 0.3), (2640 * 1.02, 0.35, 0.2), (440, 0.6, 0.6)):
-            add_sweep(out, pitch, pitch, length, strength * part, at=at)
-        add_sweep(out, 160, 60, 0.12, strength, 0.05, at=at)
-    return finish(out, 2.0, 0.8)
-
-
 def rush(rng, v):
     out = silence(0.42)
     add_noise(out, rng, 500, 2600 + 300 * v, 1.4, swell(0.4), 250, 900)
@@ -221,24 +195,12 @@ def shield_break(rng, v):
     return finish(out, 2.2, 0.85)
 
 
-def menu_move(rng, v):
-    out = silence(0.07)
-    add_noise(out, rng, 700, 3500, 1, fade(0.012))
-    add_sweep(out, 340, 250, 0.02, 0.5)
-    return finish(out, 1.3, 0.35)
-
-
-def menu_choose(rng, v):
-    out = silence(0.3)
-    add_noise(out, rng, 400, 4000, 1.6, fade(0.05))
-    add_sweep(out, 240, 90, 0.08, 1.2, 0.03)
-    return finish(out, 2.5, 0.65)
-
-
 SOUNDS = {
-    swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
+    swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
+    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
 }
+# hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
+# downloaded pack. See the README.
 
 
 def main():
