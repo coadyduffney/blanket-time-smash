@@ -1,6 +1,6 @@
 """Copies the sounds the game uses from downloaded packs into game/sounds. Run: python tools/import_pack_sounds.py
 
-The packs live in assets/sfx-packs, outside git (see the README). Each sound is trimmed: silence before the sound
+The packs live in assets/sfx-packs, outside git (see docs/music-and-sound.md). Each sound is trimmed: silence before the sound
 starts is cut, so a hit is heard on the frame it lands, and the tail is cut once it has faded away, with a short fade
 so it ends without a click. To stop using one, take its line out of SOUNDS and run tools/make_sounds.py for the
 placeholder, after putting its line back there.
@@ -63,7 +63,7 @@ def main():
     for name, source in SOUNDS.items():
         path = PACKS / source
         if not path.exists():
-            sys.exit(f"Missing {path}. Download the pack as the README says.")
+            sys.exit(f"Missing {path}. docs/music-and-sound.md says how to get the pack.")
         before, after, cut = trim(path, OUT / f"{name}.wav")
         print(f"{name:15} {source:45} {before:.2f}s -> {after:.2f}s (cut {cut * 1000:.0f} ms from the start)")
 

@@ -27,6 +27,7 @@ Update the docs in the same commit as the change they describe:
 | Something to install, a version, a command or a tool | [docs/development.md](docs/development.md) |
 | How the parts fit together, network behaviour, where code lives | [docs/architecture.md](docs/architecture.md) |
 | What a fighter consists of, or how sprites are made | [docs/adding-a-fighter.md](docs/adding-a-fighter.md) |
+| Tracks, sounds, or how they are made | [docs/music-and-sound.md](docs/music-and-sound.md) |
 | Packaging, versions or how a release is made | [docs/releasing.md](docs/releasing.md) |
 | Controls, fighters or modes | [README.md](README.md) and `packaging/HOW TO PLAY.txt` |
 | Something on the roadmap is done | [README.md](README.md) |

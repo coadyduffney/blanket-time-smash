@@ -200,7 +200,7 @@ SOUNDS = {
     land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
-# downloaded pack. See the README.
+# downloaded pack. See docs/music-and-sound.md.
 
 
 def main():

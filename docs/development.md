@@ -36,19 +36,11 @@ Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --import
 Godot_v4.7.2-stable_mono_win64.exe --path game
 ```
 
-- `make_music.py` takes about 5 minutes and is only needed once. Without it the game has no music.
+- `make_music.py` generates the music, which is not in git. It takes about 5 minutes and is only needed once, or when that script changes. Without it the game has no music. See [Music and sound](music-and-sound.md).
 - `--import` prepares pictures and sounds. Repeat it after adding or changing any.
 - After changing C# code, run `dotnet build` again before starting the game.
 
-### The sounds that are not in git
-
-Six sounds come from a pack whose licence forbids sharing them apart from the game, so a fresh clone is silent for hits, menus and match results, and logs "There is no sound called ...". Everything else works. To get them:
-
-1. Download [Sound FX Starter Pack Vol. 1](https://store.godotengine.org/asset/ovani-sound/sound-fx-starter-pack-vol/) by Ovani Sound.
-2. Unzip its contents into `assets/sfx-packs/ovani-starter-1/`.
-3. Run `python tools/import_pack_sounds.py`, then `--import` as above.
-
-Never commit these sounds. `.gitignore` leaves them out.
+Six sounds are not in git either, because of their licence. Without them the game runs, but hits, menus and match results are silent. [Music and sound](music-and-sound.md#the-sounds-that-are-not-in-git) says how to get them.
 
 ## Test
 

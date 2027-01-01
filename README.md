@@ -53,21 +53,23 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 
 Written in C# on .NET 8, with Godot 4.7.2 (.NET build) for everything on screen and Steam for connecting players. The rules of the fight are a separate library that gives exactly the same result on every PC, which rollback needs. Fighters are 3D models rendered to sprites with Blender, and their moves are data files.
 
-With the .NET SDK and the .NET build of Godot installed:
+With the .NET SDK, the .NET build of Godot and Python installed:
 
 ```powershell
 dotnet build BlanketTimeSmash.sln
+python tools/make_music.py
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --import
 Godot_v4.7.2-stable_mono_win64.exe --path game
 ```
 
-Music and some sounds are not in git. [Development setup](docs/development.md) has the full steps.
+The music is not in git. `make_music.py` generates it, which takes about 5 minutes and is only needed once. A few sounds are missing too, because of their licence. [Development setup](docs/development.md) has the full steps.
 
 | Read | For |
 |---|---|
 | [Development setup](docs/development.md) | Tech stack, requirements, building, running, testing, tools, fixing common problems |
 | [Architecture](docs/architecture.md) | How the parts fit together, how online play works, the rules to follow |
 | [Adding a fighter](docs/adding-a-fighter.md) | From design to select screen |
+| [Music and sound](docs/music-and-sound.md) | Generating the music, changing or adding tracks and sounds |
 | [Releasing](docs/releasing.md) | Versions, packaging and publishing |
 | [Contributing](CONTRIBUTING.md) | How we work, and which docs to update when |
 | [Online playtest](docs/playtest-stage-1.md) | What to try with friends, and the results |
