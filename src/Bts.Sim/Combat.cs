@@ -178,6 +178,14 @@ public static class Combat
         }
     }
 
+    /// <summary>
+    /// Attacks launch to where the attacker faces. The one for getting up goes round them, and someone standing over
+    /// them can be in reach of either half, so it launches to the side the target is on.
+    /// </summary>
+    private static int SideOf(in BoxFighter attacker, in BoxFighter target) =>
+        attacker.Move != MoveId.GetUpAttack || target.Pos.X == attacker.Pos.X ? attacker.Facing
+        : target.Pos.X > attacker.Pos.X ? 1 : -1;
+
     /// <summary>Finds every hit before applying any, so player order never decides a trade.</summary>
     internal static void ResolveHits(MatchState state)
     {
@@ -210,7 +218,7 @@ public static class Combat
                 if (isBlocked)
                     tallies[t].AddBlock(ref target, dealt, a, attacker.Pos.X > target.Pos.X ? 1 : -1, state.Tick);
                 else
-                    tallies[t].AddHit(dealt, a, hit.Angle, attacker.Facing, hit.Knockback * percent / 100, hit.Growth, target.Damage);
+                    tallies[t].AddHit(dealt, a, hit.Angle, SideOf(attacker, target), hit.Knockback * percent / 100, hit.Growth, target.Damage);
             }
         }
         AddShots(state, tallies);

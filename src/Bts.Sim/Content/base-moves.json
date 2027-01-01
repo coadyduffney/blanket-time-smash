@@ -129,7 +129,7 @@
   "getUpAttack": {
     "ticks": 50,
     "hits": [
-      { "from": 18, "to": 21, "x": -62, "y": 2, "width": 58, "height": 30, "damage": 6, "angle": 135, "knockback": 8, "growth": 4 },
+      { "from": 18, "to": 21, "x": -62, "y": 2, "width": 58, "height": 30, "damage": 6, "angle": 45, "knockback": 8, "growth": 4 },
       { "from": 26, "to": 29, "x": 4, "y": 2, "width": 58, "height": 30, "damage": 6, "angle": 45, "knockback": 8, "growth": 4 }
     ]
   }

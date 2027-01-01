@@ -476,6 +476,23 @@ public class KnockdownTests
         Assert.True(state.Fighters[1].Pos.X < F(-60) && state.Fighters[2].Pos.X > F(60));
     }
 
+    [Theory]
+    [InlineData(1, 4), InlineData(1, -4), InlineData(1, 12), InlineData(1, -12)]
+    [InlineData(-1, 4), InlineData(-1, -4), InlineData(-1, 12), InlineData(-1, -12)]
+    public void TheGetUpAttackLaunchesSomeoneCloseAwayToo(int facing, int at)
+    {
+        var state = MatchState.Create(2, 1);
+        state.Fighters[0].Pos = default;
+        state.Fighters[1].Pos = new FixVec2(F(at), default);
+        state.Fighters[0].Facing = (sbyte)facing;
+        state.Fighters[0].Motion = Motion.Down;
+        state.Fighters[0].MotionTicks = 25;
+        Simulation.Step(state, [Stick(0, 0, Buttons.Attack), Idle]);
+        for (int i = 0; i < 45; i++) Simulation.Step(state, [Idle, Idle]);
+        Assert.Equal(6, state.Fighters[1].Damage);
+        Assert.True(at > 0 ? state.Fighters[1].Pos.X > F(60) : state.Fighters[1].Pos.X < F(-60));
+    }
+
     [Fact]
     public void TheGetUpAttackIsSafeUntilTick16()
     {

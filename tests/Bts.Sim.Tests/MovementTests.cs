@@ -567,6 +567,8 @@ public class MovementTests
                     Buttons = inputs[i].Buttons & ~Buttons.Shield | (techs ? Buttons.Shield : Buttons.None),
                 };
             }
+            // Random presses nearly always roll or attack off the floor, so one of them just gets up.
+            if (state.Fighters[4].Motion == Motion.Down) inputs[4] = new InputFrame(0, 100, Buttons.None);
             Simulation.Step(state, inputs);
             foreach (var fighter in state.Fighters)
             {

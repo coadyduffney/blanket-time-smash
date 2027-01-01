@@ -32,8 +32,9 @@ CONTROLS
   Connection info   F3
 
 GOOD TO KNOW
-  Strong hits knock you down. Tap Shield just before you land to spring up at once,
-  and hold a direction to roll. Don't mash it: pressing too early spoils the next try.
+  Strong hits knock you down. Tap Shield just before you land to spring up at once.
+  Don't mash it: pressing too early spoils the next try. To roll, already hold a
+  direction while you fly. Pushing it late ends the tumble, and Shield then air-dodges.
   On the floor: up, jump or shield gets up, left or right rolls, attack gets up swinging.
   Tap Shield just before landing from an air attack to recover twice as fast.
 
