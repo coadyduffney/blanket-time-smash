@@ -67,7 +67,7 @@ public class PerfectBotTests(ITestOutputHelper output)
         Assert.True(results.Sum(r => r.Falls.Sum()) >= 4, "Nobody gets knocked out.");
         Assert.True(results.Sum(r => r.OwnFaults.Sum()) <= 1, "They fall off by themselves.");
         Assert.All(
-            new[] { Motion.Dash, Motion.JumpSquat, Motion.AirDodge, Motion.HeavyLanding },
+            new[] { Motion.Dash, Motion.JumpSquat, Motion.AirDodge, Motion.HeavyLanding, Motion.Hold },
             motion => Assert.Contains(results, r => r.Motions.ContainsKey(motion)));
     }
 

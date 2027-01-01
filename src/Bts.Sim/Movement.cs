@@ -26,6 +26,15 @@ public enum Motion : byte
 
     /// <summary>Thrown up by a broken shield, and then dizzy.</summary>
     Broken,
+
+    /// <summary>Holding someone.</summary>
+    Hold,
+
+    /// <summary>Being held by someone, who decides where this fighter is.</summary>
+    Held,
+
+    /// <summary>Stumbling after losing hold of someone.</summary>
+    Release,
     Air,
     AirDodge,
 
@@ -65,6 +74,7 @@ public static class Movement
         ReadButton(input, Buttons.Attack, ref fighter.AttackHeld, ref fighter.AttackBuffer);
         ReadButton(input, Buttons.Shield, ref fighter.ShieldHeld, ref fighter.ShieldBuffer);
         ReadButton(input, Buttons.Smash, ref fighter.SmashHeld, ref fighter.SmashBuffer);
+        ReadButton(input, Buttons.Grab, ref fighter.GrabHeld, ref fighter.GrabBuffer);
         fighter.TiltX = NextTilt(fighter.TiltX, input.StickX);
         fighter.TiltY = NextTilt(fighter.TiltY, input.StickY);
     }
@@ -111,9 +121,10 @@ public static class Movement
         CountDown(ref fighter.AttackBuffer);
         CountDown(ref fighter.ShieldBuffer);
         CountDown(ref fighter.SmashBuffer);
+        CountDown(ref fighter.GrabBuffer);
 
         if (IsOnLedge(fighter)) MoveAtLedge(ref fighter);
-        else Move(state, slot);
+        else if (fighter.Motion != Motion.Held) Move(state, slot);
     }
 
     private static void Control(ref BoxFighter fighter, int x, int y, int tick)
@@ -140,6 +151,13 @@ public static class Movement
             case Motion.Roll or Motion.SpotDodge:
                 DodgeOnGround(ref fighter);
                 break;
+            case Motion.Hold:
+                Slow(ref fighter, MovementRules.Friction);
+                Grabs.ControlHold(ref fighter, x, y, tick);
+                break;
+            case Motion.Held:
+                Grabs.Struggle(ref fighter);
+                break;
             case Motion.Broken:
                 if (!fighter.Grounded) break;
                 Slow(ref fighter, MovementRules.Friction);
@@ -161,6 +179,7 @@ public static class Movement
             Motion.AttackLanding => fighter.LandingLag,
             Motion.HeavyLanding => MovementRules.HeavyLandingTicks,
             Motion.ShieldDrop => MovementRules.ShieldDropTicks,
+            Motion.Release => Grabs.ReleaseTicks,
             _ => 0,
         };
         if (fighter.MotionTicks < landing)
@@ -183,6 +202,11 @@ public static class Movement
         if (Take(ref fighter.JumpBuffer))
         {
             SetMotion(ref fighter, Motion.JumpSquat);
+            return;
+        }
+        if (Take(ref fighter.GrabBuffer))
+        {
+            StartGrab(ref fighter, tick);
             return;
         }
         if (fighter.ShieldHeld && fighter.ShieldHealth > 0)
@@ -212,6 +236,14 @@ public static class Movement
         Walk(ref fighter, x, y, tick);
     }
 
+    private static void StartGrab(ref BoxFighter fighter, int tick)
+    {
+        bool isMoving = fighter.Motion is Motion.Dash or Motion.Run;
+        Combat.Start(ref fighter, isMoving ? MoveId.DashGrab : MoveId.Grab, tick);
+        SetMotion(ref fighter, Motion.Stand);
+        Slow(ref fighter, MovementRules.Friction);
+    }
+
     private static void ControlShield(ref BoxFighter fighter, int x, int y, int tick)
     {
         Slow(ref fighter, MovementRules.Friction);
@@ -224,6 +256,11 @@ public static class Movement
         if (Take(ref fighter.JumpBuffer))
         {
             SetMotion(ref fighter, Motion.JumpSquat);
+        }
+        else if (fighter.AttackBuffer > 0 || fighter.GrabBuffer > 0)
+        {
+            fighter.AttackBuffer = fighter.GrabBuffer = 0;
+            StartGrab(ref fighter, tick);
         }
         else if (IsFlicked(fighter.TiltX, x))
         {
@@ -353,7 +390,7 @@ public static class Movement
                 fighter.Vel = new FixVec2(
                     Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange), Fix.FromInt(MovementRules.AirJumpSpeed));
             }
-            bool smash = Take(ref fighter.SmashBuffer);
+            bool smash = Take(ref fighter.SmashBuffer) | Take(ref fighter.GrabBuffer);
             if (Take(ref fighter.AttackBuffer) || smash) Combat.StartInAir(ref fighter, x, y, tick);
         }
 
@@ -508,7 +545,8 @@ public static class Movement
 
             bool stops = fighter.HitstunTicks == 0
                 && fighter.Motion is Motion.Stand or Motion.Crouch or Motion.Skid or Motion.JumpSquat
-                    or Motion.Shield or Motion.ShieldDrop or Motion.Roll or Motion.SpotDodge or Motion.Broken;
+                    or Motion.Shield or Motion.ShieldDrop or Motion.Roll or Motion.SpotDodge or Motion.Broken
+                    or Motion.Hold or Motion.Release;
             if (stops)
             {
                 int side = fighter.Pos.X > Fix.FromInt(surface.X) ? 1 : -1;
@@ -648,7 +686,7 @@ public static class Movement
         if (fighter.Motion != motion) SetMotion(ref fighter, motion);
     }
 
-    private static bool IsOnLedge(in BoxFighter fighter) =>
+    internal static bool IsOnLedge(in BoxFighter fighter) =>
         fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll;
 
     /// <summary>The half of the stage that the fighter is on: 1 for right, -1 for left.</summary>

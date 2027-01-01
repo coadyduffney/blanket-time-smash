@@ -61,6 +61,8 @@ internal sealed class BotInput(int seed)
             buttons |= Buttons.Smash;
         if (_random.Next(20) == 0)
             buttons |= Buttons.Shield;
+        if (_random.Next(12) == 0)
+            buttons |= Buttons.Grab;
 
         var x = (sbyte)(_random.Next(-1, 2) * (_random.Next(3) == 0 ? 50 : BoxRules.StickRange));
         var y = (sbyte)(_random.Next(8) switch { 0 => -BoxRules.StickRange, 1 => BoxRules.StickRange, _ => 0 });

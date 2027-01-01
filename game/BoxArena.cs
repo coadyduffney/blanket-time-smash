@@ -114,6 +114,9 @@ public sealed partial class BoxArena : Node2D
                 _effects.AddPuff(Middle(feet));
                 _camera.Shake(2 * share, ToUnits(fighter.Vel));
                 break;
+            case MatchEventKind.Grab:
+                _effects.AddPuff(Middle(feet) + new Vector2(fighter.Facing * 20, 0));
+                break;
             case MatchEventKind.Break:
                 _effects.AddHit(Middle(feet), Vector2.Up, 1, Look.PlayerColors[matchEvent.Player]);
                 _camera.Shake(12 * share, Vector2.Up);
@@ -259,18 +262,27 @@ public sealed partial class BoxArena : Node2D
         if (!fighter.Active || fighter.AttackTicks == 0)
             return;
 
-        foreach (var hit in Moves.Get(fighter.Move).Hits)
+        var move = Moves.Get(fighter.Move);
+        foreach (var hit in move.Hits)
         {
             DrawSwoosh(fighter, hit);
-            if (!ShowsHitAreas || fighter.AttackTicks < hit.From || fighter.AttackTicks > hit.To)
-                continue;
-
-            var feet = ToUnits(fighter.Pos);
-            var left = fighter.Facing > 0 ? feet.X + hit.X : feet.X - hit.X - hit.Width;
-            var area = Area(left, feet.Y + hit.Y, hit.Width, hit.Height);
-            _overlay.DrawRect(area, AttackFill);
-            _overlay.DrawRect(area.Grow(-1), AttackEdge, filled: false, width: 2);
+            DrawHitArea(fighter, hit);
         }
+
+        if (move.Grab is { } grab)
+            DrawHitArea(fighter, new HitArea(grab.From, grab.To, grab.X, grab.Y, grab.Width, grab.Height, 0, 0, 0, 0));
+    }
+
+    private void DrawHitArea(in BoxFighter fighter, HitArea hit)
+    {
+        if (!ShowsHitAreas || fighter.AttackTicks < hit.From || fighter.AttackTicks > hit.To)
+            return;
+
+        var feet = ToUnits(fighter.Pos);
+        var left = fighter.Facing > 0 ? feet.X + hit.X : feet.X - hit.X - hit.Width;
+        var area = Area(left, feet.Y + hit.Y, hit.Width, hit.Height);
+        _overlay.DrawRect(area, AttackFill);
+        _overlay.DrawRect(area.Grow(-1), AttackEdge, filled: false, width: 2);
     }
 
     /// <summary>A crescent along the far side of a hit area, which appears as it hits and then thins out.</summary>

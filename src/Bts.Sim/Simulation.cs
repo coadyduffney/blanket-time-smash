@@ -33,6 +33,7 @@ public static class Simulation
 
         for (int i = 0; i < state.PlayerCount; i++) Movement.TryGrabLedge(state, i, inputs[i].StickY);
         Combat.ResolveHits(state);
+        Grabs.Resolve(state);
         state.Tick++;
     }
 

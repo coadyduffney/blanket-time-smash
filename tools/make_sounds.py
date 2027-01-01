@@ -145,6 +145,14 @@ def block(rng, v):
     return finish(out, 1.8, 0.6)
 
 
+def grab(rng, v):
+    out = silence(0.18)
+    add_noise(out, rng, 500, 3200, 1.4, swell(0.05), 200, 1200)
+    add_noise(out, rng, 900, 5000, 1.5, fade(0.02))
+    add_sweep(out, 210 + 20 * v, 95, 0.06, 1.1, 0.03, at=0.03)
+    return finish(out, 1.8, 0.55)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -171,7 +179,7 @@ def menu_choose(rng, v):
 
 SOUNDS = {
     swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, shield_break: 1, menu_move: 1, menu_choose: 1,
+    land: 2, block: 3, grab: 2, shield_break: 1, menu_move: 1, menu_choose: 1,
 }
 
 

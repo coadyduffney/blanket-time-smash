@@ -15,6 +15,12 @@ internal sealed class PerfectBot
     /// <summary>How much better a new plan has to be, so that the bot does not dither between equal ones.</summary>
     private const float SwitchCost = 4;
 
+    /// <summary>What it is worth to be holding the other when a plan ends.</summary>
+    private const float HoldWorth = 50;
+
+    /// <summary>A catch is worth more than the damage of the throw after it, because a shield cannot stop it.</summary>
+    private const float CatchWorth = 110;
+
     private static readonly InputFrame[][] Plans = CreatePlans();
 
     private readonly int _self;
@@ -84,6 +90,8 @@ internal sealed class PerfectBot
         var otherFalls = other.Falls;
         var selfHit = self.HitTick;
         var otherHit = other.HitTick;
+        var selfCatch = self.GrabTick;
+        var otherCatch = other.GrabTick;
         var carriedOn = CarryOn(other);
         float score = 0;
 
@@ -95,9 +103,15 @@ internal sealed class PerfectBot
 
             var soon = 1 - 0.5f * tick / Horizon;
             if (other.HitTick != otherHit)
-                score += (100 + other.Damage * 0.3f) * soon;
+                score += HitWorth(other) * soon;
             if (self.HitTick != selfHit)
-                score -= (105 + self.Damage * 0.3f) * soon;
+                score -= (HitWorth(self) + 5) * soon;
+            if (self.GrabTick != selfCatch)
+                score += CatchWorth * soon;
+            if (other.GrabTick != otherCatch)
+                score -= CatchWorth * soon;
+            selfCatch = self.GrabTick;
+            otherCatch = other.GrabTick;
             otherHit = other.HitTick;
             selfHit = self.HitTick;
             if (other.Falls != otherFalls)
@@ -112,6 +126,10 @@ internal sealed class PerfectBot
 
         score += Danger(other) * 0.6f - Distance(self, other);
         score += Weakness(other) * 0.6f - Weakness(self);
+        if (other.Motion == Motion.Held)
+            score += HoldWorth;
+        if (self.Motion == Motion.Held)
+            score -= HoldWorth;
         return IsOffStage(self) && !GetsBack() ? score - 1500 : score - Danger(self);
     }
 
@@ -132,6 +150,10 @@ internal sealed class PerfectBot
             + (fighter.Motion == Motion.Helpless ? 40 : 0);
     }
 
+    /// <summary>A hit while being held barely matters next to the throw that could follow.</summary>
+    private static float HitWorth(in BoxFighter target) =>
+        target.Motion == Motion.Held ? 20 : 100 + target.Damage * 0.3f;
+
     /// <summary>How much of the shield is gone, or much worse, being dizzy without one.</summary>
     private static float Weakness(in BoxFighter fighter) =>
         fighter.Motion == Motion.Broken ? 150 : 40f * (BoxRules.ShieldMax - fighter.ShieldHealth) / BoxRules.ShieldMax;
@@ -149,7 +171,8 @@ internal sealed class PerfectBot
         (sbyte)(Math.Sign(fighter.TiltX) * Full),
         (sbyte)(Math.Sign(fighter.TiltY) * Full),
         (fighter.JumpHeld ? Buttons.Jump : Buttons.None) | (fighter.AttackHeld ? Buttons.Attack : Buttons.None)
-            | (fighter.ShieldHeld ? Buttons.Shield : Buttons.None) | (fighter.SmashHeld ? Buttons.Smash : Buttons.None));
+            | (fighter.ShieldHeld ? Buttons.Shield : Buttons.None) | (fighter.SmashHeld ? Buttons.Smash : Buttons.None)
+            | (fighter.GrabHeld ? Buttons.Grab : Buttons.None));
 
     /// <summary>A fighter who attacks towards their opponent as often as they can.</summary>
     private static InputFrame Mash(in BoxFighter fighter, in BoxFighter target, int tick) => new(
@@ -213,6 +236,7 @@ internal sealed class PerfectBot
         const Buttons attack = Buttons.Attack;
         const Buttons shield = Buttons.Shield;
         const Buttons smash = Buttons.Smash;
+        const Buttons grab = Buttons.Grab;
         const int tilt = 50; // Out far enough to aim, but too little for a smash.
 
         Add((1, 0, 0, none));
@@ -230,6 +254,15 @@ internal sealed class PerfectBot
         }
 
         Add((1, 0, 0, shield), (1, 0, -Full, shield), (22, 0, 0, none), (1, 0, 0, attack), (1, 0, 0, none));
+        // Every press helps to get out of a hold.
+        Add([.. Enumerable.Range(0, 20).Select(i => (1, 0, 0, i % 2 == 0 ? attack | jump : shield | smash))]);
+        foreach (var (x, y) in new[] { (Full, 0), (-Full, 0), (0, Full), (0, -Full) })
+        {
+            Add((1, 0, 0, none), (1, x, y, none), (1, 0, 0, none)); // Throw.
+            Add((1, 0, 0, grab), (11, 0, 0, none), (1, x, y, none), (1, 0, 0, none));
+            Add((8, 0, 0, shield), (1, 0, 0, shield | grab), (11, 0, 0, none), (1, x, y, none), (1, 0, 0, none));
+        }
+
         foreach (var y in new[] { -1, 1 })
         {
             Add((1, 0, y * tilt, attack), (1, 0, 0, none));
@@ -258,6 +291,12 @@ internal sealed class PerfectBot
                 Add((wait, x, 0, none), (1, 0, tilt, attack), (1, 0, 0, none));
                 Add((wait, x, 0, none), (1, 0, Full, smash), (1, 0, 0, none));
                 Add((wait, x, 0, none), (1, x, 0, smash), (1, 0, 0, none));
+            }
+
+            foreach (var wait in new[] { 1, 5, 10 })
+            {
+                foreach (var throwX in new[] { -Full, Full })
+                    Add((wait, x, 0, none), (1, x, 0, grab), (14, 0, 0, none), (1, throwX, 0, none), (1, 0, 0, none));
             }
 
             // Wavedash, and one into an attack.

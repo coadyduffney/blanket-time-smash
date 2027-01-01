@@ -34,7 +34,7 @@ public class SimulationTests
             inputs[i] = new InputFrame(
                 (sbyte)random.Next(-100, 101),
                 (sbyte)random.Next(-100, 101),
-                (Buttons)random.Next(0, 16));
+                (Buttons)random.Next(0, 32));
         return inputs;
     }
 
@@ -125,7 +125,7 @@ public class SimulationTests
             for (int i = 0; i < 2; i++)
             {
                 int toward = state.Fighters[1 - i].Pos.X > state.Fighters[i].Pos.X ? 1 : -1;
-                inputs[i] = new InputFrame((sbyte)(toward * random.Next(1, 101)), 0, (Buttons)random.Next(0, 16));
+                inputs[i] = new InputFrame((sbyte)(toward * random.Next(1, 101)), 0, (Buttons)random.Next(0, 32));
             }
             var mirrored = new[]
             {
@@ -240,6 +240,11 @@ public class SimulationTests
             (ref BoxFighter f) => f.BlockTick++,
             (ref BoxFighter f) => f.BlockBy++,
             (ref BoxFighter f) => f.BreakTick++,
+            (ref BoxFighter f) => f.GrabHeld = !f.GrabHeld,
+            (ref BoxFighter f) => f.GrabBuffer++,
+            (ref BoxFighter f) => f.Partner++,
+            (ref BoxFighter f) => f.HeldTicks++,
+            (ref BoxFighter f) => f.GrabTick++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);

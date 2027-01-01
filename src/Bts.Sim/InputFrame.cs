@@ -10,9 +10,10 @@ public enum Buttons : ushort
 
     /// <summary>Attacks like Attack with a flicked stick.</summary>
     Smash = 8,
+    Grab = 16,
 
     /// <summary>Every button that a player can press.</summary>
-    Playable = Jump | Attack | Shield | Smash,
+    Playable = Jump | Attack | Shield | Smash | Grab,
 
     /// <summary>Not a button: the player has dropped out.</summary>
     Gone = 0x8000,

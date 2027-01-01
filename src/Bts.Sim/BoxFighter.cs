@@ -21,12 +21,14 @@ public struct BoxFighter
     public bool AttackHeld;
     public bool ShieldHeld;
     public bool SmashHeld;
+    public bool GrabHeld;
 
     /// <summary>Ticks for which the latest press still counts, if nothing has used it yet.</summary>
     public int JumpBuffer;
     public int AttackBuffer;
     public int ShieldBuffer;
     public int SmashBuffer;
+    public int GrabBuffer;
 
     /// <summary>How long the stick has been held to one side, as a negative number for left and down.</summary>
     public int TiltX;
@@ -66,6 +68,12 @@ public struct BoxFighter
     /// <summary>Ticks of being stuck in the shield after a block, still to come.</summary>
     public int ShieldStun;
 
+    /// <summary>Who this fighter holds or is held by, or <see cref="Grabs.None"/>.</summary>
+    public sbyte Partner;
+
+    /// <summary>Ticks until someone who is held gets free, if nothing else happens.</summary>
+    public int HeldTicks;
+
     public int Damage;
     public int Falls;
 
@@ -98,4 +106,7 @@ public struct BoxFighter
     public sbyte BlockBy;
 
     public int BreakTick;
+
+    /// <summary>When this fighter last caught someone.</summary>
+    public int GrabTick;
 }

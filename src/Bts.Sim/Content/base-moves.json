@@ -56,5 +56,33 @@
   "downAir": {
     "ticks": 40, "landing": 14,
     "hits": [{ "from": 11, "to": 15, "x": -20, "y": -32, "width": 40, "height": 42, "damage": 12, "angle": -80, "knockback": 7, "growth": 8 }]
+  },
+  "grab": {
+    "ticks": 30,
+    "grab": { "from": 7, "to": 9, "x": 10, "y": 14, "width": 38, "height": 32 }
+  },
+  "dashGrab": {
+    "ticks": 40, "push": { "from": 1, "to": 11, "speed": 7 },
+    "grab": { "from": 9, "to": 12, "x": 10, "y": 14, "width": 42, "height": 32 }
+  },
+  "pummel": {
+    "ticks": 18,
+    "pummel": { "at": 6, "damage": 3 }
+  },
+  "forwardThrow": {
+    "ticks": 30,
+    "throw": { "at": 11, "x": 40, "y": 8, "damage": 8, "angle": 40, "knockback": 9, "growth": 5 }
+  },
+  "backThrow": {
+    "ticks": 36,
+    "throw": { "at": 15, "x": -40, "y": 10, "damage": 10, "angle": 140, "knockback": 9, "growth": 8 }
+  },
+  "upThrow": {
+    "ticks": 34,
+    "throw": { "at": 12, "x": 4, "y": 52, "damage": 7, "angle": 88, "knockback": 10, "growth": 5 }
+  },
+  "downThrow": {
+    "ticks": 36,
+    "throw": { "at": 16, "x": 26, "y": 0, "damage": 6, "angle": 75, "knockback": 9, "growth": 2 }
   }
 }

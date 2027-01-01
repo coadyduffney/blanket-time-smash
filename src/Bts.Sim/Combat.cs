@@ -37,7 +37,7 @@ public static class Combat
     private static bool IsSmashFlick(int tilt, int stick) =>
         Math.Abs(stick) >= MovementRules.FullZone && Math.Abs(tilt) <= BoxRules.SmashFlickTicks;
 
-    private static void Start(ref BoxFighter fighter, MoveId move, int tick)
+    internal static void Start(ref BoxFighter fighter, MoveId move, int tick)
     {
         fighter.Move = move;
         fighter.AttackTicks = 1;
@@ -126,17 +126,12 @@ public static class Combat
             ref BoxFighter target = ref state.Fighters[t];
             ref readonly BoxFighter attacker = ref state.Fighters[strongest[t]];
             // Everyone is launched only after this loop, so the attacker's own move is still known.
-            freeze[t] = Math.Min(
-                BoxRules.FreezeBase + damage[t] / 4 + speed[t].ToIntFloor() / 5, BoxRules.FreezeMax);
+            freeze[t] = FreezeFor(damage[t], speed[t]);
             target.Damage += damage[t];
             target.HitTick = state.Tick;
             target.HitBy = (sbyte)strongest[t];
-            target.HitPower = speed[t].ToIntFloor();
             int angle = Moves.Get(attacker.Move).Hits[launch[t]].Angle;
-            Fix x = speed[t] * Cos(angle);
-            Fix y = speed[t] * Sin(angle);
-            if (target.Grounded && y < default(Fix)) y = -y; // Nobody can be knocked into the ground: they bounce.
-            target.Vel = new FixVec2(attacker.Facing < 0 ? -x : x, y);
+            Launch(ref target, speed[t], angle, attacker.Facing);
         }
 
         for (int t = 0; t < state.PlayerCount; t++)
@@ -155,10 +150,7 @@ public static class Combat
             }
             if (damage[t] == 0) continue;
 
-            target.ShieldStun = 0;
-            Movement.LeaveGround(ref target);
-            Stop(ref target);
-            target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
+            Stun(ref target);
         }
 
         // Everyone in a hit stops for as long as the longest of their hits.
@@ -173,6 +165,42 @@ public static class Combat
         }
     }
 
+    /// <param name="facing">The side that the attacker faces, which an angle of 0 launches to.</param>
+    internal static void Launch(ref BoxFighter target, Fix speed, int angle, int facing)
+    {
+        Fix x = speed * Cos(angle);
+        Fix y = speed * Sin(angle);
+        if (target.Grounded && y < default(Fix)) y = -y; // Nobody can be knocked into the ground: they bounce.
+        target.Vel = new FixVec2(facing < 0 ? -x : x, y);
+        target.HitPower = speed.ToIntFloor();
+    }
+
+    /// <summary>Takes control away from someone who was launched, for longer after a stronger launch.</summary>
+    internal static void Stun(ref BoxFighter target)
+    {
+        target.ShieldStun = 0;
+        Movement.LeaveGround(ref target);
+        Stop(ref target);
+        target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
+    }
+
+    internal static int FreezeFor(int damage, Fix speed) =>
+        Math.Min(BoxRules.FreezeBase + damage / 4 + speed.ToIntFloor() / 5, BoxRules.FreezeMax);
+
+    /// <summary>Whether an area reaches the target's body. It is given as in <see cref="HitArea"/>.</summary>
+    internal static bool Overlaps(in BoxFighter attacker, in BoxFighter target, int x, int y, int width, int height)
+    {
+        // Distance to the target in the direction the attacker faces, so both directions share one test.
+        Fix ahead = target.Pos.X - attacker.Pos.X;
+        if (attacker.Facing < 0) ahead = -ahead;
+        Fix above = target.Pos.Y - attacker.Pos.Y;
+        Fix half = Fix.FromInt(BoxRules.BoxWidth / 2);
+        return ahead + half > Fix.FromInt(x)
+            && ahead - half < Fix.FromInt(x + width)
+            && above < Fix.FromInt(y + height)
+            && above + Fix.FromInt(Movement.HeightOf(target)) > Fix.FromInt(y);
+    }
+
     /// <summary>How big the bubble around a fighter who holds their shield is.</summary>
     public static int ShieldRadius(in BoxFighter fighter) =>
         BoxRules.ShieldRadiusEmpty
@@ -182,16 +210,13 @@ public static class Combat
     private static int FindHit(in BoxFighter attacker, in BoxFighter target, out bool isBlocked)
     {
         isBlocked = false;
-        // Distance to the target in the direction the attacker faces, so both directions share one test.
-        Fix ahead = target.Pos.X - attacker.Pos.X;
-        if (attacker.Facing < 0) ahead = -ahead;
-        Fix above = target.Pos.Y - attacker.Pos.Y;
-        Fix half = Fix.FromInt(BoxRules.BoxWidth / 2);
-        Fix height = Fix.FromInt(Movement.HeightOf(target));
-
         HitArea[] hits = Moves.Get(attacker.Move).Hits;
         if (target.Motion == Motion.Shield)
         {
+            // Distance to the target in the direction the attacker faces, so both directions share one test.
+            Fix ahead = target.Pos.X - attacker.Pos.X;
+            if (attacker.Facing < 0) ahead = -ahead;
+            Fix above = target.Pos.Y - attacker.Pos.Y;
             Fix middle = above + Fix.FromInt(BoxRules.BoxHeight / 2);
             Fix radius = Fix.FromInt(ShieldRadius(target));
             for (int i = 0; i < hits.Length; i++)
@@ -211,10 +236,7 @@ public static class Combat
             HitArea hit = hits[i];
             if (attacker.AttackTicks >= hit.From
                 && attacker.AttackTicks <= hit.To
-                && ahead + half > Fix.FromInt(hit.X)
-                && ahead - half < Fix.FromInt(hit.X + hit.Width)
-                && above < Fix.FromInt(hit.Y + hit.Height)
-                && above + height > Fix.FromInt(hit.Y))
+                && Overlaps(attacker, target, hit.X, hit.Y, hit.Width, hit.Height))
                 return i;
         }
         return -1;

@@ -94,7 +94,7 @@ public class CombatTests
         return state;
     }
 
-    public static TheoryData<MoveId> AllMoves => [.. Enum.GetValues<MoveId>().Where(id => id != MoveId.None)];
+    public static TheoryData<MoveId> AllMoves => [.. Enum.GetValues<MoveId>().Where(id => Moves.Get(id).Hits.Length > 0)];
 
     [Theory, MemberData(nameof(AllMoves))]
     public void EveryMoveHitsWhenAndWhereItsDataSays(MoveId id)
@@ -292,6 +292,8 @@ public class CombatTests
     [InlineData("\"from\": 3, \"to\": 5", "\"from\": 3, \"to\": 2", "test.json: jab: hits[0]: to")]
     [InlineData("\"from\": 3, \"to\": 5, ", "\"to\": 5, ", "test.json: jab: hits[0]: from is missing")]
     [InlineData("\"chargeAt\": 8", "\"chargeAt\": 30", "test.json: forwardSmash: chargeAt")]
+    [InlineData("\"at\": 6", "\"at\": 60", "test.json: pummel: pummel: at")]
+    [InlineData("\"y\": 52", "\"y\": -5", "test.json: upThrow: throw: y")]
     [InlineData("{", "", "test.json: ")]
     public void MistakesInTheDataAreNamed(string text, string mistake, string message)
     {

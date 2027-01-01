@@ -108,6 +108,16 @@ def set_up_scene():
     return scene
 
 
+def active_ticks(move):
+    """When a move hits, catches someone or lets go of them, as pairs of first and last tick."""
+    if "hits" in move:
+        return [[hit["from"], hit["to"]] for hit in move["hits"]]
+    if "grab" in move:
+        return [[move["grab"]["from"], move["grab"]["to"]]]
+    at = (move.get("pummel") or move["throw"])["at"]
+    return [[at, at]]
+
+
 def render_portrait(armature, scene, module, path):
     """A square close-up of the head for the damage panels."""
     apply(armature, module.PORTRAIT, True, False)
@@ -250,7 +260,7 @@ def main():
         if name in moves:
             # Lets a test notice that a move was retuned without a new render.
             animation["chargeAt"] = moves[name].get("chargeAt", 0)
-            animation["hits"] = [[hit["from"], hit["to"]] for hit in moves[name]["hits"]]
+            animation["hits"] = active_ticks(moves[name])
         animation["frames"] = [
             [tick, *places[i], images[i].shape[1], images[i].shape[0], *offsets[i]] for tick, i in animation["frames"]]
     target = ROOT / "game" / "fighters" / arguments.fighter

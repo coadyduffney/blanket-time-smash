@@ -28,7 +28,7 @@ public class EventFeedTests
         ref var fighter = ref _state.Fighters[1];
         fighter.SwingTick = fighter.JumpTick = fighter.LandTick = fighter.FallTick = fighter.HitTick = 20;
         fighter.AirJumpTick = fighter.DashTick = fighter.DodgeTick = fighter.LedgeTick = 20;
-        fighter.BlockTick = fighter.BreakTick = 20;
+        fighter.BlockTick = fighter.BreakTick = fighter.GrabTick = 20;
         fighter.HitBy = fighter.BlockBy = 2;
 
         Assert.Equal(
@@ -38,7 +38,7 @@ public class EventFeedTests
                 new(MatchEventKind.Dash, 1, 1, 20), new(MatchEventKind.Dodge, 1, 1, 20),
                 new(MatchEventKind.Ledge, 1, 1, 20), new(MatchEventKind.Land, 1, 1, 20),
                 new(MatchEventKind.Fall, 1, 1, 20), new(MatchEventKind.Block, 1, 2, 20),
-                new(MatchEventKind.Break, 1, 1, 20),
+                new(MatchEventKind.Break, 1, 1, 20), new(MatchEventKind.Grab, 1, 1, 20),
             ],
             ReadAt(21));
         Assert.Empty(ReadAt(22));
@@ -86,7 +86,7 @@ public class EventFeedTests
     [Theory, InlineData(2), InlineData(8)]
     public void ABadNetworkNeitherRepeatsNorLosesEvents(int players)
     {
-        var harness = new SessionHarness(players, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 6);
+        var harness = new SessionHarness(players, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 8);
         var session = harness.Session(0);
         var shown = new List<MatchEvent>();
         var happened = new List<MatchEvent>();

@@ -32,6 +32,13 @@ public class FighterAnimationTests
         }
     }
 
+    /// <summary>When a move hits, catches someone or lets go of them.</summary>
+    private static IEnumerable<(int From, int To)> ActiveTicks(Move move) =>
+        move.Grab is { } grab ? [(grab.From, grab.To)]
+        : move.Pummel is { } pummel ? [(pummel.At, pummel.At)]
+        : move.Throw is { } thrown ? [(thrown.At, thrown.At)]
+        : move.Hits.Select(hit => (hit.From, hit.To));
+
     [Fact]
     public void AttacksWereRenderedWithTheTimingOfTheMoves()
     {
@@ -46,7 +53,7 @@ public class FighterAnimationTests
             var times = rendered.GetProperty("hits").EnumerateArray().Select(hit => (hit[0].GetInt32(), hit[1].GetInt32()));
             var isCurrent = rendered.GetProperty("length").GetInt32() == move.Ticks
                 && rendered.GetProperty("chargeAt").GetInt32() == move.ChargeAt
-                && times.SequenceEqual(move.Hits.Select(hit => (hit.From, hit.To)));
+                && times.SequenceEqual(ActiveTicks(move));
             Assert.True(isCurrent, $"The timing of {id} has changed. Run: python tools/render_sprites.py base");
         }
     }

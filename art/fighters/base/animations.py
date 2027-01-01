@@ -33,6 +33,8 @@ HURT = pose(-14, -24, -18, ((62, 18, 40), (70, 18, 40)), ((34, 26, 12), (52, 22,
 TUCK = pose(40, 42, 24, ((60, 100, 10), (60, 100, 10)), ((92, 118, 6), (98, 122, 6)))
 GUARD = pose(16, 20, -14, ((72, 118, -6), (78, 112, -6)), ((-14, 52, 12), (44, 58, 12)), twist=-6)
 DIZZY = pose(6, 12, 20, ((6, 14, 16), (6, 14, 16)), ((-8, 20, 12), (18, 26, 12)))
+HOLD = pose(8, 8, -8, ((84, 14, 2), (78, 18, 2)), ((-18, 16, 8), (26, 20, 8)), twist=4)
+HELD = pose(-8, -6, 14, ((52, 96, 26), (60, 90, 26)), ((10, 34, 8), (-6, 42, 8)), toes=-30, up=2)
 HANG = pose(-4, -4, -14, ((158, 14, 2), (166, 10, 2)), ((-10, 30, 4), (8, 42, 4)), toes=-35, along=9)
 
 
@@ -80,7 +82,26 @@ def attack(move, windup, *strikes, recover=STAND, settle=None):
     return dict(length=end, loop=False, ticks=ticks, keys=keys)
 
 
+def reach(move, windup, out, closed):
+    """Snatch forward while the grab can catch someone, and then pull back empty hands."""
+    first, last, end = move["grab"]["from"], move["grab"]["to"], move["ticks"]
+    keys = [(0, STAND), (first * 0.5, windup), (first, out), (last, closed),
+            (last + (end - last) * 0.4, closed), (end - 1, STAND)]
+    return dict(length=end, loop=False, ticks=[*range(0, last + 2), *range(last + 2, end, 3)], keys=keys)
+
+
+def let_go(move, windup, release, carry):
+    """Take the victim along, and let go of them at the tick of the throw."""
+    at, end = move["throw"]["at"], move["ticks"]
+    done = {**STAND, "turn": carry["turn"] if carry["turn"] % 360 == 0 else 360}
+    keys = [(0, HOLD), (at * 0.55, windup), (at, release), (at + 4, carry), (at + (end - at) * 0.5, carry), (end - 1, done)]
+    return dict(length=end, loop=False, ticks=[*range(0, at + 5), *range(at + 5, end, 3)], keys=keys)
+
+
 def create(moves):
+    snatch = pose(14, 14, -14, ((40, 70, 24), (40, 70, 24)), ((-20, 20, 8), (34, 34, 8)))
+    grasp = pose(22, 18, -24, ((120, 4, 12), (114, 6, 12)), ((-34, 10, 8), (42, 40, 8)))
+    lunge = pose(30, 20, -32, ((130, 4, 12), (124, 6, 12)), ((-46, 10, 6), (54, 52, 6)), along=4)
     spin = [pose(8, 6, 0, both(88, 4, 78), ((-6, 14, 12), (16, 50, 12)), turn=angle, toes=-20)
             for angle in (-60, 120, 300, 480)]
     return {
@@ -118,6 +139,36 @@ def create(moves):
                       (32, {**DIZZY, "hips": 14, "twist": 14}), (48, {**DIZZY, "head": 6, "chest": 2})),
         "hurt": once(12, 3, (0, HURT), (12, {**HURT, "chest": -30, "arms": both(80, 14, 52)})),
         "tumble": loop(32, 2, *[(4 * i, {**HURT, "flip": -45 * i, "chest": -8}) for i in range(8)]),
+        "hold": loop(40, 5, (0, HOLD), (20, {**HOLD, "chest": 11, "head": -11})),
+        "held": loop(16, 2, (0, HELD), (8, {**HELD, "legs": ((-8, 44, 8), (14, 32, 8)), "head": 6})),
+        "release": once(20, 2, (0, pose(-18, -14, 8, both(64, 20, 34), ((44, 20, 6), (-14, 20, 8)), toes=12)), (20, STAND)),
+        "grab": reach(moves["grab"], snatch, grasp, {**grasp, "arms": both(104, 40, -6)}),
+        "dashGrab": reach(moves["dashGrab"], {**snatch, "hips": 24}, lunge, {**lunge, "arms": both(112, 40, -6)}),
+        "pummel": dict(length=moves["pummel"]["ticks"], loop=False, ticks=list(range(moves["pummel"]["ticks"])), keys=[
+            (0, HOLD), (moves["pummel"]["pummel"]["at"] - 2, {**HOLD, "hips": -4, "legs": ((-44, 70, 4), (20, 16, 8))}),
+            (moves["pummel"]["pummel"]["at"], {**HOLD, "hips": -10, "chest": 16, "legs": ((84, 104, 2), (8, 10, 8))}),
+            (moves["pummel"]["pummel"]["at"] + 3, {**HOLD, "hips": -8, "chest": 14, "legs": ((78, 104, 2), (8, 10, 8))}),
+            (moves["pummel"]["ticks"] - 1, HOLD)]),
+        "forwardThrow": let_go(
+            moves["forwardThrow"],
+            pose(-14, -8, 8, ((70, 60, 4), (66, 60, 4)), ((-20, 34, 8), (30, 14, 8)), twist=-24),
+            pose(20, 18, -22, both(128, 2, 6), ((-36, 10, 8), (44, 42, 8)), twist=10),
+            pose(28, 22, -28, both(122, 2, 14), ((-40, 10, 8), (48, 50, 8)), twist=14)),
+        "backThrow": let_go(
+            moves["backThrow"],
+            {**HOLD, "hips": -6, "turn": 60},
+            pose(18, 16, -18, both(122, 2, 6), ((-30, 10, 8), (40, 40, 8)), turn=180),
+            pose(28, 22, -26, both(114, 2, 14), ((-38, 10, 8), (46, 48, 8)), turn=200)),
+        "upThrow": let_go(
+            moves["upThrow"],
+            pose(24, 24, -16, both(50, 40, 6), ((50, 92, 10), (60, 96, 10))),
+            pose(-6, -6, -14, both(170, 4, 8), ((-14, 4, 6), (12, 4, 6)), up=2, toes=-25),
+            pose(-10, -12, -18, both(186, 4, 20), ((-14, 4, 6), (12, 4, 6)), toes=-10)),
+        "downThrow": let_go(
+            moves["downThrow"],
+            pose(-10, -14, 4, both(140, 20, 8), ((-14, 10, 8), (16, 10, 8))),
+            pose(40, 34, -40, both(50, 4, 8), ((40, 96, 10), (66, 100, 10))),
+            pose(36, 30, -36, both(44, 10, 14), ((42, 96, 10), (68, 100, 10)))),
         "jab": attack(moves["jab"],
                       pose(2, 2, -2, ((-30, 110, 12), (40, 90, 10)), ((-14, 16, 8), (26, 20, 8)), twist=-26),
                       (pose(12, 12, -12, ((88, 4, 0), (20, 110, 10)), ((-26, 12, 8), (34, 30, 8)), twist=34),
@@ -187,6 +238,7 @@ PORTRAIT_VIEW = (2, 46, 36)
 GROUNDED = {
     "idle", "walk", "run", "dash", "skid", "crouch", "squat", "land", "jab", "dashAttack", "forwardTilt", "upTilt",
     "downTilt", "forwardSmash", "upSmash", "downSmash", "shield", "shieldDrop", "dodgeRoll", "spotDodge", "dizzy",
+    "hold", "release", "grab", "dashGrab", "pummel", "forwardThrow", "backThrow", "upThrow", "downThrow",
 }
 
 # While somersaulting in these, whatever is lowest touches the ground.
