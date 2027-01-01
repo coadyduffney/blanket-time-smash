@@ -12,8 +12,8 @@ public sealed partial class Main : Node
     private Node? _screen;
     private OfflineTest? _offlineTest;
 
-    /// <summary>The way to other players, or null if there is none.</summary>
-    private readonly ILobbyService? _service = CreateService();
+    /// <summary>The way to other players.</summary>
+    private readonly ILobbyService _service = CreateService();
 
     /// <summary>The lobby that this player is in, also during a match that started from it.</summary>
     private LobbyRoom? _room;
@@ -50,9 +50,10 @@ public sealed partial class Main : Node
     /// <summary>Gives the audio a moment to let go of the music, which would otherwise be reported as leaked.</summary>
     private async void Quit()
     {
-        _service?.Dispose();
+        (_screen as MatchScreen)?.SayGoodbye();
         Music.Silence();
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        _service.Dispose(); // Only now, so that the goodbye gets out.
         GetTree().Quit();
     }
 
@@ -67,28 +68,28 @@ public sealed partial class Main : Node
     {
         _offlineTest = null;
         Music.Play(Music.Menu);
-        var menu = new MenuScreen(_service is not null, _typedCode);
+        var menu = new MenuScreen(_typedCode);
         menu.HostChosen += () =>
         {
             _shownError = LobbyError.None;
             menu.ShowNote("Opening a game...", isError: false);
-            _service!.Host();
+            _service.Host();
         };
         menu.JoinChosen += code =>
         {
             _typedCode = code;
             _shownError = LobbyError.None;
             menu.ShowNote("Looking for that game...", isError: false);
-            _service!.Join(code);
+            _service.Join(code);
         };
         menu.PracticeChosen += () =>
         {
-            _service?.Leave(); // It may still be looking for a game.
+            _service.Leave(); // It may still be looking for a game.
             ShowSelect();
         };
         menu.TwentyXxChosen += () =>
         {
-            _service?.Leave();
+            _service.Leave();
             StartOffline(() => OfflineTest.TwentyXx(GD.Randi()), ShowMenu, "Back to menu");
         };
         menu.QuitChosen += Quit;
@@ -114,10 +115,10 @@ public sealed partial class Main : Node
     }
 
     /// <summary>
-    /// Copies of the game on this PC find each other with "-- --local" at the end of the command line, and
+    /// Steam, unless the command line says otherwise. Copies of the game on this PC find each other with "-- --local" at the end of the command line, and
     /// "--local=50" also delays everything by 50 ms.
     /// </summary>
-    private static ILobbyService? CreateService()
+    private static ILobbyService CreateService()
     {
         const string option = "--local";
         foreach (var argument in OS.GetCmdlineUserArgs())
@@ -131,14 +132,13 @@ public sealed partial class Main : Node
             }
         }
 
-        return null;
+        // The library is with the code in a finished game, and in the repository while developing.
+        return new SteamLobbyService(
+            BuildInfo.Compatibility, AppContext.BaseDirectory, ProjectSettings.GlobalizePath("res://../lib/steam"));
     }
 
     private void UpdateOnline(long nowMs)
     {
-        if (_service is null)
-            return;
-
         var wasOpening = _service.Status == LobbyStatus.Opening;
         _service.Update(nowMs);
         if (_service.Status == LobbyStatus.Open)
@@ -174,6 +174,7 @@ public sealed partial class Main : Node
     private static string? ExplainError(LobbyError error) => error switch
     {
         LobbyError.Unavailable => "Steam isn't running. Open Steam, then try again.",
+        LobbyError.Offline => "Steam isn't answering. Check your connection, then try again.",
         LobbyError.NotFound => "No game found with that code.",
         LobbyError.Full => "That game is full.",
         LobbyError.WrongVersion => "Your game and theirs are different versions. Everyone needs the latest one.",
@@ -186,10 +187,10 @@ public sealed partial class Main : Node
     {
         _offlineTest = null;
         Music.Play(Music.Menu);
-        var lobby = new LobbyScreen(_service!, room);
+        var lobby = new LobbyScreen(_service, room);
         lobby.Left += () =>
         {
-            _service!.Leave();
+            _service.Leave();
             LeaveLobby();
         };
         Open(lobby);
@@ -212,7 +213,7 @@ public sealed partial class Main : Node
 
     private void StartOnline(LobbyRoom room, StartMessage start)
     {
-        var service = _service!;
+        var service = _service;
         ulong[] ids = [.. start.Seats.Select(seat => seat.Id)];
         var config = new SessionConfig(ids.Length, Array.IndexOf(ids, service.LocalId), start.MatchId, start.Seed)
         {

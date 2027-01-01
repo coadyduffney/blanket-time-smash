@@ -77,6 +77,9 @@ public sealed partial class MatchScreen : Control
     /// <summary>The player wants to leave the match.</summary>
     public event Action? Left;
 
+    /// <summary>Tells the others that this player is going, so that they need not wait.</summary>
+    public void SayGoodbye() => Session.Leave();
+
     /// <summary>Lists how good the connections to the others are in the overlay.</summary>
     /// <param name="connectionTo">Takes the number of a player.</param>
     public void ShowConnections(Func<int, ConnectionQuality> connectionTo)
@@ -248,7 +251,7 @@ public sealed partial class MatchScreen : Control
 
     private void Leave()
     {
-        Session.Leave();
+        SayGoodbye();
         Left?.Invoke();
     }
 

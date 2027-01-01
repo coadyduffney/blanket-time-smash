@@ -12,4 +12,9 @@
     <ProjectReference Include="..\src\Bts.Lobby\Bts.Lobby.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Reference Include="Steamworks.NET" HintPath="..\lib\steam\Steamworks.NET.dll" />
+    <None Include="..\lib\steam\steam_api64.dll" Link="steam_api64.dll" Visible="false" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

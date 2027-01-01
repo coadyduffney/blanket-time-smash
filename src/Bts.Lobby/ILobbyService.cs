@@ -16,6 +16,9 @@ public enum LobbyError
 
     /// <summary>The service itself cannot be used, for example because Steam is not running.</summary>
     Unavailable,
+
+    /// <summary>The service runs, but does not answer or is not online.</summary>
+    Offline,
     NotFound,
     Full,
     WrongVersion,

@@ -12,15 +12,12 @@ public sealed partial class MenuScreen : Control
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
 
-    private readonly bool _hasOnline;
     private readonly LineEdit _code = CreateCodeBox();
     private readonly Label _note = Look.Label("", Look.PlainBold, 16, Colors.White);
 
-    /// <param name="hasOnline">Whether there is a way to reach others. Host and Join are greyed out without one.</param>
     /// <param name="code">What to start with in the box for the code.</param>
-    public MenuScreen(bool hasOnline, string code)
+    public MenuScreen(string code)
     {
-        _hasOnline = hasOnline;
         _code.Text = code;
     }
 
@@ -40,19 +37,6 @@ public sealed partial class MenuScreen : Control
         var twentyXx = InkButton.ForMenu("20XX");
         var volume = InkButton.ForMenu("Volume");
         var quit = InkButton.ForMenu("Quit");
-
-        if (!_hasOnline)
-        {
-            foreach (var button in new[] { host, join })
-            {
-                button.Disabled = true;
-                button.FocusMode = FocusModeEnum.None;
-            }
-
-            _code.Editable = false;
-            _code.FocusMode = FocusModeEnum.None;
-            _code.Modulate = new Color(Colors.White, 0.6f);
-        }
 
         host.Pressed += () => HostChosen?.Invoke();
         join.Pressed += () =>
@@ -108,12 +92,11 @@ public sealed partial class MenuScreen : Control
         _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _note.Visible = _note.Text.Length > 0;
 
-        var first = _hasOnline ? host : practice;
-        first.FocusNeighborTop = first.GetPathTo(quit);
-        quit.FocusNeighborBottom = quit.GetPathTo(first);
+        host.FocusNeighborTop = host.GetPathTo(quit);
+        quit.FocusNeighborBottom = quit.GetPathTo(host);
         join.FocusNeighborRight = join.GetPathTo(_code);
         _code.FocusNeighborLeft = _code.GetPathTo(join);
-        first.SelectQuietly();
+        host.SelectQuietly();
     }
 
     /// <summary>Says something next to Host and Join: what the game is busy with, or in red what went wrong.</summary>
