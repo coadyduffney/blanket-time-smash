@@ -46,6 +46,7 @@ public enum Motion : byte
     LedgeHang,
     LedgeClimb,
     LedgeRoll,
+    LedgeAttack,
 }
 
 /// <summary>How fighters get around. Everything here treats left and right as exact mirrors.</summary>
@@ -65,7 +66,7 @@ public static class Movement
         Motion.Broken => !fighter.Grounded,
         // Only the first grab since touching the ground, so that nobody can stay safe by grabbing again and again.
         Motion.LedgeHang => fighter.LedgeGrabs == 1 && fighter.MotionTicks <= MovementRules.HangSafeTicks,
-        Motion.LedgeClimb or Motion.LedgeRoll => true,
+        Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack => true,
         _ => false,
     };
 
@@ -152,7 +153,7 @@ public static class Movement
             case Motion.LedgeHang:
                 ControlAtLedge(ref fighter, tick);
                 break;
-            case Motion.LedgeClimb or Motion.LedgeRoll:
+            case Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack:
                 break;
             case Motion.Shield:
                 ControlShield(ref fighter, x, y, tick);
@@ -608,6 +609,11 @@ public static class Movement
         {
             SetMotion(ref fighter, Motion.LedgeRoll);
         }
+        else if (Take(ref fighter.AttackBuffer) | Take(ref fighter.SmashBuffer) | Take(ref fighter.SpecialBuffer))
+        {
+            SetMotion(ref fighter, Motion.LedgeAttack);
+            Combat.Start(ref fighter, MoveId.LedgeAttack, tick);
+        }
         else if (x == inwards || y > 0)
         {
             SetMotion(ref fighter, Motion.LedgeClimb);
@@ -629,9 +635,12 @@ public static class Movement
     {
         if (fighter.Motion == Motion.LedgeHang) return;
 
-        bool isRoll = fighter.Motion == Motion.LedgeRoll;
-        int total = isRoll ? MovementRules.LedgeRollTicks : MovementRules.ClimbTicks;
-        int distance = isRoll ? MovementRules.LedgeRollDistance : MovementRules.ClimbDistance;
+        (int total, int distance) = fighter.Motion switch
+        {
+            Motion.LedgeRoll => (MovementRules.LedgeRollTicks, MovementRules.LedgeRollDistance),
+            Motion.LedgeAttack => (MovementRules.LedgeAttackClimbTicks, MovementRules.LedgeAttackDistance),
+            _ => (MovementRules.ClimbTicks, MovementRules.ClimbDistance),
+        };
         int up = total / 3;
         int side = Side(fighter);
         Fix half = HalfWidth(fighter);
@@ -844,7 +853,7 @@ public static class Movement
     }
 
     internal static bool IsOnLedge(in BoxFighter fighter) =>
-        fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll;
+        fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack;
 
     /// <summary>The half of the stage that the fighter is on: 1 for right, -1 for left.</summary>
     private static int Side(in BoxFighter fighter) => fighter.Pos.X > default(Fix) ? 1 : -1;
