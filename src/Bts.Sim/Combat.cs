@@ -34,6 +34,28 @@ public static class Combat
         Start(ref fighter, move, tick);
     }
 
+    /// <summary>The stick chooses the special. One that rushes works once in the air, until a landing or a hit.</summary>
+    internal static void StartSpecial(ref BoxFighter fighter, int x, int y, int tick)
+    {
+        bool isVertical = Math.Abs(y) >= MovementRules.TiltZone && Math.Abs(y) >= Math.Abs(x);
+        bool isSideways = Math.Abs(x) >= MovementRules.TiltZone;
+        MoveId move = isVertical ? (y > 0 ? MoveId.UpSpecial : MoveId.DownSpecial)
+            : isSideways ? MoveId.SideSpecial : MoveId.NeutralSpecial;
+        if (!fighter.Grounded && Moves.Get(move).Rushes.Length > 0)
+        {
+            byte bit = BitOf(move);
+            if ((fighter.AirSpecials & bit) != 0) return;
+            fighter.AirSpecials |= bit;
+        }
+        if (isSideways) fighter.Facing = (sbyte)Math.Sign(x);
+        Start(ref fighter, move, tick);
+    }
+
+    /// <summary>Whether a special that rushes is used up until the fighter lands.</summary>
+    public static bool IsUsedUp(in BoxFighter fighter, MoveId special) => (fighter.AirSpecials & BitOf(special)) != 0;
+
+    private static byte BitOf(MoveId special) => (byte)(1 << (special - MoveId.NeutralSpecial));
+
     private static bool IsSmashFlick(int tilt, int stick) =>
         Math.Abs(stick) >= MovementRules.FullZone && Math.Abs(tilt) <= BoxRules.SmashFlickTicks;
 
@@ -60,7 +82,9 @@ public static class Combat
             return;
         }
 
-        if (++fighter.AttackTicks > move.Ticks) Stop(ref fighter);
+        if (++fighter.AttackTicks <= move.Ticks) return;
+        Stop(ref fighter);
+        if (move.IsHelpless && !fighter.Grounded) Movement.SetMotion(ref fighter, Motion.Helpless);
     }
 
     internal static void Stop(ref BoxFighter fighter)
@@ -70,16 +94,48 @@ public static class Combat
         fighter.ChargeTicks = 0;
     }
 
+    /// <summary>What hits one target in one tick. The strongest hit launches, and all of them hurt.</summary>
+    private struct Tally
+    {
+        public int Damage;
+        public Fix Speed;
+        public int By;
+        public int Angle;
+        public int Side;
+        public int Blocked;
+        public int BlockedFrom;
+        public int Freeze;
+
+        public void AddHit(int dealt, int by, int angle, int side, int knockback, int growth, int damageSoFar)
+        {
+            Fix speed = Fix.FromInt(knockback) + Fix.Ratio(growth * (damageSoFar + dealt), 100);
+            if (Damage == 0 || speed > Speed)
+            {
+                By = by;
+                Angle = angle;
+                Side = side;
+                Speed = speed;
+            }
+            Damage += dealt;
+        }
+
+        /// <param name="from">The side that the attack comes from.</param>
+        public void AddBlock(ref BoxFighter target, int dealt, int by, int from, int tick)
+        {
+            Blocked += dealt;
+            BlockedFrom = from;
+            target.BlockTick = tick;
+            target.BlockBy = (sbyte)by;
+        }
+    }
+
     /// <summary>Finds every hit before applying any, so player order never decides a trade.</summary>
     internal static void ResolveHits(MatchState state)
     {
-        Span<int> damage = stackalloc int[BoxRules.MaxPlayers];
-        Span<int> strongest = stackalloc int[BoxRules.MaxPlayers]; // The attacker whose hit launches, by target.
-        Span<int> launch = stackalloc int[BoxRules.MaxPlayers]; // That hit's place in the move's list.
-        Span<Fix> speed = stackalloc Fix[BoxRules.MaxPlayers];
-        Span<int> freeze = stackalloc int[BoxRules.MaxPlayers];
-        Span<int> blocked = stackalloc int[BoxRules.MaxPlayers]; // Damage that the shield takes, by target.
+        Span<Tally> tallies = stackalloc Tally[BoxRules.MaxPlayers];
+        tallies.Clear();
         Span<int> hitThisTick = stackalloc int[BoxRules.MaxPlayers]; // By attacker, one bit per target.
+        hitThisTick.Clear();
 
         for (int a = 0; a < state.PlayerCount; a++)
         {
@@ -101,67 +157,82 @@ public static class Combat
                 int dealt = hit.Damage
                     + hit.Damage * BoxRules.ChargeDamagePercent * attacker.ChargeTicks / (100 * BoxRules.MaxChargeTicks);
                 if (isBlocked)
-                {
-                    blocked[t] += dealt;
-                    target.BlockTick = state.Tick;
-                    target.BlockBy = (sbyte)a;
-                    continue;
-                }
-
-                Fix hitSpeed = Fix.FromInt(hit.Knockback) + Fix.Ratio(hit.Growth * (target.Damage + dealt), 100);
-                if (damage[t] == 0 || hitSpeed > speed[t])
-                {
-                    strongest[t] = a;
-                    launch[t] = found;
-                    speed[t] = hitSpeed;
-                }
-                damage[t] += dealt;
+                    tallies[t].AddBlock(ref target, dealt, a, attacker.Pos.X > target.Pos.X ? 1 : -1, state.Tick);
+                else
+                    tallies[t].AddHit(dealt, a, hit.Angle, attacker.Facing, hit.Knockback, hit.Growth, target.Damage);
             }
         }
+        AddShots(state, tallies);
 
         for (int t = 0; t < state.PlayerCount; t++)
         {
-            if (damage[t] == 0) continue;
-
+            ref Tally tally = ref tallies[t];
             ref BoxFighter target = ref state.Fighters[t];
-            ref readonly BoxFighter attacker = ref state.Fighters[strongest[t]];
-            // Everyone is launched only after this loop, so the attacker's own move is still known.
-            freeze[t] = FreezeFor(damage[t], speed[t]);
-            target.Damage += damage[t];
-            target.HitTick = state.Tick;
-            target.HitBy = (sbyte)strongest[t];
-            int angle = Moves.Get(attacker.Move).Hits[launch[t]].Angle;
-            Launch(ref target, speed[t], angle, attacker.Facing);
-        }
-
-        for (int t = 0; t < state.PlayerCount; t++)
-        {
-            ref BoxFighter target = ref state.Fighters[t];
-            if (blocked[t] > 0)
+            if (tally.Damage > 0)
             {
-                target.ShieldHealth -= blocked[t] * BoxRules.ShieldCostPerDamage;
-                target.ShieldStun = 2 + blocked[t] / 2;
-                freeze[t] = Math.Max(freeze[t], Math.Min(BoxRules.FreezeBase + blocked[t] / 4, BoxRules.FreezeMax));
-                int away = state.Fighters[target.BlockBy].Pos.X > target.Pos.X ? -1 : 1;
-                if (damage[t] == 0)
-                    target.Vel = target.Vel with { X = Fix.Ratio(away * (6 + blocked[t]), 3) };
-                if (target.ShieldHealth <= 0 && damage[t] == 0) Movement.BreakShield(ref target, state.Tick);
+                tally.Freeze = FreezeFor(tally.Damage, tally.Speed);
+                target.Damage += tally.Damage;
+                target.HitTick = state.Tick;
+                target.HitBy = (sbyte)tally.By;
+                Launch(ref target, tally.Speed, tally.Angle, tally.Side);
+            }
+            if (tally.Blocked > 0)
+            {
+                target.ShieldHealth -= tally.Blocked * BoxRules.ShieldCostPerDamage;
+                target.ShieldStun = 2 + tally.Blocked / 2;
+                tally.Freeze = Math.Max(
+                    tally.Freeze, Math.Min(BoxRules.FreezeBase + tally.Blocked / 4, BoxRules.FreezeMax));
+                if (tally.Damage == 0)
+                {
+                    target.Vel = target.Vel with { X = Fix.Ratio(-tally.BlockedFrom * (6 + tally.Blocked), 3) };
+                    if (target.ShieldHealth <= 0) Movement.BreakShield(ref target, state.Tick);
+                }
                 target.ShieldHealth = Math.Max(target.ShieldHealth, 0);
             }
-            if (damage[t] == 0) continue;
-
-            Stun(ref target);
+            if (tally.Damage > 0) Stun(ref target);
         }
 
-        // Everyone in a hit stops for as long as the longest of their hits.
+        // Everyone in a hit stops for as long as the longest of their hits. Whoever threw something plays on.
         for (int a = 0; a < state.PlayerCount; a++)
         {
             ref BoxFighter fighter = ref state.Fighters[a];
             for (int t = 0; t < state.PlayerCount; t++)
             {
                 if (t == a || (hitThisTick[a] & (1 << t)) != 0)
-                    fighter.FreezeTicks = Math.Max(fighter.FreezeTicks, freeze[t]);
+                    fighter.FreezeTicks = Math.Max(fighter.FreezeTicks, tallies[t].Freeze);
             }
+        }
+    }
+
+    private static void AddShots(MatchState state, Span<Tally> tallies)
+    {
+        for (int i = 0; i < state.PlayerCount * Shots.PerPlayer; i++)
+        {
+            ref Shot shot = ref state.Shots[i];
+            if (shot.Move == MoveId.None) continue;
+
+            int owner = Shots.OwnerOf(i);
+            ShotData data = Moves.Get(shot.Move).Shot!;
+            bool isBursting = Shots.IsBursting(shot);
+            bool isTouched = false;
+            for (int t = 0; t < state.PlayerCount; t++)
+            {
+                ref BoxFighter target = ref state.Fighters[t];
+                if (t == owner || !target.Active || (shot.HitMask & (1 << t)) != 0) continue;
+                if (Movement.IsInvulnerable(target) || !Shots.Touches(shot, target, out bool isBlocked)) continue;
+
+                isTouched = true;
+                if (data.Burst is not null && !isBursting) continue; // The touch only sets it off.
+
+                shot.HitMask |= (byte)(1 << t);
+                int side = Shots.SideOf(shot, target);
+                if (isBlocked) tallies[t].AddBlock(ref target, data.Damage, owner, -side, state.Tick);
+                else tallies[t].AddHit(data.Damage, owner, data.Angle, side, data.Knockback, data.Growth, target.Damage);
+            }
+
+            if (!isTouched || isBursting) continue;
+            if (data.Burst is null) shot = default;
+            else if (shot.Ticks >= Shots.ArmTicks) shot.Ticks = data.Life;
         }
     }
 
@@ -179,6 +250,7 @@ public static class Combat
     internal static void Stun(ref BoxFighter target)
     {
         target.ShieldStun = 0;
+        target.AirSpecials = 0;
         Movement.LeaveGround(ref target);
         Stop(ref target);
         target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;

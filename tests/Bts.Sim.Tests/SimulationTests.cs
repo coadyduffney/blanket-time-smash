@@ -34,7 +34,7 @@ public class SimulationTests
             inputs[i] = new InputFrame(
                 (sbyte)random.Next(-100, 101),
                 (sbyte)random.Next(-100, 101),
-                (Buttons)random.Next(0, 32));
+                (Buttons)random.Next(0, 64));
         return inputs;
     }
 
@@ -126,7 +126,7 @@ public class SimulationTests
             for (int i = 0; i < 2; i++)
             {
                 int toward = state.Fighters[1 - i].Pos.X > state.Fighters[i].Pos.X ? 1 : -1;
-                inputs[i] = new InputFrame((sbyte)(toward * random.Next(1, 101)), 0, (Buttons)random.Next(0, 32));
+                inputs[i] = new InputFrame((sbyte)(toward * random.Next(1, 101)), 0, (Buttons)random.Next(0, 64));
             }
             var mirrored = new[]
             {
@@ -248,6 +248,10 @@ public class SimulationTests
             (ref BoxFighter f) => f.GrabTick++,
             (ref BoxFighter f) => f.OutTick++,
             (ref BoxFighter f) => f.SafeTicks++,
+            (ref BoxFighter f) => f.SpecialHeld = !f.SpecialHeld,
+            (ref BoxFighter f) => f.SpecialBuffer++,
+            (ref BoxFighter f) => f.AirSpecials++,
+            (ref BoxFighter f) => f.BurstTick++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);
@@ -262,8 +266,12 @@ public class SimulationTests
                 Assert.NotEqual(original.Checksum(), changed.Checksum());
             }
 
+        var one = Fix.FromInt(1);
         Action<MatchState>[] others =
         [
+            s => s.Shots[15].Move++, s => s.Shots[0].Pos += new FixVec2(one, default), s => s.Shots[3].Pos += new FixVec2(default, one),
+            s => s.Shots[1].Vel += new FixVec2(one, default), s => s.Shots[1].Vel += new FixVec2(default, one), s => s.Shots[1].Facing++,
+            s => s.Shots[1].Ticks++, s => s.Shots[1].HitMask++,
             s => s.Tick++, s => s.Rng++, s => s.PlayerCount++, s => s.EndTick++,
             s => s.Rules = s.Rules with { Lives = 9 }, s => s.Rules = s.Rules with { Ticks = 9 },
         ];

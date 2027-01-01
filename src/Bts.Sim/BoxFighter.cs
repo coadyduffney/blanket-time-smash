@@ -22,6 +22,7 @@ public struct BoxFighter
     public bool ShieldHeld;
     public bool SmashHeld;
     public bool GrabHeld;
+    public bool SpecialHeld;
 
     /// <summary>Ticks for which the latest press still counts, if nothing has used it yet.</summary>
     public int JumpBuffer;
@@ -29,6 +30,10 @@ public struct BoxFighter
     public int ShieldBuffer;
     public int SmashBuffer;
     public int GrabBuffer;
+    public int SpecialBuffer;
+
+    /// <summary>Specials that rushed through the air since the last landing or hit, one bit for each.</summary>
+    public byte AirSpecials;
 
     /// <summary>How long the stick has been held to one side, as a negative number for left and down.</summary>
     public int TiltX;
@@ -112,6 +117,9 @@ public struct BoxFighter
     public sbyte BlockBy;
 
     public int BreakTick;
+
+    /// <summary>When something this fighter dropped last went off.</summary>
+    public int BurstTick;
 
     /// <summary>When this fighter last caught someone.</summary>
     public int GrabTick;

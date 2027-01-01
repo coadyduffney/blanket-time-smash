@@ -17,7 +17,7 @@ public class PacketTests
 
     private static InputFrame[] Frames(int count) =>
         Enumerable.Range(0, count)
-            .Select(i => new InputFrame((sbyte)(i - 30), (sbyte)(30 - i), (Buttons)(i % 32)))
+            .Select(i => new InputFrame((sbyte)(i - 30), (sbyte)(30 - i), (Buttons)(i % 64)))
             .ToArray();
 
     private static object[] Samples() => new object[]
@@ -130,7 +130,7 @@ public class PacketTests
     [InlineData(0, -128, 0)]
     [InlineData(0, 0, (int)Buttons.Gone)]
     [InlineData(0, 0, (int)(Buttons.Jump | Buttons.Gone))]
-    [InlineData(0, 0, 32)]
+    [InlineData(0, 0, 64)]
     public void RejectsInputsNoPlayerCanMake(int x, int y, int buttons)
     {
         var frame = new InputFrame((sbyte)x, (sbyte)y, (Buttons)buttons);

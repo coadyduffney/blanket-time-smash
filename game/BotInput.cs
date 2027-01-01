@@ -4,7 +4,7 @@ namespace Bts.Game;
 
 /// <summary>
 /// Random inputs, each held for a while. Near the edges of the floor the bot heads back to the centre, and when
-/// it is off the stage it jumps and dodges its way back.
+/// it is off the stage it jumps and leaps its way back.
 /// </summary>
 internal sealed class BotInput(int seed)
 {
@@ -45,9 +45,11 @@ internal sealed class BotInput(int seed)
         if (!isLow || !presses)
             return new InputFrame(home, 0, Buttons.None);
 
-        return self.AirJumpsUsed < MovementRules.AirJumps
-            ? new InputFrame(home, 0, Buttons.Jump)
-            : new InputFrame(home, BoxRules.StickRange, Buttons.Shield);
+        if (self.AirJumpsUsed < MovementRules.AirJumps)
+            return new InputFrame(home, 0, Buttons.Jump);
+        return new InputFrame(
+            home, BoxRules.StickRange,
+            Combat.IsUsedUp(self, MoveId.UpSpecial) ? Buttons.Shield : Buttons.Special);
     }
 
     private InputFrame RandomInput()
@@ -63,6 +65,8 @@ internal sealed class BotInput(int seed)
             buttons |= Buttons.Shield;
         if (_random.Next(12) == 0)
             buttons |= Buttons.Grab;
+        if (_random.Next(7) == 0)
+            buttons |= Buttons.Special;
 
         var x = (sbyte)(_random.Next(-1, 2) * (_random.Next(3) == 0 ? 50 : BoxRules.StickRange));
         var y = (sbyte)(_random.Next(8) switch { 0 => -BoxRules.StickRange, 1 => BoxRules.StickRange, _ => 0 });

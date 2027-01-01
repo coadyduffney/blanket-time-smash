@@ -9,7 +9,7 @@ namespace Bts.Game;
 internal sealed class PerfectBot
 {
     private const int Horizon = 40;
-    private const int PlansPerTick = 24;
+    private const int PlansPerTick = 20;
     private const sbyte Full = BoxRules.StickRange;
 
     /// <summary>How much better a new plan has to be, so that the bot does not dither between equal ones.</summary>
@@ -20,6 +20,9 @@ internal sealed class PerfectBot
 
     /// <summary>A catch is worth more than the damage of the throw after it, because a shield cannot stop it.</summary>
     private const float CatchWorth = 110;
+
+    /// <summary>A clock on the stage goes off only after a plan has ended, so it needs a worth of its own.</summary>
+    private const float ClockWorth = 10;
 
     private static readonly InputFrame[][] Plans = CreatePlans();
 
@@ -126,11 +129,24 @@ internal sealed class PerfectBot
 
         score += Danger(other) * 0.6f - Distance(self, other);
         score += Weakness(other) * 0.6f - Weakness(self);
+        score += ClockWorth * (Clocks(_self) - Clocks(_other));
         if (other.Motion == Motion.Held)
             score += HoldWorth;
         if (self.Motion == Motion.Held)
             score -= HoldWorth;
         return IsOffStage(self) && !GetsBack() ? score - 1500 : score - Danger(self);
+    }
+
+    private int Clocks(int owner)
+    {
+        var count = 0;
+        for (var i = 0; i < Shots.PerPlayer; i++)
+        {
+            if (_trial.Shots[owner * Shots.PerPlayer + i].Move == MoveId.DownSpecial)
+                count++;
+        }
+
+        return count;
     }
 
     /// <summary>How bad a place is to be in, mostly for how hard it is to get back to the stage.</summary>
@@ -172,7 +188,8 @@ internal sealed class PerfectBot
         (sbyte)(Math.Sign(fighter.TiltY) * Full),
         (fighter.JumpHeld ? Buttons.Jump : Buttons.None) | (fighter.AttackHeld ? Buttons.Attack : Buttons.None)
             | (fighter.ShieldHeld ? Buttons.Shield : Buttons.None) | (fighter.SmashHeld ? Buttons.Smash : Buttons.None)
-            | (fighter.GrabHeld ? Buttons.Grab : Buttons.None));
+            | (fighter.GrabHeld ? Buttons.Grab : Buttons.None)
+            | (fighter.SpecialHeld ? Buttons.Special : Buttons.None));
 
     /// <summary>A fighter who attacks towards their opponent as often as they can.</summary>
     private static InputFrame Mash(in BoxFighter fighter, in BoxFighter target, int tick) => new(
@@ -202,7 +219,7 @@ internal sealed class PerfectBot
         && fighter.Motion is not (Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll)
         && (Math.Abs(Units(fighter.Pos.X)) > BoxRules.FloorHalfWidth || fighter.Pos.Y < default(Fix));
 
-    /// <summary>Drifts home, and saves the jump and then the dodge for when they are needed.</summary>
+    /// <summary>Drifts home, and saves the jump and then the leap for when they are needed.</summary>
     private static InputFrame Recover(in BoxFighter self)
     {
         var home = (sbyte)(self.Pos.X > default(Fix) ? -Full : Full);
@@ -211,6 +228,8 @@ internal sealed class PerfectBot
             return new InputFrame(home, 0, Buttons.None);
         if (self.AirJumpsUsed < MovementRules.AirJumps)
             return new InputFrame(home, 0, self.JumpHeld ? Buttons.None : Buttons.Jump);
+        if (!Combat.IsUsedUp(self, MoveId.UpSpecial))
+            return new InputFrame(home, Full, self.SpecialHeld ? Buttons.None : Buttons.Special);
         return new InputFrame(home, Full, self.ShieldHeld ? Buttons.None : Buttons.Shield);
     }
 
@@ -237,6 +256,7 @@ internal sealed class PerfectBot
         const Buttons shield = Buttons.Shield;
         const Buttons smash = Buttons.Smash;
         const Buttons grab = Buttons.Grab;
+        const Buttons special = Buttons.Special;
         const int tilt = 50; // Out far enough to aim, but too little for a smash.
 
         Add((1, 0, 0, none));
@@ -270,6 +290,9 @@ internal sealed class PerfectBot
             Add((16, 0, y * Full, smash), (1, 0, 0, none)); // Charged for a moment.
         }
 
+        foreach (var y in new[] { -Full, 0, Full })
+            Add((1, 0, y, special), (1, 0, 0, none));
+
         Add((1, 0, Full, shield), (1, 0, 0, none));
         Add((1, 0, -Full, shield), (1, 0, 0, none));
 
@@ -291,6 +314,14 @@ internal sealed class PerfectBot
                 Add((wait, x, 0, none), (1, 0, tilt, attack), (1, 0, 0, none));
                 Add((wait, x, 0, none), (1, 0, Full, smash), (1, 0, 0, none));
                 Add((wait, x, 0, none), (1, x, 0, smash), (1, 0, 0, none));
+            }
+
+            foreach (var wait in new[] { 0, 3, 8 })
+            {
+                Add((wait, x, 0, none), (1, x, 0, special), (1, 0, 0, none));
+                Add((wait, x, 0, none), (1, 0, 0, special), (1, 0, 0, none));
+                Add((wait, x, 0, none), (1, 0, -Full, special), (1, 0, 0, none));
+                Add((wait, x, 0, none), (1, x, Full, special), (1, x, 0, none));
             }
 
             foreach (var wait in new[] { 1, 5, 10 })
@@ -325,6 +356,7 @@ internal sealed class PerfectBot
                 Add((hold, x, 0, jump), (18, x, 0, none), (1, x, 0, jump), (1, x, 0, none));
                 foreach (var wait in new[] { 1, 4, 8, 13 })
                 {
+                    Add((hold, x, 0, jump), (wait, x, 0, none), (1, x, 0, special), (1, x, 0, none));
                     Add((hold, x, 0, jump), (wait, x, 0, none), (1, x, 0, attack), (6, x, 0, none),
                         (1, x, -Full, none), (1, x, 0, none));
                     Add((hold, x, 0, jump), (wait, x, 0, none), (1, -x, 0, attack), (1, -x, 0, none));

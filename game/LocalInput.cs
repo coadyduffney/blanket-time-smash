@@ -27,7 +27,8 @@ public sealed class LocalInput
             | (Input.IsActionPressed("attack") ? Buttons.Attack : Buttons.None)
             | (Input.IsActionPressed("shield") ? Buttons.Shield : Buttons.None)
             | (Input.IsActionPressed("smash") ? Buttons.Smash : Buttons.None)
-            | (Input.IsActionPressed("grab") ? Buttons.Grab : Buttons.None);
+            | (Input.IsActionPressed("grab") ? Buttons.Grab : Buttons.None)
+            | (Input.IsActionPressed("special") ? Buttons.Special : Buttons.None);
 
         var aim = new Vector2(Input.GetAxis("smash_left", "smash_right"), Input.GetAxis("smash_down", "smash_up"));
         _aimTicks = aim == Vector2.Zero ? 0 : _aimTicks + 1;

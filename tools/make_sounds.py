@@ -162,6 +162,31 @@ def finish_bell(rng, v):
     return finish(out, 2.0, 0.8)
 
 
+def rush(rng, v):
+    out = silence(0.42)
+    add_noise(out, rng, 500, 2600 + 300 * v, 1.4, swell(0.4), 250, 900)
+    add_sweep(out, 170, 480 + 50 * v, 0.14, 0.5, 0.16, attack=0.03)
+    return finish(out, 1.5, 0.55)
+
+
+def toss(rng, v):
+    out = silence(0.24)
+    add_noise(out, rng, 350, 1500 + 200 * v, 1.2, swell(0.2), 200, 600)
+    add_sweep(out, 260, 150, 0.06, 0.6, 0.05, at=0.02)
+    return finish(out, 1.3, 0.45)
+
+
+def alarm(rng, v):
+    out = silence(0.95)
+    for i in range(9):
+        pitch = 1900 if i % 2 else 1620
+        add_sweep(out, pitch, pitch, 0.045, 0.7, at=i * 0.05)
+        add_sweep(out, pitch * 2.02, pitch * 2.02, 0.03, 0.3, at=i * 0.05)
+    add_noise(out, rng, 250, 5000, 2.4, fade(0.1))
+    add_sweep(out, 200, 45, 0.16, 1.6, 0.04)
+    return finish(out, 2.6, 0.85)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -188,7 +213,7 @@ def menu_choose(rng, v):
 
 SOUNDS = {
     swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, grab: 2, shield_break: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
+    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, alarm: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
 }
 
 

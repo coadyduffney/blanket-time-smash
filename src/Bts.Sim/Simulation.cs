@@ -39,6 +39,7 @@ public static class Simulation
         }
 
         for (int i = 0; i < state.PlayerCount; i++) Movement.TryGrabLedge(state, i, inputs[i].StickY);
+        Shots.Step(state);
         Combat.ResolveHits(state);
         Grabs.Resolve(state);
         if (IsDecided(state)) state.EndTick = state.Tick;

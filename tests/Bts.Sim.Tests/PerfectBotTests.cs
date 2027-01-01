@@ -9,7 +9,7 @@ public class PerfectBotTests(ITestOutputHelper output)
     private const int InputDelay = 2;
     private const int Minute = 3600;
 
-    private sealed record Result(int[] Falls, int[] OwnFaults, int[] HitsTaken, Dictionary<Motion, int> Motions, double MsPerTick);
+    private sealed record Result(int[] Falls, int[] OwnFaults, int[] HitsTaken, Dictionary<Motion, int> Motions, Dictionary<MoveId, int> Moves, double MsPerTick);
 
     /// <summary>Plays a match in which each side's inputs arrive after the input delay, as they do in the game.</summary>
     private static Result Play(int ticks, params Func<MatchState, InputFrame>[] players)
@@ -20,6 +20,7 @@ public class PerfectBotTests(ITestOutputHelper output)
             delayed.Enqueue(new InputFrame[2]);
         int[] falls = new int[2], faults = new int[2], hits = new int[2], lastHit = [-1, -1];
         var motions = new Dictionary<Motion, int>();
+        var moves = new Dictionary<MoveId, int>();
         var clock = Stopwatch.StartNew();
         for (var tick = 0; tick < ticks; tick++)
         {
@@ -38,10 +39,11 @@ public class PerfectBotTests(ITestOutputHelper output)
                     falls[i]++;
                     if (lastHit[i] < 0 || tick - lastHit[i] > 240) faults[i]++;
                 }
+                if (fighter.SwingTick == tick) moves[fighter.Move] = moves.GetValueOrDefault(fighter.Move) + 1;
                 if (fighter.MotionTicks == 0) motions[fighter.Motion] = motions.GetValueOrDefault(fighter.Motion) + 1;
             }
         }
-        return new Result(falls, faults, hits, motions, clock.Elapsed.TotalMilliseconds / ticks);
+        return new Result(falls, faults, hits, motions, moves, clock.Elapsed.TotalMilliseconds / ticks);
     }
 
     private static Func<MatchState, InputFrame> Perfect(int self, int seed) =>
@@ -49,7 +51,8 @@ public class PerfectBotTests(ITestOutputHelper output)
 
     private void Report(string name, Result r) => output.WriteLine(
         $"{name}: falls {string.Join("-", r.Falls)}, own faults {string.Join("-", r.OwnFaults)}, hits taken {string.Join("-", r.HitsTaken)}, "
-        + $"{r.MsPerTick:F2} ms/tick, {string.Join(" ", r.Motions.OrderByDescending(m => m.Value).Select(m => $"{m.Key}:{m.Value}"))}");
+        + $"{r.MsPerTick:F2} ms/tick, {string.Join(" ", r.Motions.OrderByDescending(m => m.Value).Select(m => $"{m.Key}:{m.Value}"))} "
+        + string.Join(" ", r.Moves.OrderByDescending(m => m.Value).Select(m => $"{m.Key}:{m.Value}")));
 
     [Fact]
     public void TwoOfThemPutUpAFight()
@@ -69,6 +72,9 @@ public class PerfectBotTests(ITestOutputHelper output)
         Assert.All(
             new[] { Motion.Dash, Motion.JumpSquat, Motion.AirDodge, Motion.HeavyLanding, Motion.Hold },
             motion => Assert.Contains(results, r => r.Motions.ContainsKey(motion)));
+        Assert.All(
+            new[] { MoveId.NeutralSpecial, MoveId.SideSpecial, MoveId.UpSpecial, MoveId.DownSpecial },
+            move => Assert.Contains(results, r => r.Moves.ContainsKey(move)));
     }
 
     [Fact]

@@ -249,7 +249,7 @@ internal sealed class SessionHarness
             {
                 _ticksLeft = _random.Next(3, 20);
                 _held = new InputFrame(
-                    (sbyte)(_random.Next(-2, 3) * 50), (sbyte)_random.Next(-100, 101), (Buttons)_random.Next(32));
+                    (sbyte)(_random.Next(-2, 3) * 50), (sbyte)_random.Next(-100, 101), (Buttons)_random.Next(64));
             }
 
             _ticksLeft--;

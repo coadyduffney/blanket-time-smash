@@ -1,0 +1,151 @@
+namespace Bts.Sim;
+
+/// <summary>Something that a move threw or dropped. The slot says whose it is.</summary>
+public struct Shot
+{
+    /// <summary>The move it came from, or None if the slot is free.</summary>
+    public MoveId Move;
+
+    /// <summary>The middle of its lower edge.</summary>
+    public FixVec2 Pos;
+    public FixVec2 Vel;
+    public sbyte Facing;
+    public int Ticks;
+
+    /// <summary>Whom it has hit, one bit per player.</summary>
+    public byte HitMask;
+}
+
+/// <summary>Everything that flies or lies around during a match.</summary>
+public static class Shots
+{
+    public const int PerPlayer = 2;
+
+    /// <summary>A dropped object cannot be set off by a touch before this, so that it is never a close attack.</summary>
+    public const int ArmTicks = 25;
+
+    public static int OwnerOf(int slot) => slot / PerPlayer;
+
+    /// <summary>Whether it is going off right now.</summary>
+    public static bool IsBursting(in Shot shot) =>
+        shot.Move != MoveId.None && Moves.Get(shot.Move).Shot is { Burst: not null } data && shot.Ticks > data.Life;
+
+    /// <summary>Moves everything on, and then adds what the fighters let go of in this tick.</summary>
+    internal static void Step(MatchState state)
+    {
+        for (int i = 0; i < state.Shots.Length; i++)
+        {
+            ref Shot shot = ref state.Shots[i];
+            if (shot.Move != MoveId.None) Advance(state, i, ref shot);
+        }
+
+        for (int i = 0; i < state.PlayerCount; i++)
+        {
+            ref readonly BoxFighter fighter = ref state.Fighters[i];
+            if (!fighter.Active || fighter.AttackTicks == 0 || fighter.FreezeTicks > 0) continue;
+            if (Moves.Get(fighter.Move).Shot is { } data && data.At == fighter.AttackTicks) Add(state, i, data);
+        }
+    }
+
+    private static void Advance(MatchState state, int slot, ref Shot shot)
+    {
+        ShotData data = Moves.Get(shot.Move).Shot!;
+        shot.Ticks++;
+        if (data.Burst is { } burst && shot.Ticks > data.Life)
+        {
+            if (shot.Ticks == data.Life + 1) state.Fighters[OwnerOf(slot)].BurstTick = state.Tick;
+            if (shot.Ticks > data.Life + burst.Ticks) shot = default;
+            return;
+        }
+        if (shot.Ticks > data.Life)
+        {
+            shot = default;
+            return;
+        }
+
+        FixVec2 old = shot.Pos;
+        shot.Vel = shot.Vel with { Y = shot.Vel.Y - Fix.Ratio(data.Gravity, 100) };
+        shot.Pos += shot.Vel;
+        if (shot.Vel.Y > default(Fix)) return;
+
+        bool found = false;
+        Fix highest = default;
+        // What bursts lies down wherever it can. Anything else flies past platforms and ends at the floor.
+        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(0, data.Burst is null ? 1 : Stage.Surfaces.Length))
+        {
+            Fix height = Fix.FromInt(surface.Y);
+            if (old.Y < height || shot.Pos.Y > height || !surface.IsUnder(shot.Pos.X)) continue;
+            if (!found || height > highest) highest = height;
+            found = true;
+        }
+        if (!found) return;
+
+        if (data.Burst is null)
+        {
+            shot = default;
+            return;
+        }
+        shot.Pos = shot.Pos with { Y = highest };
+        shot.Vel = default;
+    }
+
+    /// <summary>Each fighter can have one of each kind. Until it is gone, the move does nothing.</summary>
+    private static void Add(MatchState state, int player, ShotData data)
+    {
+        ref readonly BoxFighter fighter = ref state.Fighters[player];
+        int free = -1;
+        for (int i = player * PerPlayer; i < (player + 1) * PerPlayer; i++)
+        {
+            if (state.Shots[i].Move == fighter.Move) return;
+            if (state.Shots[i].Move == MoveId.None) free = i;
+        }
+        if (free < 0) return;
+
+        state.Shots[free] = new Shot
+        {
+            Move = fighter.Move,
+            Pos = fighter.Pos + new FixVec2(Fix.FromInt(fighter.Facing * data.X), Fix.FromInt(data.Y)),
+            Vel = new FixVec2(Fix.FromInt(fighter.Facing * data.Speed), Fix.FromInt(data.Up)),
+            Facing = fighter.Facing,
+        };
+    }
+
+    /// <summary>Whether the shot touches the target this tick, and whether that is only their shield.</summary>
+    internal static bool Touches(in Shot shot, in BoxFighter target, out bool isBlocked)
+    {
+        ShotData data = Moves.Get(shot.Move).Shot!;
+        int width = data.Width, height = data.Height;
+        Fix bottom = shot.Pos.Y;
+        if (data.Burst is { } burst && shot.Ticks > data.Life)
+        {
+            bottom -= Fix.FromInt((burst.Height - height) / 2);
+            width = burst.Width;
+            height = burst.Height;
+        }
+        Fix half = Fix.Ratio(width, 2);
+        Fix across = target.Pos.X - shot.Pos.X;
+        Fix above = target.Pos.Y - bottom;
+
+        isBlocked = false;
+        if (target.Motion == Motion.Shield)
+        {
+            Fix middle = above + Fix.FromInt(BoxRules.BoxHeight / 2);
+            Fix radius = Fix.FromInt(Combat.ShieldRadius(target));
+            Fix x = across - Fix.Clamp(across, -half, half);
+            Fix y = middle - Fix.Clamp(middle, default, Fix.FromInt(height));
+            isBlocked = x * x + y * y < radius * radius;
+            if (isBlocked) return true;
+        }
+
+        return Fix.Abs(across) < half + Fix.FromInt(BoxRules.BoxWidth / 2)
+            && above < Fix.FromInt(height)
+            && above + Fix.FromInt(Movement.HeightOf(target)) > default(Fix);
+    }
+
+    /// <summary>The side a hit sends the target to: where the shot flies, or away from something that bursts.</summary>
+    internal static int SideOf(in Shot shot, in BoxFighter target)
+    {
+        if (!IsBursting(shot) || target.Pos.X == shot.Pos.X) return shot.Facing;
+        return target.Pos.X > shot.Pos.X ? 1 : -1;
+    }
+}

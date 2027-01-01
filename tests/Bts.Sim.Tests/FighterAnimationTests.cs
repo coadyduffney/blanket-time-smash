@@ -37,7 +37,7 @@ public class FighterAnimationTests
         move.Grab is { } grab ? [(grab.From, grab.To)]
         : move.Pummel is { } pummel ? [(pummel.At, pummel.At)]
         : move.Throw is { } thrown ? [(thrown.At, thrown.At)]
-        : move.Hits.Select(hit => (hit.From, hit.To));
+        : move.Hits.Select(hit => (hit.From, hit.To)).Concat(move.Shot is { } shot ? [(shot.At, shot.At)] : []);
 
     [Fact]
     public void AttacksWereRenderedWithTheTimingOfTheMoves()

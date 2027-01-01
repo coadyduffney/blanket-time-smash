@@ -8,7 +8,7 @@ public class MatchEndTests
     public void EveryoneAgreesOnTheEndOverABadNetwork()
     {
         var harness = new SessionHarness(
-            4, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 3, rules: new MatchRules(2, Ticks: 900));
+            4, oneWayMs: 50, jitterMs: 10, loss: 2, seed: 3, rules: new MatchRules(9, Ticks: 900));
         harness.RunMs(20_000);
         harness.AssertMatchesPlainSimulation();
         for (var peer = 0; peer < 4; peer++)

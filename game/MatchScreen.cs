@@ -237,9 +237,9 @@ public sealed partial class MatchScreen : Control
     private static HBoxContainer CreateKeyHints()
     {
         var hints = new HBoxContainer { Position = new Vector2(36, 16) };
-        hints.AddThemeConstantOverride("separation", 26);
+        hints.AddThemeConstantOverride("separation", 18);
         foreach (var (key, action) in new[]
-            { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("K", "Smash"), ("L", "Shield, dodge"),
+            { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("K", "Smash"), ("U", "Special"), ("L", "Shield, dodge"),
               ("H", "Grab"), ("F3", "Overlay"), ("Esc", "Leave") })
         {
             var cap = Look.Label(key, Look.PlainBold, 14, Look.Soot);

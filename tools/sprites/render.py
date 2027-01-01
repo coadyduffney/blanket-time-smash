@@ -110,8 +110,9 @@ def set_up_scene():
 
 def active_ticks(move):
     """When a move hits, catches someone or lets go of them, as pairs of first and last tick."""
-    if "hits" in move:
-        return [[hit["from"], hit["to"]] for hit in move["hits"]]
+    if "hits" in move or "shot" in move:
+        shot = [[move["shot"]["at"]] * 2] if "shot" in move else []
+        return [[hit["from"], hit["to"]] for hit in move.get("hits", [])] + shot
     if "grab" in move:
         return [[move["grab"]["from"], move["grab"]["to"]]]
     at = (move.get("pummel") or move["throw"])["at"]

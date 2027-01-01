@@ -294,6 +294,9 @@ public class CombatTests
     [InlineData("\"chargeAt\": 8", "\"chargeAt\": 30", "test.json: forwardSmash: chargeAt")]
     [InlineData("\"at\": 6", "\"at\": 60", "test.json: pummel: pummel: at")]
     [InlineData("\"y\": 52", "\"y\": -5", "test.json: upThrow: throw: y")]
+    [InlineData("\"life\": 60", "\"life\": 0", "test.json: neutralSpecial: shot: life")]
+    [InlineData("\"ticks\": 6, \"width\": 120", "\"ticks\": 6, \"width\": 0", "test.json: downSpecial: shot: burst: width")]
+    [InlineData("\"x\": 13", "\"x\": 99", "test.json: sideSpecial: rush[1]: x")]
     [InlineData("{", "", "test.json: ")]
     public void MistakesInTheDataAreNamed(string text, string mistake, string message)
     {

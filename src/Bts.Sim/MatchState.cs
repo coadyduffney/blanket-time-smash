@@ -18,6 +18,9 @@ public sealed class MatchState
     /// <summary>One slot per possible player. Slots from <see cref="PlayerCount"/> up are inactive.</summary>
     public readonly BoxFighter[] Fighters = new BoxFighter[BoxRules.MaxPlayers];
 
+    /// <summary>What has been thrown or dropped: <see cref="Shots.PerPlayer"/> slots for each player in turn.</summary>
+    public readonly Shot[] Shots = new Shot[BoxRules.MaxPlayers * Sim.Shots.PerPlayer];
+
     public bool HasEnded => EndTick != BoxRules.Never;
 
     private MatchState() { }
@@ -35,7 +38,7 @@ public sealed class MatchState
         {
             slot.SwingTick = slot.HitTick = slot.JumpTick = slot.LandTick = slot.FallTick = BoxRules.Never;
             slot.AirJumpTick = slot.DashTick = slot.DodgeTick = slot.LedgeTick = BoxRules.Never;
-            slot.BlockTick = slot.BreakTick = slot.GrabTick = slot.OutTick = BoxRules.Never;
+            slot.BlockTick = slot.BreakTick = slot.GrabTick = slot.OutTick = slot.BurstTick = BoxRules.Never;
             slot.Partner = Grabs.None;
         }
         for (int i = 0; i < playerCount; i++)
@@ -61,6 +64,7 @@ public sealed class MatchState
         fighter.Facing = (sbyte)(x <= default(Fix) ? 1 : -1);
         fighter.Grounded = true;
         fighter.AirJumpsUsed = 0;
+        fighter.AirSpecials = 0;
         fighter.FastFalling = false;
         fighter.LedgeCooldown = 0;
         fighter.LedgeGrabs = 0;
@@ -90,6 +94,7 @@ public sealed class MatchState
         Rules = other.Rules;
         EndTick = other.EndTick;
         Array.Copy(other.Fighters, Fighters, Fighters.Length);
+        Array.Copy(other.Shots, Shots, Shots.Length);
     }
 
     /// <summary>64-bit FNV-1a over every field, for comparing states between PCs.</summary>
@@ -159,6 +164,21 @@ public sealed class MatchState
             Add(ref hash, fighter.GrabTick);
             Add(ref hash, fighter.OutTick);
             Add(ref hash, fighter.SafeTicks);
+            Add(ref hash, fighter.SpecialHeld ? 1 : 0);
+            Add(ref hash, fighter.SpecialBuffer);
+            Add(ref hash, fighter.AirSpecials);
+            Add(ref hash, fighter.BurstTick);
+        }
+        foreach (ref readonly Shot shot in Shots.AsSpan())
+        {
+            Add(ref hash, (byte)shot.Move);
+            Add(ref hash, shot.Pos.X.Raw);
+            Add(ref hash, shot.Pos.Y.Raw);
+            Add(ref hash, shot.Vel.X.Raw);
+            Add(ref hash, shot.Vel.Y.Raw);
+            Add(ref hash, shot.Facing);
+            Add(ref hash, shot.Ticks);
+            Add(ref hash, shot.HitMask);
         }
         return hash;
     }

@@ -98,7 +98,20 @@ def let_go(move, windup, release, carry):
     return dict(length=end, loop=False, ticks=[*range(0, at + 5), *range(at + 5, end, 3)], keys=keys)
 
 
+def special(move, *keys, settle=STAND):
+    """Every tick is drawn up to the last action, and every third one while getting back to normal."""
+    end, last = move["ticks"], keys[-1][0]
+    return dict(length=end, loop=False, ticks=[*range(0, last + 1), *range(last + 1, end, 3)],
+                keys=[(0, STAND), *keys, (end - 1, settle)])
+
+
 def create(moves):
+    throw = moves["neutralSpecial"]["shot"]["at"]
+    drop = moves["downSpecial"]["shot"]["at"]
+    bash = moves["sideSpecial"]["hits"][0]
+    leap = moves["upSpecial"]["rush"][1]
+    charge = pose(38, 22, -42, ((76, 124, 12), (64, 120, 14)), ((-58, 14, 4), (62, 78, 4)), twist=36)
+    soar = pose(-4, -8, -14, ((176, 6, 8), (30, 40, 34)), ((-10, 10, 4), (46, 92, 4)), toes=-45)
     snatch = pose(14, 14, -14, ((40, 70, 24), (40, 70, 24)), ((-20, 20, 8), (34, 34, 8)))
     grasp = pose(22, 18, -24, ((120, 4, 12), (114, 6, 12)), ((-34, 10, 8), (42, 40, 8)))
     lunge = pose(30, 20, -32, ((130, 4, 12), (124, 6, 12)), ((-46, 10, 6), (54, 52, 6)), along=4)
@@ -227,6 +240,27 @@ def create(moves):
                           (pose(-2, 2, 18, both(150, 20, 36), ((2, 0, 2), (6, 0, 2)), toes=-30),
                            pose(-2, 2, 18, both(156, 20, 36), ((2, 2, 2), (6, 2, 2)), toes=-30)),
                           recover=FALL),
+        "neutralSpecial": special(
+            moves["neutralSpecial"],
+            (throw * 0.6, pose(-16, -18, 8, ((205, 40, 12), (70, 40, 16)), ((-26, 24, 8), (36, 16, 8)), twist=-34)),
+            (throw - 2, pose(-16, -18, 8, ((205, 40, 12), (70, 40, 16)), ((-26, 24, 8), (36, 16, 8)), twist=-34)),
+            (throw, pose(16, 16, -18, ((104, 4, 2), (-20, 50, 20)), ((-34, 10, 8), (44, 44, 8)), twist=32)),
+            (throw + 5, pose(26, 24, -26, ((46, 12, 4), (-36, 50, 22)), ((-40, 10, 8), (48, 50, 8)), twist=44))),
+        "sideSpecial": special(
+            moves["sideSpecial"],
+            (bash["from"] - 4, pose(12, 18, -20, ((-34, 90, 18), (-20, 90, 18)), ((-34, 84, 10), (54, 62, 10)), twist=-30)),
+            (bash["from"] - 1, pose(12, 18, -20, ((-34, 90, 18), (-20, 90, 18)), ((-34, 84, 10), (54, 62, 10)), twist=-30)),
+            (bash["from"], charge), (bash["to"], {**charge, "hips": 42, "along": 3}),
+            (bash["to"] + 8, pose(-10, -4, 2, both(50, 50, 28), ((50, 20, 6), (4, 50, 6)), toes=8))),
+        "upSpecial": special(
+            moves["upSpecial"],
+            (leap["from"] - 2, SQUAT), (leap["from"], {**soar, "turn": 0}), (leap["to"], {**soar, "turn": 720}),
+            (leap["to"] + 6, {**RISE, "turn": 720}), settle={**LIMP, "turn": 720}),
+        "downSpecial": special(
+            moves["downSpecial"],
+            (drop * 0.5, pose(12, 14, -14, both(70, 70, 4), ((20, 50, 10), (36, 54, 10)))),
+            (drop, pose(40, 34, -36, both(62, 8, 4), ((44, 92, 10), (60, 98, 10)))),
+            (drop + 6, pose(40, 34, -36, both(56, 14, 12), ((44, 92, 10), (60, 98, 10))))),
     }
 
 
@@ -243,6 +277,7 @@ GROUNDED = {
     "idle", "walk", "run", "dash", "skid", "crouch", "squat", "land", "jab", "dashAttack", "forwardTilt", "upTilt",
     "downTilt", "forwardSmash", "upSmash", "downSmash", "shield", "shieldDrop", "dodgeRoll", "spotDodge", "dizzy",
     "hold", "release", "grab", "dashGrab", "pummel", "forwardThrow", "backThrow", "upThrow", "downThrow",
+    "neutralSpecial", "sideSpecial", "downSpecial",
 }
 
 # While somersaulting in these, whatever is lowest touches the ground.

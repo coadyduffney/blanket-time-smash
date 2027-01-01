@@ -55,6 +55,7 @@ public static class Grabs
         if (fighter.ShieldBuffer > 0) presses++;
         if (fighter.SmashBuffer > 0) presses++;
         if (fighter.GrabBuffer > 0) presses++;
+        if (fighter.SpecialBuffer > 0) presses++;
         if (Math.Abs(fighter.TiltX) == 1) presses++;
         if (Math.Abs(fighter.TiltY) == 1) presses++;
         fighter.HeldTicks -= presses * StrugglePower;
@@ -64,7 +65,7 @@ public static class Grabs
     private static void ClearBuffers(ref BoxFighter fighter)
     {
         fighter.JumpBuffer = fighter.AttackBuffer = fighter.ShieldBuffer = 0;
-        fighter.SmashBuffer = fighter.GrabBuffer = 0;
+        fighter.SmashBuffer = fighter.GrabBuffer = fighter.SpecialBuffer = 0;
     }
 
     /// <summary>Call this once everyone has moved and every hit has landed.</summary>

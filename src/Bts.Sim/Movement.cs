@@ -79,6 +79,7 @@ public static class Movement
         ReadButton(input, Buttons.Shield, ref fighter.ShieldHeld, ref fighter.ShieldBuffer);
         ReadButton(input, Buttons.Smash, ref fighter.SmashHeld, ref fighter.SmashBuffer);
         ReadButton(input, Buttons.Grab, ref fighter.GrabHeld, ref fighter.GrabBuffer);
+        ReadButton(input, Buttons.Special, ref fighter.SpecialHeld, ref fighter.SpecialBuffer);
         fighter.TiltX = NextTilt(fighter.TiltX, input.StickX);
         fighter.TiltY = NextTilt(fighter.TiltY, input.StickY);
     }
@@ -127,6 +128,7 @@ public static class Movement
         CountDown(ref fighter.ShieldBuffer);
         CountDown(ref fighter.SmashBuffer);
         CountDown(ref fighter.GrabBuffer);
+        CountDown(ref fighter.SpecialBuffer);
 
         if (IsOnLedge(fighter)) MoveAtLedge(ref fighter);
         else if (fighter.Motion is not (Motion.Held or Motion.Return)) Move(state, slot);
@@ -200,6 +202,7 @@ public static class Movement
 
         if (fighter.AttackTicks > 0)
         {
+            if (TryRush(ref fighter)) return;
             if (Moves.Get(fighter.Move).Push is { } push
                 && fighter.AttackTicks >= push.From && fighter.AttackTicks <= push.To)
                 fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * push.Speed) };
@@ -222,6 +225,13 @@ public static class Movement
             fighter.ShieldBuffer = 0; // This press is used up, so that a jump does not turn into an air dodge.
             SetMotion(ref fighter, Motion.Shield);
             ControlShield(ref fighter, x, y, tick);
+            return;
+        }
+        if (Take(ref fighter.SpecialBuffer))
+        {
+            Combat.StartSpecial(ref fighter, x, y, tick);
+            SetMotion(ref fighter, Motion.Stand);
+            Slow(ref fighter, MovementRules.Friction);
             return;
         }
         bool smash = Take(ref fighter.SmashBuffer);
@@ -249,13 +259,34 @@ public static class Movement
     {
         int ticks = fighter.MotionTicks - BoxRules.ReturnPauseTicks;
         bool isNew = fighter.JumpBuffer > 0 || fighter.AttackBuffer > 0 || fighter.ShieldBuffer > 0
-            || fighter.SmashBuffer > 0 || fighter.GrabBuffer > 0
+            || fighter.SmashBuffer > 0 || fighter.GrabBuffer > 0 || fighter.SpecialBuffer > 0
             || fighter.TiltX != 0 && Math.Abs(fighter.TiltX) < ticks
             || fighter.TiltY != 0 && Math.Abs(fighter.TiltY) < ticks;
         if (ticks < 0 || !isNew && fighter.MotionTicks < BoxRules.ReturnTicks) return;
 
         SetMotion(ref fighter, Motion.Air);
         fighter.SafeTicks = BoxRules.ReturnSafeTicks;
+    }
+
+    /// <summary>Carries a fighter along while their special says so, on the ground or in the air.</summary>
+    private static bool TryRush(ref BoxFighter fighter)
+    {
+        if (RushOf(fighter) is not { } rush) return false;
+
+        fighter.Vel = new FixVec2(Fix.FromInt(fighter.Facing * rush.X), Fix.FromInt(rush.Y));
+        fighter.FastFalling = false;
+        if (fighter.Grounded && rush.Y > 0) LeaveGround(ref fighter);
+        return true;
+    }
+
+    private static Rush? RushOf(in BoxFighter fighter)
+    {
+        if (fighter.AttackTicks == 0) return null;
+        foreach (Rush rush in Moves.Get(fighter.Move).Rushes)
+        {
+            if (fighter.AttackTicks >= rush.From && fighter.AttackTicks <= rush.To) return rush;
+        }
+        return null;
     }
 
     private static void StartGrab(ref BoxFighter fighter, int tick)
@@ -397,6 +428,8 @@ public static class Movement
 
     private static void ControlInAir(ref BoxFighter fighter, int x, int y, int tick)
     {
+        if (TryRush(ref fighter)) return;
+
         if (fighter.Motion == Motion.Air && fighter.AttackTicks == 0)
         {
             if (Take(ref fighter.ShieldBuffer))
@@ -413,7 +446,8 @@ public static class Movement
                     Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange), Fix.FromInt(MovementRules.AirJumpSpeed));
             }
             bool smash = Take(ref fighter.SmashBuffer) | Take(ref fighter.GrabBuffer);
-            if (Take(ref fighter.AttackBuffer) || smash) Combat.StartInAir(ref fighter, x, y, tick);
+            if (Take(ref fighter.SpecialBuffer)) Combat.StartSpecial(ref fighter, x, y, tick);
+            else if (Take(ref fighter.AttackBuffer) || smash) Combat.StartInAir(ref fighter, x, y, tick);
         }
 
         Fix wanted = Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange);
@@ -421,8 +455,9 @@ public static class Movement
             && (fighter.TiltX == 0 || fighter.Vel.X > default(Fix) == x > 0);
         Approach(ref fighter, wanted, isFasterThanWanted ? MovementRules.AirFriction : MovementRules.AirAcceleration);
 
-        // The smash button comes with a direction, which is not a wish to fall.
-        if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Vel.Y <= default(Fix) && !fighter.SmashHeld)
+        // Smashes and specials come with a direction, which is not a wish to fall.
+        if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Vel.Y <= default(Fix)
+            && !fighter.SmashHeld && !fighter.SpecialHeld)
             fighter.FastFalling = true;
     }
 
@@ -533,8 +568,8 @@ public static class Movement
     private static void Move(MatchState state, int slot)
     {
         ref BoxFighter fighter = ref state.Fighters[slot];
-        bool isGliding = fighter.Motion == Motion.AirDodge
-            && fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks;
+        bool isGliding = fighter.HitstunTicks == 0 && RushOf(fighter) is not null
+            || fighter.Motion == Motion.AirDodge && fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks;
         if (!fighter.Grounded && !isGliding)
         {
             Fix fall = fighter.FastFalling
@@ -684,6 +719,7 @@ public static class Movement
 
     private static void ResetAir(ref BoxFighter fighter)
     {
+        fighter.AirSpecials = 0;
         fighter.AirJumpsUsed = 0;
         fighter.FastFalling = false;
         fighter.LedgeGrabs = 0;

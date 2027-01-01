@@ -28,7 +28,7 @@ public class EventFeedTests
         ref var fighter = ref _state.Fighters[1];
         fighter.SwingTick = fighter.JumpTick = fighter.LandTick = fighter.FallTick = fighter.HitTick = 20;
         fighter.AirJumpTick = fighter.DashTick = fighter.DodgeTick = fighter.LedgeTick = 20;
-        fighter.BlockTick = fighter.BreakTick = fighter.GrabTick = 20;
+        fighter.BlockTick = fighter.BreakTick = fighter.GrabTick = fighter.BurstTick = 20;
         fighter.HitBy = fighter.BlockBy = 2;
 
         Assert.Equal(
@@ -39,6 +39,7 @@ public class EventFeedTests
                 new(MatchEventKind.Ledge, 1, 1, 20), new(MatchEventKind.Land, 1, 1, 20),
                 new(MatchEventKind.Fall, 1, 1, 20), new(MatchEventKind.Block, 1, 2, 20),
                 new(MatchEventKind.Break, 1, 1, 20), new(MatchEventKind.Grab, 1, 1, 20),
+                new(MatchEventKind.Burst, 1, 1, 20),
             ],
             ReadAt(21));
         Assert.Empty(ReadAt(22));

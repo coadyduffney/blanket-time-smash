@@ -68,7 +68,9 @@ public sealed partial class BoxArena : Node2D
             if (!fighter.Active || state.Tick % 2 != 0)
                 continue;
 
-            if (fighter is { HitstunTicks: > 0, FreezeTicks: 0 } or { Motion: Motion.AirDodge })
+            if (fighter.AttackTicks > 0 && fighter.Move is MoveId.SideSpecial or MoveId.UpSpecial)
+                _effects.AddDust(Middle(_lastFeet[player]), -ToUnits(fighter.Vel) * 0.2f, 14);
+            else if (fighter is { HitstunTicks: > 0, FreezeTicks: 0 } or { Motion: Motion.AirDodge })
                 _effects.AddDust(Middle(_lastFeet[player]), Vector2.Zero, 16);
             else if (fighter.Motion is Motion.Skid or Motion.HeavyLanding)
                 _effects.AddDust(_lastFeet[player], new Vector2(0, 1));
@@ -117,6 +119,9 @@ public sealed partial class BoxArena : Node2D
             case MatchEventKind.Grab:
                 _effects.AddPuff(Middle(feet) + new Vector2(fighter.Facing * 20, 0));
                 break;
+            case MatchEventKind.Burst:
+                _camera.Shake(7 * share, Vector2.Up);
+                break;
             case MatchEventKind.Break:
                 _effects.AddHit(Middle(feet), Vector2.Up, 1, Look.PlayerColors[matchEvent.Player]);
                 _camera.Shake(12 * share, Vector2.Up);
@@ -161,6 +166,9 @@ public sealed partial class BoxArena : Node2D
             DrawShield(_state.Fighters[player], Look.PlayerColors[player]);
             DrawStars(_state.Fighters[player]);
         }
+
+        for (var i = 0; i < _state.Shots.Length; i++)
+            DrawShot(_state.Shots[i], Look.PlayerColors[Shots.OwnerOf(i)]);
 
         _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
@@ -286,6 +294,85 @@ public sealed partial class BoxArena : Node2D
 
         if (move.Grab is { } grab)
             DrawHitArea(fighter, new HitArea(grab.From, grab.To, grab.X, grab.Y, grab.Width, grab.Height, 0, 0, 0, 0));
+    }
+
+    private void DrawShot(in Shot shot, Color color)
+    {
+        if (shot.Move == MoveId.None)
+            return;
+
+        var data = Moves.Get(shot.Move).Shot!;
+        var at = ToUnits(shot.Pos) + new Vector2(0, data.Height / 2f);
+        var size = new Vector2(data.Width, data.Height);
+        if (data.Burst is null)
+        {
+            DrawPillow(at, size * 1.15f, shot.Ticks * -0.28f * shot.Facing, color);
+        }
+        else if (Shots.IsBursting(shot))
+        {
+            size = new Vector2(data.Burst.Width, data.Burst.Height);
+            var part = (shot.Ticks - data.Life) / (float)data.Burst.Ticks;
+            DrawBlob(at, size * (0.5f + 0.5f * part), 0, 2, new Color(Colors.White, 0.85f - 0.5f * part));
+            DrawBlob(at, size * 0.8f * part, 0, 2, new Color(color, 0.6f));
+        }
+        else
+        {
+            DrawClock(at, size, data.Life - shot.Ticks, color);
+        }
+
+        if (ShowsHitAreas)
+            _overlay.DrawRect(Area(at.X - size.X / 2, at.Y - size.Y / 2, size.X, size.Y), AttackEdge, false, 2);
+    }
+
+    /// <summary>A pillow in the colour of whoever threw it, with an edge like a sticker.</summary>
+    private void DrawPillow(Vector2 at, Vector2 size, float turn, Color color)
+    {
+        DrawBlob(at, size + new Vector2(7, 7), turn, 5, Look.Paper);
+        DrawBlob(at, size + new Vector2(4, 4), turn, 5, Look.Soot);
+        DrawBlob(at, size, turn, 5, color.Lerp(Colors.White, 0.25f));
+        DrawBlob(at + new Vector2(-1, 2), size * 0.6f, turn, 4, color.Lerp(Colors.White, 0.5f));
+    }
+
+    /// <summary>An alarm clock with two bells. It shakes before it goes off.</summary>
+    private void DrawClock(Vector2 at, Vector2 size, int ticksLeft, Color color)
+    {
+        const int warningTicks = 45;
+        if (ticksLeft < warningTicks)
+            at.X += ticksLeft % 4 < 2 ? 1.5f : -1.5f;
+        var face = new Vector2(size.X, size.X) * 0.9f;
+        foreach (var side in new[] { -1, 1 })
+        {
+            DrawBlob(at + new Vector2(side * 7, 9.5f), new Vector2(13, 11), side * -0.6f, 2, Look.Soot);
+            DrawBlob(at + new Vector2(side * 7, 9.5f), new Vector2(9, 7), side * -0.6f, 2, color);
+            DrawBlob(at + new Vector2(side * 7, -11), new Vector2(6, 6), 0, 2, Look.Soot);
+        }
+
+        DrawBlob(at, face + new Vector2(6, 6), 0, 2, Look.Paper);
+        DrawBlob(at, face + new Vector2(3, 3), 0, 2, Look.Soot);
+        DrawBlob(at, face, 0, 2, color);
+        DrawBlob(at, face * 0.72f, 0, 2, ticksLeft < warningTicks && ticksLeft % 8 < 4 ? new Color("ff5b52") : Colors.White);
+        foreach (var (angle, length) in new[] { (ticksLeft * 0.12f, 6.5f), (ticksLeft * 0.02f, 4.5f) })
+        {
+            _overlay.DrawLine(
+                _camera.ToScreen(at), _camera.ToScreen(at + Vector2.FromAngle(angle) * length), Look.Soot,
+                2.2f * _camera.Zoom, true);
+        }
+    }
+
+    /// <summary>A filled round shape: a power of 2 makes an ellipse, and the higher it is, the squarer.</summary>
+    private void DrawBlob(Vector2 at, Vector2 size, float turn, float power, Color color)
+    {
+        var shape = new Vector2[28];
+        for (var i = 0; i < shape.Length; i++)
+        {
+            var ray = Vector2.FromAngle(i * Mathf.Tau / shape.Length);
+            var corner = new Vector2(
+                Math.Sign(ray.X) * Mathf.Pow(Math.Abs(ray.X), 2 / power) * size.X / 2,
+                Math.Sign(ray.Y) * Mathf.Pow(Math.Abs(ray.Y), 2 / power) * size.Y / 2);
+            shape[i] = _camera.ToScreen(at + corner.Rotated(turn));
+        }
+
+        _overlay.DrawColoredPolygon(shape, color);
     }
 
     private void DrawHitArea(in BoxFighter fighter, HitArea hit)

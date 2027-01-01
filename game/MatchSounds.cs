@@ -19,7 +19,12 @@ internal static class MatchSounds
         switch (matchEvent.Kind)
         {
             case MatchEventKind.Swing:
-                Sounds.Play("swing", volume);
+                Sounds.Play(state.Fighters[matchEvent.Player].Move switch
+                {
+                    MoveId.SideSpecial or MoveId.UpSpecial => "rush",
+                    MoveId.NeutralSpecial or MoveId.DownSpecial => "toss",
+                    _ => "swing",
+                }, volume);
                 break;
             case MatchEventKind.Hit:
                 var power = state.Fighters[matchEvent.Player].HitPower;
@@ -54,6 +59,9 @@ internal static class MatchSounds
                 break;
             case MatchEventKind.Grab:
                 Sounds.Play("grab", volume);
+                break;
+            case MatchEventKind.Burst:
+                Sounds.Play("alarm", volume / 2);
                 break;
             case MatchEventKind.Fall:
                 Sounds.Play("knockout", volume / 2);

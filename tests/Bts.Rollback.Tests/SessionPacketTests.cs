@@ -140,7 +140,7 @@ public class SessionPacketTests
     [Fact]
     public void SanitisesLocalInput()
     {
-        Update(new InputFrame(-128, 127, Buttons.Gone | Buttons.Jump | (Buttons)32));
+        Update(new InputFrame(-128, 127, Buttons.Gone | Buttons.Jump | (Buttons)64));
 
         Assert.Equal(new[] { new InputFrame(-100, 100, Buttons.Jump) }, LastSent().Inputs);
     }
