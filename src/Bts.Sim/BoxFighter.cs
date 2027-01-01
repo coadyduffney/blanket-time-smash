@@ -35,6 +35,9 @@ public struct BoxFighter
     public int GrabBuffer;
     public int SpecialBuffer;
 
+    /// <summary>Ticks since the latest new press of shield. It stops counting at <see cref="MovementRules.ShieldAgeMax"/>.</summary>
+    public int ShieldAge;
+
     /// <summary>Specials that rushed through the air since the last landing or hit, one bit for each.</summary>
     public byte AirSpecials;
 
@@ -122,6 +125,9 @@ public struct BoxFighter
     public int DodgeTick;
     public int LedgeTick;
     public int LandTick;
+
+    /// <summary>When shield last cut the landing from an attack short.</summary>
+    public int CancelTick;
     public int FallTick;
     public int BlockTick;
 

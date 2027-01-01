@@ -50,6 +50,10 @@ public static class MovementRules
 
     public const int LandingTicks = 2;
 
+    /// <summary>A press of shield at most this long before landing in an air attack halves the delay.</summary>
+    public const int CancelWindow = 7;
+    public const int ShieldAgeMax = 60;
+
     /// <summary>How long lowering the shield takes. Only a jump can cut it short.</summary>
     public const int ShieldDropTicks = 7;
 

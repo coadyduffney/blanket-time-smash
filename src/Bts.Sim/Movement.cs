@@ -77,7 +77,10 @@ public static class Movement
     {
         ReadButton(input, Buttons.Jump, ref fighter.JumpHeld, ref fighter.JumpBuffer);
         ReadButton(input, Buttons.Attack, ref fighter.AttackHeld, ref fighter.AttackBuffer);
+        bool heldShield = fighter.ShieldHeld;
         ReadButton(input, Buttons.Shield, ref fighter.ShieldHeld, ref fighter.ShieldBuffer);
+        fighter.ShieldAge = fighter.ShieldHeld && !heldShield
+            ? 0 : Math.Min(fighter.ShieldAge + 1, MovementRules.ShieldAgeMax);
         ReadButton(input, Buttons.Smash, ref fighter.SmashHeld, ref fighter.SmashBuffer);
         ReadButton(input, Buttons.Grab, ref fighter.GrabHeld, ref fighter.GrabBuffer);
         ReadButton(input, Buttons.Special, ref fighter.SpecialHeld, ref fighter.SpecialBuffer);
@@ -511,6 +514,8 @@ public static class Movement
 
     private static void ControlInAir(ref BoxFighter fighter, int x, int y, int tick)
     {
+        // During an attack, shield is for the landing. It must not turn into a dodge once the attack is over.
+        if (fighter.AttackTicks > 0) fighter.ShieldBuffer = 0;
         if (TryRush(ref fighter)) return;
 
         Body body = Bodies.Get(fighter.Kind);
@@ -747,6 +752,13 @@ public static class Movement
             return true;
         }
         fighter.LandingLag = fighter.AttackTicks > 0 ? move.Landing : 0;
+        if (fighter.LandingLag > 0 && fighter.Move is >= MoveId.NeutralAir and <= MoveId.DownAir
+            && fighter.ShieldAge <= MovementRules.CancelWindow)
+        {
+            fighter.LandingLag = Math.Max(1, fighter.LandingLag / 2);
+            fighter.CancelTick = tick;
+            fighter.ShieldBuffer = 0;
+        }
         if (fighter.LandingLag > 0)
         {
             Combat.Stop(ref fighter);
