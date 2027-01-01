@@ -96,8 +96,12 @@ public sealed partial class InkButton : BaseButton
             if (change == 0)
                 return;
 
-            apply(change);
             AcceptEvent();
+
+            // A stick reports every small movement while it is held to the side. Only the one that got it there counts.
+            if (input is not InputEventJoypadMotion
+                || Input.IsActionJustPressedByEvent(change > 0 ? "ui_right" : "ui_left", input))
+                apply(change);
         };
 
     /// <summary>Selects this as a screen opens, which is not the player's doing and so makes no sound.</summary>
