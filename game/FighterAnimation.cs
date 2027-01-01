@@ -4,7 +4,9 @@ using Bts.Sim;
 namespace Bts.Game;
 
 /// <summary>One picture of a fighter: where it is in the sheet, and where its top left corner goes from the feet.</summary>
-internal readonly record struct SpriteFrame(int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY);
+/// <param name="Smoke">Where smoke rises from, as seen from the feet, for a fighter who smokes.</param>
+internal readonly record struct SpriteFrame(
+    int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY, (int X, int Y)? Smoke);
 
 internal sealed record SpriteAnimation(int Length, bool Loops, SpriteFrame[] Frames)
 {
@@ -45,7 +47,8 @@ internal static class FighterAnimation
                 {
                     var values = frame.EnumerateArray().Select(value => value.GetInt32()).ToArray();
                     return new SpriteFrame(
-                        values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+                        values[0], values[1], values[2], values[3], values[4], values[5], values[6],
+                        values.Length > 7 ? (values[7], values[8]) : null);
                 }).ToArray()));
     }
 

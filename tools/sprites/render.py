@@ -10,7 +10,7 @@ import tempfile
 sys.dont_write_bytecode = True
 import bpy  # noqa: E402
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -73,6 +73,17 @@ def apply(armature, p, grounded, rolling):
     if rolling and p["flip"] % 360:
         bpy.context.view_layer.update()
         armature.matrix_world = Matrix.Translation((0, 0, -lowest_point())) @ armature.matrix_world
+
+
+def smoke_place(armature, model):
+    """Where smoke rises from in the current pose, in pixels from the feet. Nothing for who does not smoke."""
+    if not hasattr(model, "SMOKE"):
+        return []
+    name, place = model.SMOKE
+    bone = armature.pose.bones[name]
+    bpy.context.view_layer.update()
+    place = armature.matrix_world @ bone.matrix @ bone.bone.matrix_local.inverted() @ Vector(place)
+    return [round(place.x * PIXELS_PER_UNIT), round(-place.z * PIXELS_PER_UNIT)]
 
 
 def lowest_point():
@@ -223,7 +234,8 @@ def main():
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     armature = rig.create_armature()
-    load(source / "model.py").build(armature)
+    model = load(source / "model.py")
+    model.build(armature)
     scene = set_up_scene()
     moves = json.loads((ROOT / "src" / "Bts.Sim" / "Content" / f"{arguments.fighter}-moves.json").read_text("utf-8"))
     module = load(source / "animations.py")
@@ -234,7 +246,7 @@ def main():
     if arguments.only:
         animations = {name: animations[name] for name in arguments.only}
 
-    images, offsets, frames = [], [], {}
+    images, offsets, smoke, frames = [], [], [], {}
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder) / "frame.png"
         scene.render.filepath = str(path)
@@ -248,6 +260,7 @@ def main():
                     continue  # Held poses need only one picture, which stays until the next one.
                 frames[name]["frames"].append([tick, len(images)])
                 images.append(image)
+                smoke.append(smoke_place(armature, model))
                 offsets.append((int(x + VIEW[0] * PIXELS_PER_UNIT), int(y - VIEW[3] * PIXELS_PER_UNIT)))
             print(f"rendered {name}: {len(animation['ticks'])} frames", flush=True)
 
@@ -257,13 +270,15 @@ def main():
     sheet, places = pack(images)
 
     # Each frame: tick, place in the sheet, size, and where its top left corner goes as seen from the feet.
+    # For someone who smokes, where the smoke rises from follows.
     for name, animation in frames.items():
         if name in moves:
             # Lets a test notice that a move was retuned without a new render.
             animation["chargeAt"] = moves[name].get("chargeAt", 0)
             animation["hits"] = active_ticks(moves[name])
         animation["frames"] = [
-            [tick, *places[i], images[i].shape[1], images[i].shape[0], *offsets[i]] for tick, i in animation["frames"]]
+            [tick, *places[i], images[i].shape[1], images[i].shape[0], *offsets[i], *smoke[i]]
+            for tick, i in animation["frames"]]
     target = ROOT / "game" / "fighters" / arguments.fighter
     target.mkdir(parents=True, exist_ok=True)
     save(sheet, target / "sheet.png")

@@ -1,10 +1,14 @@
-"""The base fighter: the hooded figure from the logo. Other human-shaped fighters can start from a copy of this.
+"""John Blanket Time, the base fighter: the hooded figure from the logo. Other human-shaped fighters can start from a copy of this.
 
 The hoodie is pure green because the game replaces green with the player's colour. Use green for nothing else.
 """
 import math
 
 from rig import add_part, capsule, ellipsoid, outline_material, toon_material, tube
+
+
+# Where the lit end of the joint is in the rest pose. The game lets smoke rise from there.
+SMOKE = ("head", (24.5, 6.5, 44.6))
 
 
 def build(armature):
@@ -15,6 +19,9 @@ def build(armature):
     sole = toon_material("Soles", "d96a28")
     face = toon_material("Face", "14181b", shade=1)
     eyes = toon_material("Eyes", "ff9a3c", shade=1)
+    paper = toon_material("Paper", "f6eeda", shade=0.8)
+    ember = toon_material("Ember", "ff5a1f", shade=1)
+    glow = toon_material("Glow", "ffd23c", shade=1)
     line = (outline_material(), 1.15)
 
     def part(name, bone, material, shape, outlined=True):
@@ -37,6 +44,11 @@ def build(armature):
             up = 48.6 + 2.9 * math.sin(angle)
             arc.append((face_depth(side, up) + 0.3, side, up))
         part(f"Eye {y}", "head", eyes, tube(arc, 1.0), False)
+
+    # Thin at the mouth and thick at the lit end, as in the logo.
+    part("Joint", "head", paper, capsule((14, 1, 43), (22.5, 5.5, 44.4), 0.7, 1.9))
+    part("Ember", "head", ember, ellipsoid((23.6, 6.1, 44.5), (2.1, 2.1, 2.1)))
+    part("Glow", "head", glow, ellipsoid((24.2, 5.2, 44.9), (1.7, 1.7, 1.5)), False)
 
     for side, y in (("R", -1), ("L", 1)):
         part(f"Sleeve {side}", f"arm.{side}", hoodie, capsule((0, 9 * y, 34.5), (0, 10 * y, 25), 4.6, 4.3))

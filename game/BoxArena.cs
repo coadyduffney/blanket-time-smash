@@ -16,6 +16,12 @@ public sealed partial class BoxArena : Node2D
     /// <summary>What the player at this PC has no part in shakes their view less.</summary>
     private const float OthersShake = 0.35f;
 
+    /// <summary>Ticks between two wisps of smoke.</summary>
+    private const int SmokeTicks = 5;
+
+    /// <summary>Faster than this, in units per tick, the wisps would be too far apart to look like smoke.</summary>
+    private const float SmokeSpeed = 4;
+
     private const int FlashTicks = 4;
     private const int StretchTicks = 8;
 
@@ -62,6 +68,10 @@ public sealed partial class BoxArena : Node2D
         {
             ref readonly var fighter = ref state.Fighters[player];
             _lastFeet[player] = ToUnits(fighter.Pos);
+            if (fighter.Active && (state.Tick + player) % SmokeTicks == 0
+                && ToUnits(fighter.Vel).Length() < SmokeSpeed
+                && FighterSprites.For(seats[player].Character).SmokeOf(fighter, state.Tick) is { } smoke)
+                _effects.AddSmoke(_lastFeet[player] + smoke);
             if (!fighter.Active || state.Tick % 2 != 0)
                 continue;
 

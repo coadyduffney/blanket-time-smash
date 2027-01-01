@@ -266,7 +266,7 @@ def create(moves):
 
 # The close-up for the damage panels: the pose, then the middle of the picture and its size in units.
 PORTRAIT = pose(2, 4, -2, look=-22)
-PORTRAIT_VIEW = (2, 46, 36)
+PORTRAIT_VIEW = (5, 46, 40)
 
 # The large picture for the results, in the same way.
 WINNER = pose(-4, -6, -4, ((158, 24, 26), (70, 110, 34)), ((-16, 8, 12), (30, 22, 12)), twist=-10, look=-14)

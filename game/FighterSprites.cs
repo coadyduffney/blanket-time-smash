@@ -54,6 +54,15 @@ internal sealed class FighterSprites
         return sprites;
     }
 
+    /// <summary>Where smoke rises from, in units from the feet with Y up. Null for a fighter who does not smoke.</summary>
+    public Vector2? SmokeOf(in BoxFighter fighter, int tick)
+    {
+        var (name, time) = FighterAnimation.Choose(fighter, tick);
+        return _animations[name].At(time).Smoke is { } smoke
+            ? new Vector2(smoke.X * fighter.Facing, -smoke.Y) / _pixelsPerUnit
+            : null;
+    }
+
     /// <param name="feet">In pixels on the screen.</param>
     /// <param name="scale">Screen pixels per unit. A negative X turns the fighter to the left.</param>
     /// <param name="flash">How white to draw the fighter, from 0 to 1.</param>

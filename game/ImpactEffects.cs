@@ -10,6 +10,7 @@ internal sealed class ImpactEffects
     private readonly Random _random = new();
     private readonly List<Spark> _sparks = [];
     private readonly List<Ring> _rings = [];
+    private readonly List<Wisp> _wisps = [];
     private readonly List<Blast> _blasts = [];
 
     /// <param name="strength">From 0 to 1.</param>
@@ -30,6 +31,9 @@ internal sealed class ImpactEffects
     public void AddDust(Vector2 at, Vector2 velocity, float size = 9) =>
         _sparks.Add(new Spark(at, velocity, size, 14, new Color("d2c9ad80")));
 
+    /// <summary>A wisp of smoke that curls upwards and thins out.</summary>
+    public void AddSmoke(Vector2 at) => _wisps.Add(new Wisp(at, _random.NextSingle() * 0.5f));
+
     /// <summary>A small ring, for a jump or dodge in the air.</summary>
     public void AddPuff(Vector2 at) => _rings.Add(new Ring(at, 30, Life: 8));
 
@@ -46,6 +50,7 @@ internal sealed class ImpactEffects
     {
         Update(_sparks, s => s with { At = s.At + s.Velocity, Velocity = s.Velocity * SparkSlowdown, Age = s.Age + 1 },
             s => s.Age >= s.Life);
+        Update(_wisps, w => w with { Age = w.Age + 1 }, w => w.Age >= Wisp.Life);
         Update(_rings, r => r with { Age = r.Age + 1 }, r => r.Age >= r.Life);
         Update(_blasts, b => b with { Left = b.Left - 1 }, b => b.Left <= 0);
     }
@@ -63,6 +68,15 @@ internal sealed class ImpactEffects
             side *= 0.45f;
             shape = [camera.ToScreen(blast.At - side), camera.ToScreen(blast.At + side), camera.ToScreen(end)];
             canvas.DrawColoredPolygon(shape, new Color(Colors.White, 0.9f * left));
+        }
+
+        foreach (var wisp in _wisps)
+        {
+            var part = wisp.Age / (float)Wisp.Life;
+            var sway = Mathf.Sin(wisp.Age * 0.13f + wisp.Turn) * 5 * part;
+            canvas.DrawCircle(
+                camera.ToScreen(wisp.At + new Vector2(sway, 2 + wisp.Age * 0.62f)), (1.3f + 3.2f * part) * camera.Zoom,
+                new Color(0.86f, 0.86f, 0.84f, 0.42f * (1 - part)), antialiased: true);
         }
 
         foreach (var ring in _rings)
@@ -95,6 +109,11 @@ internal sealed class ImpactEffects
     }
 
     private readonly record struct Spark(Vector2 At, Vector2 Velocity, float Size, int Life, Color Color, int Age = 0);
+
+    private readonly record struct Wisp(Vector2 At, float Turn, int Age = 0)
+    {
+        public const int Life = 48;
+    }
 
     private readonly record struct Ring(Vector2 At, float Size, int Life, int Age = 0);
 

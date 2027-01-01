@@ -57,4 +57,15 @@ public class FighterAnimationTests
             Assert.True(isCurrent, $"The timing of {id} has changed. Run: python tools/render_sprites.py base");
         }
     }
+
+    [Fact]
+    public void TheSmokeRisesFromInsideThePicture()
+    {
+        foreach (var frame in Animations.Values.SelectMany(animation => animation.Frames))
+        {
+            var (x, y) = frame.Smoke!.Value;
+            Assert.InRange(x, frame.OffsetX, frame.OffsetX + frame.Width);
+            Assert.InRange(y, frame.OffsetY, frame.OffsetY + frame.Height);
+        }
+    }
 }
