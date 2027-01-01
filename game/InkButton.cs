@@ -14,7 +14,7 @@ public sealed partial class InkButton : BaseButton
     private const float InkSeconds = 0.13f;
     private const float DisabledAlpha = 0.6f;
 
-    private readonly string _text;
+    private string _text = "";
     private readonly int _fontSize;
     private readonly Vector2 _padding;
     private readonly Texture2D _ink;
@@ -27,15 +27,13 @@ public sealed partial class InkButton : BaseButton
 
     private InkButton(string text, int fontSize, Vector2 padding, string ink, Color color, Color selectedColor)
     {
-        _text = text;
         _fontSize = fontSize;
         _padding = padding;
         _ink = Look.Load<Texture2D>(ink);
         _color = color;
         _selectedColor = selectedColor;
 
-        var textWidth = Look.Shout.GetStringSize(text, fontSize: fontSize).X;
-        CustomMinimumSize = new Vector2(textWidth + 2 * padding.X, fontSize + 2 * padding.Y + 4);
+        Text = text;
         SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         MouseEntered += () =>
         {
@@ -45,6 +43,23 @@ public sealed partial class InkButton : BaseButton
         FocusEntered += SpreadInk;
         Pressed += () => Sounds.Play("menu_choose");
         FocusExited += QueueRedraw;
+    }
+
+    /// <summary>What it says. The button becomes as wide as that needs.</summary>
+    public string Text
+    {
+        get => _text;
+        set
+        {
+            if (value == _text)
+                return;
+
+            _text = value;
+            var textWidth = Look.Shout.GetStringSize(value, fontSize: _fontSize).X;
+            CustomMinimumSize = new Vector2(textWidth + 2 * _padding.X, _fontSize + 2 * _padding.Y + 4);
+            Size = CustomMinimumSize;
+            QueueRedraw();
+        }
     }
 
     /// <summary>A large item for the orange menu.</summary>

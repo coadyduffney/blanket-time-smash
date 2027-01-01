@@ -1,4 +1,5 @@
 using System.Globalization;
+using Bts.Lobby;
 using Bts.Rollback;
 using Godot;
 
@@ -14,6 +15,7 @@ public sealed partial class DebugOverlay : PanelContainer
     private readonly Label _waiting;
     private readonly Label _checksums;
     private readonly Label _frameTime;
+    private readonly List<(Label Value, Func<ConnectionQuality> Read)> _connections = [];
 
     public DebugOverlay()
     {
@@ -40,6 +42,9 @@ public sealed partial class DebugOverlay : PanelContainer
         _frameTime = AddRow("Frame time");
     }
 
+    /// <summary>Adds a line about the connection to another player.</summary>
+    public void AddConnection(string name, Func<ConnectionQuality> read) => _connections.Add((AddRow(name), read));
+
     /// <param name="waitingTicks">How many updates so far could not run a tick.</param>
     public void Show(RollbackSession session, int waitingTicks)
     {
@@ -49,6 +54,11 @@ public sealed partial class DebugOverlay : PanelContainer
         _waiting.Text = Number(waitingTicks);
         _checksums.Text = session.EndReason == EndReason.Desync ? "Mismatch" : "OK";
         _frameTime.Text = string.Create(CultureInfo.InvariantCulture, $"{FrameMs():0.0} ms");
+        foreach (var (value, read) in _connections)
+        {
+            var connection = read();
+            value.Text = connection.PingMs is { } ping ? $"{ping} ms, {(connection.IsRelayed ? "relayed" : "direct")}" : "?";
+        }
     }
 
     /// <summary>

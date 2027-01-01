@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\src\Bts.Rollback\Bts.Rollback.csproj" />
+    <ProjectReference Include="..\src\Bts.Lobby\Bts.Lobby.csproj" />
   </ItemGroup>
 
 </Project>

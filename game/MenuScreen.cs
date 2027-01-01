@@ -1,3 +1,4 @@
+using Bts.Lobby;
 using Godot;
 
 namespace Bts.Game;
@@ -11,6 +12,22 @@ public sealed partial class MenuScreen : Control
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
 
+    private readonly bool _hasOnline;
+    private readonly LineEdit _code = CreateCodeBox();
+    private readonly Label _note = Look.Label("", Look.PlainBold, 16, Colors.White);
+
+    /// <param name="hasOnline">Whether there is a way to reach others. Host and Join are greyed out without one.</param>
+    /// <param name="code">What to start with in the box for the code.</param>
+    public MenuScreen(bool hasOnline, string code)
+    {
+        _hasOnline = hasOnline;
+        _code.Text = code;
+    }
+
+    public event Action? HostChosen;
+
+    /// <summary>The player wants to join with this code, which has the right form.</summary>
+    public event Action<string>? JoinChosen;
     public event Action? PracticeChosen;
     public event Action? TwentyXxChosen;
     public event Action? QuitChosen;
@@ -24,13 +41,39 @@ public sealed partial class MenuScreen : Control
         var volume = InkButton.ForMenu("Volume");
         var quit = InkButton.ForMenu("Quit");
 
-        // These two need online play, which does not exist yet.
-        foreach (var button in new[] { host, join })
+        if (!_hasOnline)
         {
-            button.Disabled = true;
-            button.FocusMode = FocusModeEnum.None;
+            foreach (var button in new[] { host, join })
+            {
+                button.Disabled = true;
+                button.FocusMode = FocusModeEnum.None;
+            }
+
+            _code.Editable = false;
+            _code.FocusMode = FocusModeEnum.None;
+            _code.Modulate = new Color(Colors.White, 0.6f);
         }
 
+        host.Pressed += () => HostChosen?.Invoke();
+        join.Pressed += () =>
+        {
+            if (_code.Text.Length == 0)
+                _code.Edit();
+            else
+                Join();
+        };
+        _code.TextSubmitted += _ =>
+        {
+            Sounds.Play("menu_choose");
+            Join();
+        };
+        _code.TextChanged += typed =>
+        {
+            // The box would otherwise move the cursor to the front.
+            var column = _code.CaretColumn;
+            _code.Text = typed.ToUpperInvariant();
+            _code.CaretColumn = column;
+        };
         practice.Pressed += () => PracticeChosen?.Invoke();
         twentyXx.Pressed += () => TwentyXxChosen?.Invoke();
         quit.Pressed += () => QuitChosen?.Invoke();
@@ -38,7 +81,7 @@ public sealed partial class MenuScreen : Control
         var joinRow = new HBoxContainer();
         joinRow.AddThemeConstantOverride("separation", 4);
         joinRow.AddChild(join);
-        joinRow.AddChild(CreateCodeBox());
+        joinRow.AddChild(_code);
 
         var items = new VBoxContainer
         {
@@ -58,9 +101,44 @@ public sealed partial class MenuScreen : Control
         version.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(version);
 
-        practice.FocusNeighborTop = practice.GetPathTo(quit);
-        quit.FocusNeighborBottom = quit.GetPathTo(practice);
-        practice.SelectQuietly();
+        AddChild(_note);
+        _note.Position = new Vector2(880, 52);
+        _note.CustomMinimumSize = new Vector2(330, 0);
+        _note.RotationDegrees = -3;
+        _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _note.Visible = _note.Text.Length > 0;
+
+        var first = _hasOnline ? host : practice;
+        first.FocusNeighborTop = first.GetPathTo(quit);
+        quit.FocusNeighborBottom = quit.GetPathTo(first);
+        join.FocusNeighborRight = join.GetPathTo(_code);
+        _code.FocusNeighborLeft = _code.GetPathTo(join);
+        first.SelectQuietly();
+    }
+
+    /// <summary>Says something next to Host and Join: what the game is busy with, or in red what went wrong.</summary>
+    public void ShowNote(string text, bool isError)
+    {
+        var ground = new StyleBoxFlat
+        {
+            BgColor = isError ? new Color("c41e2c") : Look.Soot,
+            ContentMarginLeft = 16, ContentMarginTop = 11, ContentMarginRight = 16, ContentMarginBottom = 12,
+        };
+        ground.SetCornerRadiusAll(1);
+        _note.AddThemeStyleboxOverride("normal", ground);
+        _note.Text = text;
+        _note.ResetSize();
+        _note.Visible = true;
+        if (isError && _code.IsEditing())
+            _code.SelectAll(); // Typing replaces the wrong code.
+    }
+
+    private void Join()
+    {
+        if (JoinCode.TryNormalize(_code.Text, out var code))
+            JoinChosen?.Invoke(code);
+        else
+            ShowNote($"A code has {JoinCode.Length} letters and numbers.", isError: true);
     }
 
     public override void _Draw()
@@ -131,16 +209,21 @@ public sealed partial class MenuScreen : Control
         var box = new LineEdit
         {
             PlaceholderText = "CODE",
-            Editable = false,
-            FocusMode = FocusModeEnum.None,
             CustomMinimumSize = new Vector2(190, 58),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            Modulate = new Color(Colors.White, 0.6f),
+            KeepEditingOnTextSubmit = true,
+            MaxLength = 16, // Leaves room for spaces that were pasted along.
         };
         var paper = new StyleBoxFlat { BgColor = Look.Paper, ContentMarginLeft = 16, ContentMarginRight = 16 };
         paper.SetCornerRadiusAll(1); // Only rounded boxes get smooth edges, which the tilt needs.
         box.AddThemeStyleboxOverride("normal", paper);
         box.AddThemeStyleboxOverride("read_only", paper);
+        var focus = new StyleBoxFlat { DrawCenter = false, BorderColor = Look.Soot };
+        focus.SetBorderWidthAll(4);
+        focus.SetCornerRadiusAll(1);
+        box.AddThemeStyleboxOverride("focus", focus);
+        box.AddThemeColorOverride("font_color", Look.Soot);
+        box.AddThemeColorOverride("caret_color", Look.Soot);
         box.AddThemeFontOverride("font", Look.Shout);
         box.AddThemeFontSizeOverride("font_size", 32);
         box.AddThemeConstantOverride("minimum_character_width", 0);

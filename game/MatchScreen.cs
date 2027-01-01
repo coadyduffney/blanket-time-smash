@@ -1,3 +1,4 @@
+using Bts.Lobby;
 using Bts.Rollback;
 using Bts.Sim;
 using Godot;
@@ -75,6 +76,18 @@ public sealed partial class MatchScreen : Control
 
     /// <summary>The player wants to leave the match.</summary>
     public event Action? Left;
+
+    /// <summary>Lists how good the connections to the others are in the overlay.</summary>
+    /// <param name="connectionTo">Takes the number of a player.</param>
+    public void ShowConnections(Func<int, ConnectionQuality> connectionTo)
+    {
+        for (var i = 0; i < _seats.Length; i++)
+        {
+            var player = i;
+            if (player != _localPlayer)
+                _overlay.AddConnection(_seats[player].Name, () => connectionTo(player));
+        }
+    }
 
     /// <summary>The player wants the same match again.</summary>
     public event Action? RematchChosen;

@@ -7,13 +7,18 @@ internal sealed partial class FighterTile : BaseButton
 {
     private const float NameHeight = 24;
 
+    private static readonly Color Shade = new("2c3135");
+
+    private readonly bool _isOnDark;
     private bool _isQuiet;
     private bool _isChosen;
     private Color _color;
 
     /// <param name="character">Null for a place that is still free, which cannot be chosen.</param>
-    public FighterTile(Character? character)
+    /// <param name="isOnDark">Whether it lies on a dark ground, where black edges would not show.</param>
+    public FighterTile(Character? character, bool isOnDark = false)
     {
+        _isOnDark = isOnDark;
         Character = character;
         if (character is null)
         {
@@ -68,14 +73,14 @@ internal sealed partial class FighterTile : BaseButton
             return;
         }
 
-        // The black edge shows where the player is, and the pale frame and the colour what they have chosen.
+        // The outer edge shows where the player is, and the pale frame and the colour what they have chosen.
         if (HasFocus())
-            DrawRect(all.Grow(14), Look.Soot);
+            DrawRect(all.Grow(_isOnDark ? 11 : 14), _isOnDark ? new Color("e07a2f") : Look.Soot);
         if (_isChosen)
-            DrawRect(all.Grow(7), Look.Paper);
-        DrawRect(all, _isChosen ? _color.Darkened(0.45f) : Look.Soot);
+            DrawRect(all.Grow(_isOnDark ? 5 : 7), Look.Paper);
+        DrawRect(all, _isChosen ? _color.Darkened(0.45f) : _isOnDark ? Shade : Look.Soot);
         if (_isChosen)
-            DrawRect(new Rect2(0, Size.Y - NameHeight, Size.X, NameHeight + 7), Look.Paper);
+            DrawRect(new Rect2(0, Size.Y - NameHeight, Size.X, NameHeight + (_isOnDark ? 5 : 7)), Look.Paper);
         DrawString(
             Look.PlainBold, new Vector2(0, Size.Y - 7), Character.Name, HorizontalAlignment.Center, Size.X,
             FontSize(Character.Name), _isChosen ? Look.Soot : Look.Paper);
@@ -84,7 +89,7 @@ internal sealed partial class FighterTile : BaseButton
     private int FontSize(string name)
     {
         var size = 15;
-        while (size > 9 && Look.PlainBold.GetStringSize(name, fontSize: size).X > Size.X - 8)
+        while (size > 7 && Look.PlainBold.GetStringSize(name, fontSize: size).X > Size.X - 8)
             size--;
         return size;
     }
