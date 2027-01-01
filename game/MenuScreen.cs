@@ -5,6 +5,8 @@ namespace Bts.Game;
 /// <summary>The first screen. Positions are for 1280 x 720, and the window scales them.</summary>
 public sealed partial class MenuScreen : Control
 {
+    private const int VolumeStep = 10;
+
     private static readonly Vector2 ScreenSize = new(1280, 720);
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
@@ -23,6 +25,7 @@ public sealed partial class MenuScreen : Control
         var host = InkButton.ForMenu("Host");
         var join = InkButton.ForMenu("Join");
         var offlineTest = InkButton.ForMenu("Offline test");
+        var volume = InkButton.ForMenu("Volume");
         var quit = InkButton.ForMenu("Quit");
 
         // These two need online play, which does not exist yet.
@@ -33,7 +36,7 @@ public sealed partial class MenuScreen : Control
         }
 
         offlineTest.Pressed += () => OfflineTestChosen?.Invoke(_botCount);
-        offlineTest.GuiInput += input => ChangeBotsWithKeys(offlineTest, input);
+        offlineTest.GuiInput += input => ChangeWithKeys(offlineTest, input, ChangeBots);
         quit.Pressed += () => QuitChosen?.Invoke();
 
         var joinRow = new HBoxContainer();
@@ -43,12 +46,12 @@ public sealed partial class MenuScreen : Control
 
         var items = new VBoxContainer
         {
-            Position = new Vector2(800, 190),
+            Position = new Vector2(800, 125),
             RotationDegrees = -3,
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, offlineTest, CreateBotRow(), quit })
+        foreach (var row in new Control[] { host, joinRow, offlineTest, CreateBotRow(), volume, CreateVolumeRow(volume), quit })
             items.AddChild(row);
         AddChild(items);
 
@@ -121,6 +124,12 @@ public sealed partial class MenuScreen : Control
         row.AddChild(_botLabel);
         row.AddChild(CreateArrow(">", 1));
 
+        return Indent(row);
+    }
+
+    /// <summary>Lines a row up with the text of the item above it.</summary>
+    private static MarginContainer Indent(Control row)
+    {
         var indent = new MarginContainer();
         indent.AddThemeConstantOverride("margin_left", 38);
         indent.AddThemeConstantOverride("margin_top", 10);
@@ -143,14 +152,56 @@ public sealed partial class MenuScreen : Control
         return arrow;
     }
 
-    private void ChangeBotsWithKeys(Control item, InputEvent input)
+    /// <summary>The slider below the volume item. The arrow keys move it while the item is selected.</summary>
+    private static MarginContainer CreateVolumeRow(InkButton item)
+    {
+        var slider = new HSlider
+        {
+            MaxValue = 100,
+            Step = VolumeStep,
+            Value = Sounds.Volume,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(190, 30),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        slider.AddThemeStyleboxOverride("slider", CreateBar(Look.Paper));
+        slider.AddThemeStyleboxOverride("grabber_area", CreateBar(Look.Soot));
+        slider.AddThemeStyleboxOverride("grabber_area_highlight", CreateBar(Look.Soot));
+
+        var percent = Look.Label($"{Sounds.Volume}%", Look.PlainBold, 20, Look.Soot);
+        percent.CustomMinimumSize = new Vector2(56, 0);
+        percent.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+
+        slider.ValueChanged += value =>
+        {
+            Sounds.Volume = (int)value;
+            percent.Text = $"{Sounds.Volume}%";
+            Sounds.Play("menu_choose"); // Loud enough to judge the new volume by.
+        };
+        item.GuiInput += input => ChangeWithKeys(item, input, change => slider.Value += change * VolumeStep);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 10);
+        row.AddChild(slider);
+        row.AddChild(percent);
+        return Indent(row);
+    }
+
+    private static StyleBoxFlat CreateBar(Color color)
+    {
+        var bar = new StyleBoxFlat { BgColor = color, ContentMarginTop = 5, ContentMarginBottom = 5 };
+        bar.SetCornerRadiusAll(5);
+        return bar;
+    }
+
+    private static void ChangeWithKeys(Control item, InputEvent input, Action<int> apply)
     {
         var change = input.IsActionPressed("ui_right", allowEcho: true) ? 1
             : input.IsActionPressed("ui_left", allowEcho: true) ? -1 : 0;
         if (change == 0)
             return;
 
-        ChangeBots(change);
+        apply(change);
         item.AcceptEvent();
     }
 
