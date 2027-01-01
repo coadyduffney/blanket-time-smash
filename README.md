@@ -79,6 +79,8 @@ Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --import
 Godot_v4.7.2-stable_mono_win64.exe --path game
 ```
 
+After that, `.\play.ps1` builds and starts the game.
+
 The music is not in git. `make_music.py` generates it, which takes about 5 minutes and is only needed once. A few sounds are missing too, because of their licence. [Development setup](docs/development.md) has the full steps.
 
 | Read | For |

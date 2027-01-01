@@ -41,6 +41,7 @@ Godot_v4.7.2-stable_mono_win64.exe --path game
 - `make_music.py` generates the music, which is not in git. It takes about 5 minutes and is only needed once, or when that script changes. Without it the game has no music. See [Music and sound](music-and-sound.md).
 - `--import` prepares pictures and sounds. Repeat it after adding or changing any.
 - After changing C# code, run `dotnet build` again before starting the game.
+- From then on, `.\play.ps1` builds, imports what changed and starts the game in one go. If PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File play.ps1`.
 
 Six sounds are not in git either, because of their licence. Without them the game runs, but hits, menus and match results are silent. [Music and sound](music-and-sound.md#the-sounds-that-are-not-in-git) says how to get them.
 
@@ -80,6 +81,7 @@ In a match, F3 shows ping, rollbacks and whether the checksums agree.
 
 | Command | Does |
 |---|---|
+| `.\play.ps1` | Builds the game, imports what changed and starts it. Options such as `--local` go to the game. |
 | `python tools/make_music.py [track ...]` | Writes the music to `game/music`. Not in git. |
 | `python tools/make_sounds.py` | Writes the generated sounds to `game/sounds`. |
 | `python tools/import_pack_sounds.py` | Copies the pack's sounds to `game/sounds`. |
