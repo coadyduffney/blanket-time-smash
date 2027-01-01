@@ -16,4 +16,4 @@ Linux, each with a `HOW TO PLAY.txt`. Everyone needs a package from the same run
 
 | Date | Players | Windows / Linux | Ping | Relayed or direct | Longest wait | Checksums | Comments |
 |---|---|---|---|---|---|---|---|
-|  |  |  |  |  |  |  |  |
+| Before 2027-01-02 | 3 | Both | | | | | Worked. The rest was not written down. |

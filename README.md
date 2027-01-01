@@ -6,7 +6,7 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
-**Status:** playable test version, 0.1.0, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
+**Status:** playable test version, 0.1.0, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -112,7 +112,7 @@ Done: movement, fighting, grabs, shields and dodges, five fighters, eight stages
 
 Next:
 
-1. Test online with friends in different homes.
+1. Test online with more friends, up to 8.
 2. Review the code written since the first playable version, and run the 10-minute online stress test.
 3. More fighters.
 4. An 8-player camera and markers for fighters off the screen.
