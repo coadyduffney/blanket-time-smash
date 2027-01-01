@@ -76,7 +76,7 @@ public class FighterAnimationTests
     {
         foreach (var frame in Load("base").Values.SelectMany(animation => animation.Frames))
         {
-            var (x, y) = frame.Smoke!.Value;
+            var (x, y) = frame.Spot!.Value;
             Assert.InRange(x, frame.OffsetX, frame.OffsetX + frame.Width);
             Assert.InRange(y, frame.OffsetY, frame.OffsetY + frame.Height);
         }

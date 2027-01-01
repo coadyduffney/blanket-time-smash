@@ -4,9 +4,9 @@ using Bts.Sim;
 namespace Bts.Game;
 
 /// <summary>One picture of a fighter: where it is in the sheet, and where its top left corner goes from the feet.</summary>
-/// <param name="Smoke">Where smoke rises from, as seen from the feet, for a fighter who smokes.</param>
+/// <param name="Spot">Where smoke rises from, or a pencil glows, as seen from the feet. Most fighters have none.</param>
 internal readonly record struct SpriteFrame(
-    int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY, (int X, int Y)? Smoke);
+    int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY, (int X, int Y)? Spot);
 
 internal sealed record SpriteAnimation(int Length, bool Loops, SpriteFrame[] Frames)
 {
@@ -32,6 +32,10 @@ internal static class FighterAnimation
 
     /// <summary>Moss Guy lies down if he is left alone for this long.</summary>
     private const int LoungeAfter = 480;
+
+    /// <summary>Drill Bit checks whether the stage is level every time they have been left alone for this long.</summary>
+    private const int CheckEvery = 620;
+    private const int CheckTicks = 200;
 
     /// <summary>Who is launched faster than this tumbles.</summary>
     private const int TumblePower = 14;
@@ -78,6 +82,8 @@ internal static class FighterAnimation
             Motion.Stand when fighter.Kind == FighterKind.Moss && ticks >= LoungeAfter => ticks < LoungeAfter + 20
                 ? ("lieDown", ticks - LoungeAfter)
                 : ("lounge", ticks - LoungeAfter - 20),
+            Motion.Stand when fighter.Kind == FighterKind.Drill && ticks % CheckEvery >= CheckEvery - CheckTicks =>
+                ("check", ticks % CheckEvery - (CheckEvery - CheckTicks)),
             Motion.Stand or Motion.Return => ("idle", ticks),
             Motion.Walk => ("walk", ticks),
             Motion.Dash => ("dash", ticks),

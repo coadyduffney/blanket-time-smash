@@ -385,7 +385,7 @@ public class MovementTests
     public void RandomPlayNeverGetsInsideTheFloor()
     {
         var random = new Random(99);
-        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.Anne, FighterKind.Moss, FighterKind.Moss]);
+        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.Anne, FighterKind.Moss, FighterKind.Drill]);
         var seen = new HashSet<Motion>();
         var inputs = new InputFrame[8];
         for (int tick = 0; tick < 36_000; tick++)

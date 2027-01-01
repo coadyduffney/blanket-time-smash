@@ -101,11 +101,11 @@ def props_at(animation, tick):
             if isinstance(prop, str) or prop[1] <= tick <= prop[2]]
 
 
-def smoke_place(armature, model, props):
-    """Where smoke rises from in the current pose, in pixels from the feet. Nothing for who does not smoke."""
-    if not hasattr(model, "SMOKE"):
+def spot_place(armature, model, props):
+    """Where smoke rises from, or a pencil glows, in the current pose. In pixels from the feet, or nothing."""
+    if not hasattr(model, "SPOT"):
         return []
-    name, place, *only_with = model.SMOKE
+    name, place, *only_with = model.SPOT
     if only_with and only_with[0] not in props:
         return []
     bone = armature.pose.bones[name]
@@ -282,7 +282,7 @@ def main():
     if arguments.only:
         animations = {name: animations[name] for name in arguments.only}
 
-    images, offsets, smoke, frames = [], [], [], {}
+    images, offsets, spots, frames = [], [], [], {}
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder) / "frame.png"
         scene.render.filepath = str(path)
@@ -298,7 +298,7 @@ def main():
                     continue  # Held poses need only one picture, which stays until the next one.
                 frames[name]["frames"].append([tick, len(images)])
                 images.append(image)
-                smoke.append(smoke_place(armature, model, props))
+                spots.append(spot_place(armature, model, props))
                 offsets.append((int(x + VIEW[0] * PIXELS_PER_UNIT), int(y - VIEW[3] * PIXELS_PER_UNIT)))
             print(f"rendered {name}: {len(animation['ticks'])} frames", flush=True)
 
@@ -308,14 +308,14 @@ def main():
     sheet, places = pack(images)
 
     # Each frame: tick, place in the sheet, size, and where its top left corner goes as seen from the feet.
-    # Where the smoke rises from follows, for someone who is smoking.
+    # The spot where smoke rises or a pencil glows follows, for who has one.
     for name, animation in frames.items():
         if name in moves:
             # Lets a test notice that a move was retuned without a new render.
             animation["chargeAt"] = moves[name].get("chargeAt", 0)
             animation["hits"] = active_ticks(moves[name])
         animation["frames"] = [
-            [tick, *places[i], images[i].shape[1], images[i].shape[0], *offsets[i], *smoke[i]]
+            [tick, *places[i], images[i].shape[1], images[i].shape[0], *offsets[i], *spots[i]]
             for tick, i in animation["frames"]]
     target = ROOT / "game" / "fighters" / arguments.fighter
     target.mkdir(parents=True, exist_ok=True)

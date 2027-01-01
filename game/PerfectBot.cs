@@ -27,6 +27,9 @@ internal sealed class PerfectBot
     /// <summary>For each percent healed. Too little to sit down with the other close by.</summary>
     private const float HealWorth = 8;
 
+    /// <summary>A prepared smash only pays off after a plan has ended, too.</summary>
+    private const float BonusWorth = 8;
+
     private static readonly InputFrame[][] Plans = CreatePlans();
 
     private readonly int _self;
@@ -137,6 +140,7 @@ internal sealed class PerfectBot
         score += Danger(other) * 0.6f - Distance(self, other);
         score += Weakness(other) * 0.6f - Weakness(self);
         score += ClockWorth * (Clocks(_self) - Clocks(_other));
+        score += BonusWorth * ((self.Bonus > 0 ? 1 : 0) - (other.Bonus > 0 ? 1 : 0));
         if (other.Motion == Motion.Held)
             score += HoldWorth;
         if (self.Motion == Motion.Held)

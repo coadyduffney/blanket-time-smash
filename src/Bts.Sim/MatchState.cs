@@ -76,6 +76,7 @@ public sealed class MatchState
         fighter.Partner = Grabs.None;
         fighter.HeldTicks = 0;
         fighter.RepackTicks = 0;
+        fighter.Bonus = 0;
         Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
@@ -174,6 +175,7 @@ public sealed class MatchState
             Add(ref hash, fighter.BurstTick);
             Add(ref hash, (byte)fighter.Kind);
             Add(ref hash, fighter.RepackTicks);
+            Add(ref hash, fighter.Bonus);
             Add(ref hash, fighter.VineAt.X.Raw);
             Add(ref hash, fighter.VineAt.Y.Raw);
         }

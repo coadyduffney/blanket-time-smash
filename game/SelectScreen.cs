@@ -83,8 +83,21 @@ internal sealed partial class SelectScreen : Control
         AddChild(_pictures);
         AddChild(_texts);
 
-        foreach (var tile in _tiles)
-            tile.FocusNeighborBottom = tile.GetPathTo(color);
+        for (var i = 0; i < _tiles.Count; i++)
+        {
+            // Below the first row is the second, even where that has no tile right underneath.
+            var isLastRow = i / TileColumns == (_tiles.Count - 1) / TileColumns;
+            Control below = isLastRow ? color : _tiles[Math.Min(i + TileColumns, _tiles.Count - 1)];
+            _tiles[i].FocusNeighborBottom = _tiles[i].GetPathTo(below);
+            if (i >= TileColumns)
+                _tiles[i].FocusNeighborTop = _tiles[i].GetPathTo(_tiles[i - TileColumns]);
+            if (i > 0)
+            {
+                _tiles[i].FocusNeighborLeft = _tiles[i].GetPathTo(_tiles[i - 1]);
+                _tiles[i - 1].FocusNeighborRight = _tiles[i - 1].GetPathTo(_tiles[i]);
+            }
+        }
+
         Connect(color, bots);
         Connect(bots, fight);
         back.FocusNeighborTop = back.GetPathTo(bots);

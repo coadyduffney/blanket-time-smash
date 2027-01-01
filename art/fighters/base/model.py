@@ -8,7 +8,7 @@ from rig import add_part, capsule, ellipsoid, outline_material, toon_material, t
 
 
 # Where the lit end of the joint is in the rest pose. The game lets smoke rise from there.
-SMOKE = ("head", (24.5, 6.5, 44.6))
+SPOT = ("head", (24.5, 6.5, 44.6))
 
 
 def build(armature):

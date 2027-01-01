@@ -92,6 +92,13 @@ public sealed record Rest(int From, int Every);
 public sealed record Smack(int At, int Heal, int Cooldown);
 
 /// <summary>
+/// Prepares the next smash attack at a tick of the move. That smash does more damage and launches faster, and uses it up
+/// even if it misses. Being launched loses it.
+/// </summary>
+/// <param name="Bonus">How much stronger the smash is, in percent.</param>
+public sealed record Measure(int At, int Bonus);
+
+/// <summary>
 /// Takes hold of the ledge ahead if it is within reach during some ticks of the move, and pulls a fighter who is in
 /// the air outside the stage to it. Anywhere else, it takes hold of a platform that it reaches, unless it hit someone,
 /// and pulls them up there.
@@ -122,6 +129,9 @@ public sealed record Move(
     int Ticks, int ChargeAt, int Landing, Push? Push, HitArea[] Hits, GrabArea? Grab, Pummel? Pummel, Throw? Throw)
 {
     public Rush[] Rushes { get; init; } = [];
+
+    /// <summary>The ticks from which the move can hit those again whom it has already hit.</summary>
+    public int[] Again { get; init; } = [];
     public ShotData? Shot { get; init; }
     public Slam? Slam { get; init; }
     public Charge? Charge { get; init; }
@@ -130,6 +140,7 @@ public sealed record Move(
     public Rest? Rest { get; init; }
     public Smack? Smack { get; init; }
     public Vine? Vine { get; init; }
+    public Measure? Measure { get; init; }
 
     /// <summary>Whoever is in the air at the end can do nothing but drift until they land.</summary>
     public bool IsHelpless { get; init; }
@@ -144,7 +155,11 @@ public static class Moves
     public static readonly Move[] Base = Load("base-moves.json", null);
 
     /// <summary>The moves of every character, in the order of <see cref="FighterKind"/>.</summary>
-    private static readonly Move[][] All = [Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base), Load("moss-moves.json", Base)];
+    private static readonly Move[][] All =
+    [
+        Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base), Load("moss-moves.json", Base),
+        Load("drill-moves.json", Base),
+    ];
 
     public static Move Get(MoveId id, FighterKind kind = FighterKind.John) => All[(int)kind][(int)id];
 
@@ -217,7 +232,7 @@ public static class Moves
         string effect = EffectOf(id);
         if (effect == "special") return ReadSpecial(data, place);
 
-        CheckNames(data, place, ["ticks", effect], effect == "hits" ? ["chargeAt", "landing", "push"] : ["push"]);
+        CheckNames(data, place, ["ticks", effect], effect == "hits" ? ["chargeAt", "landing", "push", "again"] : ["push"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
 
         Push? push = null;
@@ -251,13 +266,13 @@ public static class Moves
             ? Number(data, place, "chargeAt", 1, hits.Min(hit => hit.From) - 1)
             : 0;
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
-        return new Move(ticks, chargeAt, landing, push, hits, null, null, null);
+        return new Move(ticks, chargeAt, landing, push, hits, null, null, null) { Again = ReadAgain(data, place, ticks) };
     }
 
     /// <summary>A special is made of any of the pieces that a <see cref="Move"/> can have, apart from grabs.</summary>
     private static Move ReadSpecial(JsonElement data, string place)
     {
-        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine"]);
+        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine", "measure", "again"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
         HitArea[] hits = data.TryGetProperty("hits", out _) ? ReadList(data, place, "hits", ticks, ReadHit) : [];
@@ -266,12 +281,17 @@ public static class Moves
             ? ReadShot(shotData, $"{place}: shot", ticks)
             : null;
         Rest? rest = data.TryGetProperty("rest", out JsonElement restData) ? ReadRest(restData, $"{place}: rest", ticks) : null;
-        if (hits.Length == 0 && shot is null && rest is null)
-            throw new FormatException($"{place}: it needs hits, a shot or a rest.");
+        Measure? measure = data.TryGetProperty("measure", out JsonElement measureData)
+            ? ReadMeasure(measureData, $"{place}: measure", ticks)
+            : null;
+        if (hits.Length == 0 && shot is null && rest is null && measure is null)
+            throw new FormatException($"{place}: it needs hits, a shot, a rest or a measure.");
         return new Move(ticks, 0, landing, null, hits, null, null, null)
         {
             Rushes = rushes,
+            Again = ReadAgain(data, place, ticks),
             Shot = shot,
+            Measure = measure,
             Slam = data.TryGetProperty("slam", out JsonElement slamData) ? ReadSlam(slamData, $"{place}: slam", ticks) : null,
             Charge = data.TryGetProperty("charge", out JsonElement chargeData)
                 ? ReadCharge(chargeData, $"{place}: charge", ticks)
@@ -292,6 +312,17 @@ public static class Moves
         if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
             throw new FormatException($"{place}: {name} has to be a list with at least one entry.");
         return list.EnumerateArray().Select((entry, i) => read(entry, $"{place}: {name}[{i}]", ticks)).ToArray();
+    }
+
+    private static int[] ReadAgain(JsonElement data, string place, int ticks) =>
+        data.TryGetProperty("again", out _)
+            ? ReadList(data, place, "again", ticks, (entry, entryPlace, last) => Number(entry, entryPlace, 1, last))
+            : [];
+
+    private static Measure ReadMeasure(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["at", "bonus"], []);
+        return new Measure(Number(data, place, "at", 1, ticks), Number(data, place, "bonus", 1, 100));
     }
 
     private static Rush ReadRush(JsonElement data, string place, int ticks)
@@ -454,11 +485,13 @@ public static class Moves
             Number(data, place, "growth", 0, 50));
     }
 
-    private static int Number(JsonElement data, string place, string name, int min, int max)
+    private static int Number(JsonElement data, string place, string name, int min, int max) =>
+        Number(data.GetProperty(name), $"{place}: {name}", min, max);
+
+    private static int Number(JsonElement value, string place, int min, int max)
     {
-        JsonElement value = data.GetProperty(name);
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int number) || number < min || number > max)
-            throw new FormatException($"{place}: {name} has to be a whole number from {min} to {max}, not {value}.");
+            throw new FormatException($"{place} has to be a whole number from {min} to {max}, not {value}.");
         return number;
     }
 

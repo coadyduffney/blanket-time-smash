@@ -6,7 +6,7 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
-**Status:** playable test version, 0.1.0, for Windows and Linux. It has four fighters, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux. There is one plain stage so far.
+**Status:** playable test version, 0.1.0, for Windows and Linux. It has five fighters, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux. There is one plain stage so far.
 
 ## Play
 
@@ -39,6 +39,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | **Meatball with Glasses** | Heavy and hard to launch | Bouncing small meatball | Binoclard Bash: headbutt, glasses first | Springs up high | Belly slam |
 | **Anne** | Light and slow, controls the stage | Double-Double: hot coffee that leaves a burning puddle | Walker Charge | Lid's Not On: rides a coffee geyser | Smoke Break: sits down and heals |
 | **Moss Guy** | Floaty, with long reach | Spore Puff: moss that slows people | Caffeine Kick: a dash, then a crash | Vine Swing: pulls him up, or an opponent to him | Quick Smack: one bong rip heals 8% |
+| **Drill Bit** | Long reach and preparation | Nail Gun: a fast, straight nail | Drill Bit: a lunge that hits again and again | Extension Ladder | Measure Twice: makes the next smash attack much stronger |
 
 ## Goals
 
@@ -88,7 +89,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, four fighters, character select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, five fighters, character select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

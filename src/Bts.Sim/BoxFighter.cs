@@ -94,6 +94,9 @@ public struct BoxFighter
     /// <summary>Ticks until a <see cref="Smack"/> can heal again.</summary>
     public int RepackTicks;
 
+    /// <summary>How much stronger a <see cref="Measure"/> makes the next smash, in percent.</summary>
+    public int Bonus;
+
     /// <summary>Ticks during which nothing can hit this fighter, after coming back.</summary>
     public int SafeTicks;
 

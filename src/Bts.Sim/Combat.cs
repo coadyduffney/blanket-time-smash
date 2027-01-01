@@ -121,6 +121,8 @@ public static class Combat
         }
 
         fighter.AttackTicks++;
+        if (Array.IndexOf(move.Again, fighter.AttackTicks) >= 0) fighter.HitMask = 0;
+        if (move.Measure is { } measure && fighter.AttackTicks == measure.At) fighter.Bonus = measure.Bonus;
         if (move.Smack is { } smack && fighter.AttackTicks == smack.At && fighter.RepackTicks == 0)
         {
             fighter.Damage = Math.Max(0, fighter.Damage - smack.Heal);
@@ -131,8 +133,11 @@ public static class Combat
         if (move.IsHelpless && !fighter.Grounded) Movement.SetMotion(ref fighter, Motion.Helpless);
     }
 
+    private static bool IsSmash(MoveId move) => move is MoveId.ForwardSmash or MoveId.UpSmash or MoveId.DownSmash;
+
     internal static void Stop(ref BoxFighter fighter)
     {
+        if (IsSmash(fighter.Move)) fighter.Bonus = 0;
         fighter.Move = MoveId.None;
         fighter.AttackTicks = 0;
         fighter.ChargeTicks = 0;
@@ -200,10 +205,12 @@ public static class Combat
                 hitThisTick[a] |= 1 << t;
                 int dealt = hit.Damage
                     + hit.Damage * BoxRules.ChargeDamagePercent * attacker.ChargeTicks / (100 * BoxRules.MaxChargeTicks);
+                int percent = IsSmash(attacker.Move) ? 100 + attacker.Bonus : 100;
+                dealt = dealt * percent / 100;
                 if (isBlocked)
                     tallies[t].AddBlock(ref target, dealt, a, attacker.Pos.X > target.Pos.X ? 1 : -1, state.Tick);
                 else
-                    tallies[t].AddHit(dealt, a, hit.Angle, attacker.Facing, hit.Knockback, hit.Growth, target.Damage);
+                    tallies[t].AddHit(dealt, a, hit.Angle, attacker.Facing, hit.Knockback * percent / 100, hit.Growth, target.Damage);
             }
         }
         AddShots(state, tallies);
@@ -302,6 +309,7 @@ public static class Combat
         target.AirSpecials = 0;
         Movement.LeaveGround(ref target);
         Stop(ref target);
+        target.Bonus = 0;
         target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
     }
 

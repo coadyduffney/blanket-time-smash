@@ -16,6 +16,9 @@ public static class Grabs
     private const int FreeStunTicks = 12;
     private const int PummelFreeze = 4;
 
+    /// <summary>How far whoever was caught further away is pulled in each tick.</summary>
+    private const int ReelSpeed = 24;
+
     /// <summary>What a holder can do: hit, or throw the way the stick is pushed.</summary>
     internal static void ControlHold(ref BoxFighter fighter, int x, int y, int tick)
     {
@@ -113,8 +116,10 @@ public static class Grabs
             part = Fix.Ratio(Math.Min(holder.AttackTicks, carried.At), carried.At);
         }
         Fix ahead = Fix.FromInt(distance) + Fix.FromInt(x - distance) * part;
+        Fix there = holder.Facing < 0 ? holder.Pos.X - ahead : holder.Pos.X + ahead;
+        Fix step = Fix.FromInt(ReelSpeed);
         held.Pos = new FixVec2(
-            holder.Facing < 0 ? holder.Pos.X - ahead : holder.Pos.X + ahead, holder.Pos.Y + Fix.FromInt(y) * part);
+            held.Pos.X + Fix.Clamp(there - held.Pos.X, -step, step), holder.Pos.Y + Fix.FromInt(y) * part);
         held.Vel = default;
 
         if (isActing && move.Pummel is { } pummel && holder.AttackTicks == pummel.At)
