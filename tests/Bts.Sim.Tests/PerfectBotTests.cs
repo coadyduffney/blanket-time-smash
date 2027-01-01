@@ -1,0 +1,87 @@
+using System.Diagnostics;
+using Bts.Game;
+using Xunit.Abstractions;
+
+namespace Bts.Sim.Tests;
+
+public class PerfectBotTests(ITestOutputHelper output)
+{
+    private const int InputDelay = 2;
+    private const int Minute = 3600;
+
+    private sealed record Result(int[] Falls, int[] OwnFaults, int[] HitsTaken, Dictionary<Motion, int> Motions, double MsPerTick);
+
+    /// <summary>Plays a match in which each side's inputs arrive after the input delay, as they do in the game.</summary>
+    private static Result Play(int ticks, params Func<MatchState, InputFrame>[] players)
+    {
+        var state = MatchState.Create(2, 1);
+        var delayed = new Queue<InputFrame[]>();
+        for (var i = 0; i < InputDelay; i++)
+            delayed.Enqueue(new InputFrame[2]);
+        int[] falls = new int[2], faults = new int[2], hits = new int[2], lastHit = [-1, -1];
+        var motions = new Dictionary<Motion, int>();
+        var clock = Stopwatch.StartNew();
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            delayed.Enqueue([players[0](state), players[1](state)]);
+            Simulation.Step(state, delayed.Dequeue());
+            for (var i = 0; i < 2; i++)
+            {
+                ref var fighter = ref state.Fighters[i];
+                if (fighter.HitTick == tick) { hits[i]++; lastHit[i] = tick; }
+                if (fighter.FallTick == tick)
+                {
+                    falls[i]++;
+                    if (lastHit[i] < 0 || tick - lastHit[i] > 240) faults[i]++;
+                }
+                if (fighter.MotionTicks == 0) motions[fighter.Motion] = motions.GetValueOrDefault(fighter.Motion) + 1;
+            }
+        }
+        return new Result(falls, faults, hits, motions, clock.Elapsed.TotalMilliseconds / ticks);
+    }
+
+    private static Func<MatchState, InputFrame> Perfect(int self, int seed) =>
+        new PerfectBot(self, InputDelay, seed).Next;
+
+    private void Report(string name, Result r) => output.WriteLine(
+        $"{name}: falls {string.Join("-", r.Falls)}, own faults {string.Join("-", r.OwnFaults)}, hits taken {string.Join("-", r.HitsTaken)}, "
+        + $"{r.MsPerTick:F2} ms/tick, {string.Join(" ", r.Motions.OrderByDescending(m => m.Value).Select(m => $"{m.Key}:{m.Value}"))}");
+
+    [Fact]
+    public void TwoOfThemPutUpAFight()
+    {
+        var results = new Result[4];
+        Parallel.For(0, results.Length, seed =>
+            results[seed] = Play(Minute, Perfect(0, seed), Perfect(1, seed + 100)));
+
+        foreach (var result in results)
+        {
+            Report("match", result);
+            Assert.True(result.HitsTaken.Sum() >= 10, "They hardly fight.");
+        }
+
+        Assert.True(results.Sum(r => r.Falls.Sum()) >= 4, "Nobody gets knocked out.");
+        Assert.True(results.Sum(r => r.OwnFaults.Sum()) <= 1, "They fall off by themselves.");
+        Assert.All(
+            new[] { Motion.Dash, Motion.JumpSquat, Motion.AirDodge, Motion.HeavyLanding },
+            motion => Assert.Contains(results, r => r.Motions.ContainsKey(motion)));
+    }
+
+    [Fact]
+    public void ItBeatsARandomPlayerEasily()
+    {
+        var random = new Random(5);
+        var held = InputFrame.Neutral;
+        InputFrame RandomPlayer(MatchState state)
+        {
+            if (state.Tick % 10 == 0)
+                held = new InputFrame((sbyte)(random.Next(-1, 2) * 100), 0, (Buttons)random.Next(4));
+            return held;
+        }
+
+        var result = Play(Minute / 2, Perfect(0, 1), RandomPlayer);
+        Report("against random", result);
+        Assert.True(result.Falls[1] >= 2);
+        Assert.True(result.HitsTaken[1] >= 5 * Math.Max(1, result.HitsTaken[0]));
+    }
+}

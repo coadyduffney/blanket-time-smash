@@ -20,4 +20,9 @@
     <ProjectReference Include="..\..\src\Bts.Sim\Bts.Sim.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The bot needs no engine, so it can be tested without one. -->
+    <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
+  </ItemGroup>
+
 </Project>

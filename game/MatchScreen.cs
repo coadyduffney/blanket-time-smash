@@ -1,4 +1,5 @@
 using Bts.Rollback;
+using Bts.Sim;
 using Godot;
 
 namespace Bts.Game;
@@ -9,7 +10,7 @@ public sealed partial class MatchScreen : Control
     /// <summary>Shorter waits than this are not worth a message.</summary>
     private const int TicksBeforeNotice = 30;
 
-    private readonly IReadOnlyList<string> _names;
+    private readonly string[] _names;
     private readonly int _localPlayer;
     private readonly SessionRunner _runner;
     private readonly EventFeed _events = new();
@@ -17,6 +18,7 @@ public sealed partial class MatchScreen : Control
 
     private readonly BoxArena _arena = new();
     private readonly Control _keyHints = CreateKeyHints();
+    private readonly Label _watchHint = Look.Label("20XX. Press any control to take over from red.", Look.PlainBold, 18, Look.Cream);
     private readonly DebugOverlay _overlay = new() { Visible = false };
     private readonly WaitingNotice _waitingNotice = new();
 
@@ -26,14 +28,27 @@ public sealed partial class MatchScreen : Control
 
     private bool _showsEnd;
 
-    public MatchScreen(SessionConfig config, ITransport transport, IReadOnlyList<string> names)
+    private Func<MatchState, InputFrame>? _autopilot;
+
+    /// <summary>The press that chose the match in the menu must be over before one counts as taking over.</summary>
+    private bool _hasLetGo;
+
+    public MatchScreen(
+        SessionConfig config, ITransport transport, IReadOnlyList<string> names,
+        Func<MatchState, InputFrame>? autopilot)
     {
-        _names = names;
+        _names = [.. names];
+        _autopilot = autopilot;
         _localPlayer = config.LocalPlayer;
         _runner = new SessionRunner(new RollbackSession(config, transport));
         SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_arena);
         AddChild(_keyHints);
+        _watchHint.Visible = autopilot is not null;
+        _watchHint.Position = new Vector2(0, 24);
+        _watchHint.Size = new Vector2(1280, 24);
+        _watchHint.HorizontalAlignment = HorizontalAlignment.Center;
+        AddChild(_watchHint);
         AddChild(_waitingNotice);
         AddChild(_overlay);
     }
@@ -51,7 +66,7 @@ public sealed partial class MatchScreen : Control
         if (_runner.HasStopped)
             return;
 
-        var result = _runner.Update(_input.Read(), nowMs);
+        var result = _runner.Update(ReadInput(), nowMs);
         _waitingStreak = result == StepResult.Waiting ? _waitingStreak + 1 : 0;
         if (result == StepResult.Waiting)
             _waitingTicks++;
@@ -59,6 +74,24 @@ public sealed partial class MatchScreen : Control
         ShowMatch();
         if (result == StepResult.Ended && !_showsEnd)
             ShowEnd();
+    }
+
+    /// <summary>What this PC does now: the person at it, or the autopilot until they touch a control.</summary>
+    private InputFrame ReadInput()
+    {
+        var input = _input.Read();
+        if (_autopilot is null)
+            return input;
+
+        var isTouched = input != InputFrame.Neutral;
+        _hasLetGo |= !isTouched;
+        if (!isTouched || !_hasLetGo)
+            return _autopilot(Session.Current);
+
+        _autopilot = null;
+        _names[_localPlayer] = "You";
+        _watchHint.Hide();
+        return input;
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)

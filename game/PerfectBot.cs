@@ -1,0 +1,265 @@
+using Bts.Sim;
+
+namespace Bts.Game;
+
+/// <summary>
+/// Plays a 1v1 like a tool-assisted run. Every tick it tries many short plans in copies of the match, against an
+/// opponent who carries on and one who attacks at once, and follows the plan that turns out best.
+/// </summary>
+internal sealed class PerfectBot
+{
+    private const int Horizon = 40;
+    private const int PlansPerTick = 26;
+    private const sbyte Full = BoxRules.StickRange;
+
+    /// <summary>How much better a new plan has to be, so that the bot does not dither between equal ones.</summary>
+    private const float SwitchCost = 4;
+
+    private static readonly InputFrame[][] Plans = CreatePlans();
+
+    private readonly int _self;
+    private readonly int _other;
+    private readonly Random _random;
+    private readonly InputFrame[] _inputs = new InputFrame[2];
+    private readonly MatchState _start = MatchState.Create(2, 0);
+    private readonly MatchState _trial = MatchState.Create(2, 0);
+
+    /// <summary>What was chosen but has not reached the match yet, because of the input delay.</summary>
+    private readonly Queue<InputFrame> _pending = new();
+
+    private InputFrame[] _plan = Plans[0];
+    private int _planTick;
+
+    public PerfectBot(int self, int inputDelay, int seed)
+    {
+        _self = self;
+        _other = 1 - self;
+        _random = new Random(seed);
+        for (var i = 0; i < inputDelay; i++)
+            _pending.Enqueue(InputFrame.Neutral);
+    }
+
+    /// <summary>The input for this tick. Call it once per tick.</summary>
+    /// <param name="current">The match as the bot's session sees it. It is only read.</param>
+    public InputFrame Next(MatchState current)
+    {
+        // What is chosen now only counts once everything pending has happened.
+        _start.CopyFrom(current);
+        foreach (var pending in _pending)
+        {
+            _inputs[_self] = pending;
+            _inputs[_other] = CarryOn(_start.Fighters[_other]);
+            Simulation.Step(_start, _inputs);
+        }
+
+        var best = Score(_plan, _planTick) + SwitchCost;
+        for (var i = 0; i < PlansPerTick; i++)
+        {
+            var plan = Plans[_random.Next(Plans.Length)];
+            var score = Score(plan, 0) + _random.NextSingle() * 3;
+            if (score <= best)
+                continue;
+
+            best = score;
+            _plan = plan;
+            _planTick = 0;
+        }
+
+        var input = At(_plan, _planTick++, _start.Fighters[_self]);
+        _pending.Dequeue();
+        _pending.Enqueue(input);
+        return input;
+    }
+
+    private float Score(InputFrame[] plan, int from) =>
+        0.5f * (Try(plan, from, otherAttacks: false) + Try(plan, from, otherAttacks: true));
+
+    /// <summary>Plays the plan out and says how well it went.</summary>
+    private float Try(InputFrame[] plan, int from, bool otherAttacks)
+    {
+        _trial.CopyFrom(_start);
+        ref var self = ref _trial.Fighters[_self];
+        ref var other = ref _trial.Fighters[_other];
+        var selfFalls = self.Falls;
+        var otherFalls = other.Falls;
+        var selfHit = self.HitTick;
+        var otherHit = other.HitTick;
+        var carriedOn = CarryOn(other);
+        float score = 0;
+
+        for (var tick = 0; tick < Horizon; tick++)
+        {
+            _inputs[_self] = At(plan, from + tick, self);
+            _inputs[_other] = otherAttacks ? Mash(other, self, tick) : carriedOn;
+            Simulation.Step(_trial, _inputs);
+
+            var soon = 1 - 0.5f * tick / Horizon;
+            if (other.HitTick != otherHit)
+                score += (100 + other.Damage * 0.3f) * soon;
+            if (self.HitTick != selfHit)
+                score -= (105 + self.Damage * 0.3f) * soon;
+            otherHit = other.HitTick;
+            selfHit = self.HitTick;
+            if (other.Falls != otherFalls)
+                score += 800 * soon; // Play on: it is only worth it if the bot survives.
+            otherFalls = other.Falls;
+            if (self.Falls != selfFalls)
+                return score - 1500 * soon;
+
+            // Standing around is not what anyone came to see.
+            score += Math.Min(Math.Abs(Units(self.Vel.X)), 9) * 0.06f;
+        }
+
+        score += Danger(other) * 0.6f - Distance(self, other);
+        return IsOffStage(self) && !GetsBack() ? score - 1500 : score - Danger(self);
+    }
+
+    /// <summary>How bad a place is to be in, mostly for how hard it is to get back to the stage.</summary>
+    private static float Danger(in BoxFighter fighter)
+    {
+        var x = Math.Abs(Units(fighter.Pos.X));
+        var y = Units(fighter.Pos.Y);
+        if (x <= BoxRules.FloorHalfWidth && y >= 0)
+            return x * 0.02f + (fighter.Motion == Motion.Helpless ? 15 : 0);
+        if (fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll)
+            return 14;
+
+        return 25
+            + (x - BoxRules.FloorHalfWidth) * 0.05f
+            + Math.Max(0, -y) * 0.1f
+            + (fighter.AirJumpsUsed > 0 ? 20 : 0)
+            + (fighter.Motion == Motion.Helpless ? 40 : 0);
+    }
+
+    /// <summary>Just outside the other's reach is the best place to wait.</summary>
+    private static float Distance(in BoxFighter self, in BoxFighter other)
+    {
+        var x = Math.Abs(Units(self.Pos.X) - Units(other.Pos.X));
+        var y = Math.Abs(Units(self.Pos.Y) - Units(other.Pos.Y));
+        return Math.Abs(x - 110) * 0.06f + y * 0.06f;
+    }
+
+    /// <summary>A fighter who keeps doing whatever they seem to be doing.</summary>
+    private static InputFrame CarryOn(in BoxFighter fighter) => new(
+        (sbyte)(Math.Sign(fighter.TiltX) * Full),
+        (sbyte)(Math.Sign(fighter.TiltY) * Full),
+        (fighter.JumpHeld ? Buttons.Jump : Buttons.None) | (fighter.AttackHeld ? Buttons.Attack : Buttons.None)
+            | (fighter.ShieldHeld ? Buttons.Shield : Buttons.None));
+
+    /// <summary>A fighter who attacks towards their opponent as often as they can.</summary>
+    private static InputFrame Mash(in BoxFighter fighter, in BoxFighter target, int tick) => new(
+        (sbyte)(target.Pos.X > fighter.Pos.X ? Full : -Full), 0, tick % 2 == 0 ? Buttons.Attack : Buttons.None);
+
+    /// <summary>Plays on after a trial to see whether the bot makes it back to the stage if left alone.</summary>
+    private bool GetsBack()
+    {
+        ref var self = ref _trial.Fighters[_self];
+        for (var tick = 0; tick < 120; tick++)
+        {
+            if (!IsOffStage(self))
+                return true;
+            if (self.Pos.Y < Fix.FromInt(-250))
+                return false;
+
+            _inputs[_self] = Recover(self);
+            _inputs[_other] = InputFrame.Neutral;
+            Simulation.Step(_trial, _inputs);
+        }
+
+        return false;
+    }
+
+    private static bool IsOffStage(in BoxFighter fighter) =>
+        !fighter.Grounded
+        && fighter.Motion is not (Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll)
+        && (Math.Abs(Units(fighter.Pos.X)) > BoxRules.FloorHalfWidth || fighter.Pos.Y < default(Fix));
+
+    /// <summary>Drifts home, and saves the jump and then the dodge for when they are needed.</summary>
+    private static InputFrame Recover(in BoxFighter self)
+    {
+        var home = (sbyte)(self.Pos.X > default(Fix) ? -Full : Full);
+        var isLow = self.Pos.Y < Fix.FromInt(-50) && self.Vel.Y < default(Fix);
+        if (!isLow || self.Motion != Motion.Air)
+            return new InputFrame(home, 0, Buttons.None);
+        if (self.AirJumpsUsed < MovementRules.AirJumps)
+            return new InputFrame(home, 0, self.JumpHeld ? Buttons.None : Buttons.Jump);
+        return new InputFrame(home, Full, self.ShieldHeld ? Buttons.None : Buttons.Shield);
+    }
+
+    /// <summary>A plan that is over keeps its last input, or heads home if the fighter is off the stage.</summary>
+    private static InputFrame At(InputFrame[] plan, int tick, in BoxFighter self) =>
+        tick < plan.Length ? plan[tick] : IsOffStage(self) ? Recover(self) : plan[^1];
+
+    private static float Units(Fix value) => value.Raw / (float)Fix.FromInt(1).Raw;
+
+    /// <summary>The moves the bot knows. Each ends with an input that it keeps if nothing better comes up.</summary>
+    private static InputFrame[][] CreatePlans()
+    {
+        var plans = new List<InputFrame[]>();
+        void Add(params (int Ticks, int X, int Y, Buttons Buttons)[] parts) =>
+            plans.Add(
+            [
+                .. parts.SelectMany(part =>
+                    Enumerable.Repeat(new InputFrame((sbyte)part.X, (sbyte)part.Y, part.Buttons), part.Ticks)),
+            ]);
+
+        const Buttons none = Buttons.None;
+        const Buttons jump = Buttons.Jump;
+        const Buttons attack = Buttons.Attack;
+        const Buttons shield = Buttons.Shield;
+
+        Add((1, 0, 0, none));
+        Add((1, 0, 0, attack), (1, 0, 0, none));
+        Add((1, 0, -Full, none), (1, 0, 0, none)); // Drop through, or fall fast.
+        Add((1, 0, -Full, none), (4, 0, 0, none), (1, 0, 0, attack), (1, 0, 0, none));
+        Add((1, 0, Full, none), (1, 0, 0, none)); // Climb.
+        Add((1, 0, 0, shield), (1, 0, 0, none));
+        Add((1, 0, Full, shield), (1, 0, 0, none));
+        Add((1, 0, -Full, shield), (1, 0, 0, none));
+
+        foreach (var x in new[] { -Full, Full })
+        {
+            Add((1, x, 0, none));
+            Add((1, 0, 0, none), (1, x, 0, none)); // From neutral, which makes it a flick.
+            Add((7, x, 0, none), (7, -x, 0, none), (7, x, 0, none), (1, 0, 0, none)); // Dash dance.
+            Add((1, x, -Full, none), (1, x, 0, none));
+
+            foreach (var wait in new[] { 0, 2, 4, 7, 11, 16 })
+            {
+                Add((wait, x, 0, none), (1, x, 0, attack), (1, 0, 0, none));
+                Add((wait, x, 0, none), (1, -x, 0, attack), (1, 0, 0, none)); // Turn round to attack.
+                Add((wait, x, 0, none), (4, -x, 0, none), (1, x, 0, attack), (1, 0, 0, none)); // Bait, then punish.
+            }
+
+            // Wavedash, and one into an attack.
+            Add((1, 0, 0, jump), (1, 0, 0, none), (2, x, -Full, shield), (1, 0, 0, none));
+            Add((1, 0, 0, jump), (1, 0, 0, none), (2, x, -Full, shield), (7, 0, 0, none), (1, 0, 0, attack),
+                (1, 0, 0, none));
+            Add((1, 0, 0, jump), (1, 0, 0, none), (2, x, -Full, shield), (7, 0, 0, none), (1, -x, 0, attack),
+                (1, 0, 0, none));
+
+            foreach (var y in new[] { -60, 0, 50, Full })
+                Add((1, x, y, shield), (1, x, 0, none));
+
+            // Let go of the ledge and jump back in.
+            Add((1, 0, -Full, none), (2, x, 0, none), (1, x, 0, jump), (4, x, 0, none), (1, x, 0, attack), (1, x, 0, none));
+        }
+
+        foreach (var x in new[] { -Full, 0, Full })
+        {
+            foreach (var hold in new[] { 1, 6 })
+            {
+                Add((hold, x, 0, jump), (1, x, 0, none));
+                Add((hold, x, 0, jump), (18, x, 0, none), (1, x, 0, jump), (1, x, 0, none));
+                foreach (var wait in new[] { 1, 4, 8, 13 })
+                {
+                    Add((hold, x, 0, jump), (wait, x, 0, none), (1, x, 0, attack), (6, x, 0, none),
+                        (1, x, -Full, none), (1, x, 0, none));
+                    Add((hold, x, 0, jump), (wait, x, 0, none), (1, -x, 0, attack), (1, -x, 0, none));
+                }
+            }
+        }
+
+        return [.. plans];
+    }
+}

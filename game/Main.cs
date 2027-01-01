@@ -1,4 +1,5 @@
 using Bts.Rollback;
+using Bts.Sim;
 using Godot;
 
 namespace Bts.Game;
@@ -24,11 +25,14 @@ public sealed partial class Main : Node
     }
 
     /// <summary>Leaves the menu for a match in which the config's local player is at this PC.</summary>
-    public void StartMatch(SessionConfig config, ITransport transport, IReadOnlyList<string> names)
+    /// <param name="autopilot">Plays for this PC until the person at it takes over, if given.</param>
+    public void StartMatch(
+        SessionConfig config, ITransport transport, IReadOnlyList<string> names,
+        Func<MatchState, InputFrame>? autopilot = null)
     {
         _menu?.QueueFree();
         _menu = null;
-        _match = new MatchScreen(config, transport, names);
+        _match = new MatchScreen(config, transport, names, autopilot);
         _match.Left += ShowMenu;
         AddChild(_match);
     }
@@ -36,8 +40,13 @@ public sealed partial class Main : Node
     private void StartOfflineTest(int botCount)
     {
         _botCount = botCount;
-        _offlineTest = new OfflineTest(botCount, GD.Randi());
-        StartMatch(_offlineTest.Config, _offlineTest.Transport, _offlineTest.Names);
+        StartOffline(OfflineTest.WithRandomBots(botCount, GD.Randi()));
+    }
+
+    private void StartOffline(OfflineTest test)
+    {
+        _offlineTest = test;
+        StartMatch(test.Config, test.Transport, test.Names, test.Autopilot);
     }
 
     private void ShowMenu()
@@ -47,6 +56,7 @@ public sealed partial class Main : Node
         _offlineTest = null;
         _menu = new MenuScreen(_botCount);
         _menu.OfflineTestChosen += StartOfflineTest;
+        _menu.TwentyXxChosen += () => StartOffline(OfflineTest.TwentyXx(GD.Randi()));
         _menu.QuitChosen += () => GetTree().Quit();
         AddChild(_menu);
     }

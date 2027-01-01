@@ -18,6 +18,7 @@ public sealed partial class MenuScreen : Control
 
     /// <summary>Raised with the number of bots to play against.</summary>
     public event Action<int>? OfflineTestChosen;
+    public event Action? TwentyXxChosen;
     public event Action? QuitChosen;
 
     public override void _Ready()
@@ -25,6 +26,7 @@ public sealed partial class MenuScreen : Control
         var host = InkButton.ForMenu("Host");
         var join = InkButton.ForMenu("Join");
         var offlineTest = InkButton.ForMenu("Offline test");
+        var twentyXx = InkButton.ForMenu("20XX");
         var volume = InkButton.ForMenu("Volume");
         var quit = InkButton.ForMenu("Quit");
 
@@ -37,6 +39,7 @@ public sealed partial class MenuScreen : Control
 
         offlineTest.Pressed += () => OfflineTestChosen?.Invoke(_botCount);
         offlineTest.GuiInput += input => ChangeWithKeys(offlineTest, input, ChangeBots);
+        twentyXx.Pressed += () => TwentyXxChosen?.Invoke();
         quit.Pressed += () => QuitChosen?.Invoke();
 
         var joinRow = new HBoxContainer();
@@ -46,12 +49,12 @@ public sealed partial class MenuScreen : Control
 
         var items = new VBoxContainer
         {
-            Position = new Vector2(800, 125),
+            Position = new Vector2(800, 84),
             RotationDegrees = -3,
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, offlineTest, CreateBotRow(), volume, CreateVolumeRow(volume), quit })
+        foreach (var row in new Control[] { host, joinRow, offlineTest, CreateBotRow(), twentyXx, volume, CreateVolumeRow(volume), quit })
             items.AddChild(row);
         AddChild(items);
 
