@@ -119,7 +119,7 @@ Controllers and keyboard are both supported, with rebinding. [Call] Provide atta
 
 ## Content system
 
-Each character is one folder: cutout art, puppet rig and animations, sounds, and a data file with stats and moves. Stages work the same way, with data for platforms, ledges, spawn points, boundaries and camera limits.
+Each character is one folder: rendered sprite sheets and their frame data, sounds, and a data file with stats and moves. The source Blender file and reference art are kept beside it but are not loaded by the game. Stages work the same way, with data for platforms, ledges, spawn points, boundaries and camera limits.
 
 - A move is a timeline of reusable pieces: hit area, lunge or movement, projectile, summoned moving object, grab, invulnerability, sound and effect cues.
 - Gameplay timing and hit areas come from data, never from animation.
@@ -129,7 +129,33 @@ Each character is one folder: cutout art, puppet rig and animations, sounds, and
 - [Call] Friends contribute drawings, photos and voice clips; the owner and Claude assemble them. No character editor in this version.
 - A short written guide explains adding a character.
 
-[Call] Art is 2D cutout pieces moved like paper puppets. This was the recommended option; the owner agreed with the proposals in general but did not name it specifically, so confirm at approval.
+[Decided] Art is 3D models rendered to 2D sprite sheets (see Art pipeline). This replaces the earlier 2D cutout-puppet proposal.
+
+## Art pipeline
+
+[Decided] Characters are 3D models rendered to 2D sprites. One rig and one animation set produce every frame, so a revised pose means a re-render, not a redraw.
+
+1. **Concept.** A turnaround (front, side, back) from hand drawing or an AI image tool such as ArtCraft. Friends' drawings and photos are the source material.
+2. **Model.** Built in Blender, or a base mesh from an image-to-3D tool (Meshy, ArtCraft) that is then cleaned up. Chunky, readable proportions with a strong silhouette.
+3. **Rig.** One shared skeleton for humanoid characters, so animations carry across them. Mixamo is an option for auto-rigging and placeholder animations; its licence terms must be checked before shipping. Odd characters such as the meatball get a custom rig.
+4. **Animate.** Each move has anticipation, action and recovery. Frame counts are chosen to match the move's timeline in the content data, never the other way round.
+5. **Render.** A script runs Blender headless with a fixed orthographic camera and a toon shader with outline, and writes one sprite sheet plus a frame-data file per animation. One command re-renders a whole character.
+6. **Import.** A Godot tool builds sprite frame resources from the sheets. The presentation layer picks the frame from simulation state (move, frame number), so animation never affects timing.
+
+**Effects.** Hit sparks, slashes, trails and auras are particle effects, flipbook sprites and shaders in Godot. Every effect starts from a simulation event (hit, land, spawn) with a stable ID, so a re-run tick does not play it twice. Effects live only in the presentation layer.
+
+**Game feel.** These are part of the design, not polish:
+
+- Hit freeze on impact, longer for stronger hits.
+- Smear frames on fast swings.
+- Screen shake and camera push that scale with knockback and final hits.
+- Flash on hit, sound layers that scale with damage.
+
+**Who does what.** Claude writes the render script, import tool, effects, shaders and event wiring, runs batch renders, and produces placeholder and first-pass models and animations. The owner sets art direction, approves designs, reviews animation and feel, and playtests. Final character meshes and key poses may need hand polish in Blender, possibly by an artist. Claude cannot judge feel by itself.
+
+[Call] Blender and Godot MCP servers may be used to let Claude drive the tools directly. Each must be reviewed before it is installed.
+
+**Pipeline done means:** one placeholder character with idle, run, jump, one attack and one special goes from Blender file to playable in Godot with one command, with hit freeze and one hit effect working.
 
 ## First content
 
@@ -155,10 +181,10 @@ Placeholder art is fine. All unnamed moves are [Call] placeholders for the owner
 
 [Decided] The game's logo combines the owner's "Blanket Time" badge with "Smash" on an ink splat. Two transparent versions, both 1412 x 1164:
 
-- `blanket-time-smash-logo.png`: black splat, for orange and light backgrounds. Used on the main menu.
-- `blanket-time-smash-logo-dark.png`: orange splat, for near-black backgrounds. Used on the startup splash. Never place it on the menu orange, where the splat disappears.
+- `assets/branding/blanket-time-smash-logo.png`: black splat, for orange and light backgrounds. Used on the main menu.
+- `assets/branding/blanket-time-smash-logo-dark.png`: orange splat, for near-black backgrounds. Used on the startup splash. Never place it on the menu orange, where the splat disappears.
 
-The original badge files, `blanket-time-logo.png` and `bt-logo-no-bg.png`, stay as sources.
+The original badge files, `assets/branding/source/blanket-time-logo.png` and `assets/branding/source/bt-logo-no-bg.png`, stay as sources. The owner's cover art is `assets/branding/blanket-time-cover.png`.
 
 [Call] The window and program icon is the hooded figure and clock without the lettering, since text is unreadable at icon size.
 
@@ -178,7 +204,7 @@ The original badge files, `blanket-time-logo.png` and `bt-logo-no-bg.png`, stay 
    - simulated 8-player matches with 100 ms round trips and 2% packet loss run for 10 minutes with identical checksums;
    - re-running 8 ticks with 8 fighters fits comfortably inside one 60 fps frame on the owner's PC;
    - the owner and at least one friend connect over the internet by code with no router changes. Repeat with as many friends as are available.
-2. **Movement** in practice mode, tuned until the owner likes the feel.
+2. **Movement** in practice mode, tuned until the owner likes the feel. Uses one placeholder rendered character, which also proves the art pipeline end to end (see Art pipeline).
 3. **Fighting** with the base moveset.
 4. **Two characters** and the content system.
 5. **Two stages** and the 8-player camera.
