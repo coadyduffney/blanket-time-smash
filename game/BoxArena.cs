@@ -133,6 +133,11 @@ public sealed partial class BoxArena : Node2D
                 _effects.AddHit(Middle(feet), Vector2.Up, 1, ColorOf(matchEvent.Player));
                 _camera.Shake(12 * share, Vector2.Up);
                 break;
+            case MatchEventKind.Land when Moves.Of(fighter).Slam is not null:
+                _camera.Shake(9 * share, Vector2.Up);
+                for (var i = -3; i <= 3; i++)
+                    _effects.AddDust(feet + new Vector2(i * 8, 0), new Vector2(i * 2.5f, 1.5f), 12);
+                break;
             case MatchEventKind.Jump or MatchEventKind.Land:
                 _effects.AddDust(feet, new Vector2(-4, 0.5f));
                 _effects.AddDust(feet, new Vector2(4, 0.5f));
@@ -208,7 +213,7 @@ public sealed partial class BoxArena : Node2D
             flash = 0.85f;
         if (fighter.FreezeTicks > 0 && fighter.HitstunTicks > 0)
             feet.X += fighter.FreezeTicks % 2 == 0 ? 4 : -4; // Whoever was hit rattles in place.
-        else if (fighter.ChargeTicks > 0 && fighter.AttackTicks == Moves.Get(fighter.Move).ChargeAt)
+        else if (fighter.ChargeTicks > 0 && fighter.AttackTicks == Moves.Of(fighter).ChargeAt)
         {
             feet.X += _state!.Tick % 4 < 2 ? 1 : -1;
             flash = _state.Tick / 4 % 2 * (0.15f + 0.35f * fighter.ChargeTicks / BoxRules.MaxChargeTicks);
@@ -249,7 +254,7 @@ public sealed partial class BoxArena : Node2D
             return;
 
         // It is drawn exactly as big as it is.
-        var middle = Middle(ToUnits(fighter.Pos));
+        var middle = ToUnits(fighter.Pos) + new Vector2(0, Bodies.Get(fighter.Kind).Height / 2f);
         if (fighter.FreezeTicks > 0)
             middle.X += fighter.FreezeTicks % 2 == 0 ? 2 : -2;
         var centre = _camera.ToScreen(middle);
@@ -274,7 +279,7 @@ public sealed partial class BoxArena : Node2D
         {
             var angle = _state!.Tick * 0.09f + i * Mathf.Tau / stars;
             var at = ToUnits(fighter.Pos)
-                + new Vector2(26 * Mathf.Cos(angle), BoxRules.BoxHeight + 4 + 7 * Mathf.Sin(angle));
+                + new Vector2(26 * Mathf.Cos(angle), Bodies.Get(fighter.Kind).Height + 4 + 7 * Mathf.Sin(angle));
             var shape = new Vector2[corners];
             for (var corner = 0; corner < corners; corner++)
             {
@@ -292,7 +297,7 @@ public sealed partial class BoxArena : Node2D
         if (!fighter.Active || fighter.AttackTicks == 0)
             return;
 
-        var move = Moves.Get(fighter.Move);
+        var move = Moves.Of(fighter);
         foreach (var hit in move.Hits)
         {
             DrawSwoosh(fighter, hit);
@@ -308,10 +313,14 @@ public sealed partial class BoxArena : Node2D
         if (shot.Move == MoveId.None)
             return;
 
-        var data = Moves.Get(shot.Move).Shot!;
+        var data = Moves.Of(shot);
         var at = ToUnits(shot.Pos) + new Vector2(0, data.Height / 2f);
         var size = new Vector2(data.Width, data.Height);
-        if (data.Burst is null)
+        if (shot.Kind == FighterKind.Meatball)
+        {
+            DrawMeatball(at, size, shot.Ticks * -0.16f * shot.Facing);
+        }
+        else if (data.Burst is null)
         {
             DrawPillow(at, size * 1.15f, shot.Ticks * -0.28f * shot.Facing, color);
         }
@@ -329,6 +338,21 @@ public sealed partial class BoxArena : Node2D
 
         if (ShowsHitAreas)
             _overlay.DrawRect(Area(at.X - size.X / 2, at.Y - size.Y / 2, size.X, size.Y), AttackEdge, false, 2);
+    }
+
+    /// <summary>A small meatball that rolls, with an edge like a sticker.</summary>
+    private void DrawMeatball(Vector2 at, Vector2 size, float turn)
+    {
+        DrawBlob(at, size + new Vector2(7, 7), turn, 2, Look.Paper);
+        DrawBlob(at, size + new Vector2(4, 4), turn, 2, Look.Soot);
+        DrawBlob(at, size, turn, 2, new Color("6e3a20"));
+        DrawBlob(at + new Vector2(-1.5f, 2), size * 0.78f, turn, 2, new Color("96552f"));
+        foreach (var (angle, distance, dot) in new[] { (0.4f, 0.26f, 5f), (2.3f, 0.3f, 4f), (4.1f, 0.24f, 5.5f) })
+        {
+            DrawBlob(
+                at + Vector2.FromAngle(turn + angle) * size.X * distance, new Vector2(dot, dot), 0, 2,
+                new Color("5a2c17"));
+        }
     }
 
     /// <summary>A pillow in the colour of whoever threw it, with an edge like a sticker.</summary>
@@ -404,7 +428,7 @@ public sealed partial class BoxArena : Node2D
         if (age < 0 || left <= 0)
             return;
 
-        var middle = new Vector2(0, BoxRules.BoxHeight / 2f);
+        var middle = new Vector2(0, Bodies.Get(fighter.Kind).Height / 2f);
         var centre = new Vector2(hit.X + hit.Width / 2f, hit.Y + hit.Height / 2f);
         var towards = centre - middle;
         var isAround = towards.Length() < 12; // A hit area on all sides gets a whole ring.
@@ -446,7 +470,7 @@ public sealed partial class BoxArena : Node2D
         if (!fighter.Active)
             return;
 
-        var head = _camera.ToScreen(ToUnits(fighter.Pos) + new Vector2(0, BoxRules.BoxHeight * 1.1f));
+        var head = _camera.ToScreen(ToUnits(fighter.Pos) + new Vector2(0, Bodies.Get(fighter.Kind).Height * 1.1f));
         _overlay.DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
 
         DrawTagLine(name, head + new Vector2(0, -12), TagFontSize, Colors.White);

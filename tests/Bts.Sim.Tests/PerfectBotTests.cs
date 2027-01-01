@@ -12,9 +12,12 @@ public class PerfectBotTests(ITestOutputHelper output)
     private sealed record Result(int[] Falls, int[] OwnFaults, int[] HitsTaken, Dictionary<Motion, int> Motions, Dictionary<MoveId, int> Moves, double MsPerTick);
 
     /// <summary>Plays a match in which each side's inputs arrive after the input delay, as they do in the game.</summary>
-    private static Result Play(int ticks, params Func<MatchState, InputFrame>[] players)
+    private static Result Play(int ticks, params Func<MatchState, InputFrame>[] players) =>
+        Play(ticks, [], players);
+
+    private static Result Play(int ticks, FighterKind[] kinds, Func<MatchState, InputFrame>[] players)
     {
-        var state = MatchState.Create(2, 1);
+        var state = MatchState.Create(2, 1, default, kinds);
         var delayed = new Queue<InputFrame[]>();
         for (var i = 0; i < InputDelay; i++)
             delayed.Enqueue(new InputFrame[2]);
@@ -75,6 +78,21 @@ public class PerfectBotTests(ITestOutputHelper output)
         Assert.All(
             new[] { MoveId.NeutralSpecial, MoveId.SideSpecial, MoveId.UpSpecial, MoveId.DownSpecial },
             move => Assert.Contains(results, r => r.Moves.ContainsKey(move)));
+    }
+
+    /// <summary>Two equally good players, so that neither character is hopeless against the other.</summary>
+    [Fact]
+    public void MeatballAndJohnAreAMatchForEachOther()
+    {
+        var results = new Result[6];
+        Parallel.For(0, results.Length, seed => results[seed] = Play(
+            Minute, [FighterKind.John, FighterKind.Meatball], [Perfect(0, seed + 50), Perfect(1, seed + 150)]));
+
+        foreach (var result in results)
+            Report("John-Meatball", result);
+        int john = results.Sum(r => r.Falls[0]), meatball = results.Sum(r => r.Falls[1]);
+        Assert.True(john >= 2 && meatball >= 2, $"John fell {john} times and Meatball {meatball} times.");
+        Assert.True(results.Sum(r => r.OwnFaults[1]) <= 1, "Meatball falls off by himself.");
     }
 
     [Fact]

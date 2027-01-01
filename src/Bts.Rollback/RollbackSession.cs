@@ -88,9 +88,9 @@ public sealed class RollbackSession
 
         _config = config;
         _transport = transport;
-        Current = MatchState.Create(config.PlayerCount, config.Seed, config.Rules);
+        Current = MatchState.Create(config.PlayerCount, config.Seed, config.Rules, config.Kinds);
         for (var i = 0; i < RingSize; i++)
-            _states[i] = MatchState.Create(config.PlayerCount, config.Seed, config.Rules);
+            _states[i] = MatchState.Create(config.PlayerCount, config.Seed, config.Rules, config.Kinds);
 
         _inputs = new InputFrame[config.PlayerCount][];
         for (var player = 0; player < config.PlayerCount; player++)

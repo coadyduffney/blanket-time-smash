@@ -41,7 +41,8 @@ public static class Combat
         bool isSideways = Math.Abs(x) >= MovementRules.TiltZone;
         MoveId move = isVertical ? (y > 0 ? MoveId.UpSpecial : MoveId.DownSpecial)
             : isSideways ? MoveId.SideSpecial : MoveId.NeutralSpecial;
-        if (!fighter.Grounded && Moves.Get(move).Rushes.Length > 0)
+        Move data = Moves.Get(move, fighter.Kind);
+        if (!fighter.Grounded && data.Rushes.Length > 0)
         {
             byte bit = BitOf(move);
             if ((fighter.AirSpecials & bit) != 0) return;
@@ -49,6 +50,7 @@ public static class Combat
         }
         if (isSideways) fighter.Facing = (sbyte)Math.Sign(x);
         Start(ref fighter, move, tick);
+        if (!fighter.Grounded && data.Slam is { } slam) fighter.AttackTicks = slam.Air;
     }
 
     /// <summary>Whether a special that rushes is used up until the fighter lands.</summary>
@@ -68,12 +70,16 @@ public static class Combat
         fighter.SwingTick = tick;
     }
 
-    /// <summary>Moves the attack on by a tick, unless it is being charged.</summary>
+    /// <summary>Whether the fighter is dropping in a slam, which goes on until there is ground.</summary>
+    internal static bool IsSlamming(in BoxFighter fighter) =>
+        !fighter.Grounded && Moves.Of(fighter).Slam is { } slam && fighter.AttackTicks == slam.From;
+
+    /// <summary>Moves the attack on by a tick, unless it is being charged or waits for the ground.</summary>
     internal static void Advance(ref BoxFighter fighter)
     {
-        if (fighter.AttackTicks == 0) return;
+        if (fighter.AttackTicks == 0 || IsSlamming(fighter)) return;
 
-        Move move = Moves.Get(fighter.Move);
+        Move move = Moves.Of(fighter);
         if (fighter.AttackTicks == move.ChargeAt
             && fighter.ChargeTicks < BoxRules.MaxChargeTicks
             && (fighter.AttackHeld || fighter.SmashHeld))
@@ -151,7 +157,7 @@ public static class Combat
                 int found = FindHit(attacker, target, out bool isBlocked);
                 if (found < 0) continue;
 
-                HitArea hit = Moves.Get(attacker.Move).Hits[found];
+                HitArea hit = Moves.Of(attacker).Hits[found];
                 attacker.HitMask |= (byte)(1 << t);
                 hitThisTick[a] |= 1 << t;
                 int dealt = hit.Damage
@@ -212,7 +218,7 @@ public static class Combat
             if (shot.Move == MoveId.None) continue;
 
             int owner = Shots.OwnerOf(i);
-            ShotData data = Moves.Get(shot.Move).Shot!;
+            ShotData data = Moves.Of(shot);
             bool isBursting = Shots.IsBursting(shot);
             bool isTouched = false;
             for (int t = 0; t < state.PlayerCount; t++)
@@ -236,9 +242,11 @@ public static class Combat
         }
     }
 
+    /// <param name="speed">For someone of normal weight.</param>
     /// <param name="facing">The side that the attacker faces, which an angle of 0 launches to.</param>
     internal static void Launch(ref BoxFighter target, Fix speed, int angle, int facing)
     {
+        speed = speed * Fix.Ratio(100, Bodies.Get(target.Kind).Weight);
         Fix x = speed * Cos(angle);
         Fix y = speed * Sin(angle);
         if (target.Grounded && y < default(Fix)) y = -y; // Nobody can be knocked into the ground: they bounce.
@@ -266,7 +274,7 @@ public static class Combat
         Fix ahead = target.Pos.X - attacker.Pos.X;
         if (attacker.Facing < 0) ahead = -ahead;
         Fix above = target.Pos.Y - attacker.Pos.Y;
-        Fix half = Fix.FromInt(BoxRules.BoxWidth / 2);
+        Fix half = Fix.FromInt(Bodies.Get(target.Kind).Width / 2);
         return ahead + half > Fix.FromInt(x)
             && ahead - half < Fix.FromInt(x + width)
             && above < Fix.FromInt(y + height)
@@ -282,14 +290,14 @@ public static class Combat
     private static int FindHit(in BoxFighter attacker, in BoxFighter target, out bool isBlocked)
     {
         isBlocked = false;
-        HitArea[] hits = Moves.Get(attacker.Move).Hits;
+        HitArea[] hits = Moves.Of(attacker).Hits;
         if (target.Motion == Motion.Shield)
         {
             // Distance to the target in the direction the attacker faces, so both directions share one test.
             Fix ahead = target.Pos.X - attacker.Pos.X;
             if (attacker.Facing < 0) ahead = -ahead;
             Fix above = target.Pos.Y - attacker.Pos.Y;
-            Fix middle = above + Fix.FromInt(BoxRules.BoxHeight / 2);
+            Fix middle = above + Fix.FromInt(Bodies.Get(target.Kind).Height / 2);
             Fix radius = Fix.FromInt(ShieldRadius(target));
             for (int i = 0; i < hits.Length; i++)
             {

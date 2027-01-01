@@ -27,6 +27,7 @@ internal sealed class OfflineTest
         Config = new SessionConfig(seats.Count, You, MatchId: seed, Seed: seed)
         {
             Rules = MatchRules.Standard(seats.Count),
+            Kinds = [.. seats.Select(seat => seat.Character.Kind)],
         };
         Transport = network.For(You);
         Seats = seats;

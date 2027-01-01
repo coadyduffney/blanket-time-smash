@@ -15,6 +15,10 @@ internal sealed class SessionHarness
     /// <summary>Three updates take 50 ms, which is 60 per second.</summary>
     private static readonly int[] StepMs = [16, 17, 17];
 
+    /// <summary>Different characters, so that every test also covers what sets them apart.</summary>
+    private static readonly FighterKind[] Kinds =
+        [.. Enumerable.Range(0, BoxRules.MaxPlayers).Select(i => i % 2 == 0 ? FighterKind.John : FighterKind.Meatball)];
+
     private readonly Peer[] _peers;
     private readonly MatchRules _rules;
     private long _targetMs;
@@ -38,7 +42,7 @@ internal sealed class SessionHarness
         {
             var config = new SessionConfig(players, i, MatchId, i == wrongSeedFor ? MatchSeed + 1 : MatchSeed)
             {
-                InputDelay = inputDelay, MaxPrediction = maxPrediction, Rules = rules,
+                InputDelay = inputDelay, MaxPrediction = maxPrediction, Rules = rules, Kinds = Kinds,
             };
             _peers[i] = new Peer(config, Network.For(i), new RandomInputs(seed * 100 + i));
         }
@@ -96,7 +100,7 @@ internal sealed class SessionHarness
     public void AssertMatchesPlainSimulation()
     {
         var ticks = ComparableTicks();
-        var state = MatchState.Create(_peers.Length, MatchSeed, _rules);
+        var state = MatchState.Create(_peers.Length, MatchSeed, _rules, Kinds);
         var inputs = new InputFrame[_peers.Length];
         for (var tick = 0; tick < ticks; tick++)
         {
@@ -141,7 +145,7 @@ internal sealed class SessionHarness
         var lastDrop = dropTicks.Where(tick => tick != int.MaxValue).Max();
         Assert.True(ticks - lastDrop >= minTicksAfterDrop, $"Only {ticks - lastDrop} ticks after the last drop.");
 
-        var state = MatchState.Create(_peers.Length, MatchSeed, _rules);
+        var state = MatchState.Create(_peers.Length, MatchSeed, _rules, Kinds);
         var inputs = new InputFrame[_peers.Length];
         for (var tick = 0; tick < ticks; tick++)
         {

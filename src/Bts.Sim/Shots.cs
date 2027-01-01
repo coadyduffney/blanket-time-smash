@@ -6,6 +6,9 @@ public struct Shot
     /// <summary>The move it came from, or None if the slot is free.</summary>
     public MoveId Move;
 
+    /// <summary>Whose version of the move.</summary>
+    public FighterKind Kind;
+
     /// <summary>The middle of its lower edge.</summary>
     public FixVec2 Pos;
     public FixVec2 Vel;
@@ -28,7 +31,7 @@ public static class Shots
 
     /// <summary>Whether it is going off right now.</summary>
     public static bool IsBursting(in Shot shot) =>
-        shot.Move != MoveId.None && Moves.Get(shot.Move).Shot is { Burst: not null } data && shot.Ticks > data.Life;
+        shot.Move != MoveId.None && Moves.Of(shot) is { Burst: not null } data && shot.Ticks > data.Life;
 
     /// <summary>Moves everything on, and then adds what the fighters let go of in this tick.</summary>
     internal static void Step(MatchState state)
@@ -43,13 +46,13 @@ public static class Shots
         {
             ref readonly BoxFighter fighter = ref state.Fighters[i];
             if (!fighter.Active || fighter.AttackTicks == 0 || fighter.FreezeTicks > 0) continue;
-            if (Moves.Get(fighter.Move).Shot is { } data && data.At == fighter.AttackTicks) Add(state, i, data);
+            if (Moves.Of(fighter).Shot is { } data && data.At == fighter.AttackTicks) Add(state, i, data);
         }
     }
 
     private static void Advance(MatchState state, int slot, ref Shot shot)
     {
-        ShotData data = Moves.Get(shot.Move).Shot!;
+        ShotData data = Moves.Of(shot);
         shot.Ticks++;
         if (data.Burst is { } burst && shot.Ticks > data.Life)
         {
@@ -70,8 +73,9 @@ public static class Shots
 
         bool found = false;
         Fix highest = default;
-        // What bursts lies down wherever it can. Anything else flies past platforms and ends at the floor.
-        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(0, data.Burst is null ? 1 : Stage.Surfaces.Length))
+        // What bursts or bounces uses every surface. Anything else flies past platforms and ends at the floor.
+        bool usesAll = data.Burst is not null || data.Bounce > 0;
+        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(0, usesAll ? Stage.Surfaces.Length : 1))
         {
             Fix height = Fix.FromInt(surface.Y);
             if (old.Y < height || shot.Pos.Y > height || !surface.IsUnder(shot.Pos.X)) continue;
@@ -80,6 +84,12 @@ public static class Shots
         }
         if (!found) return;
 
+        if (data.Bounce > 0)
+        {
+            shot.Pos = shot.Pos with { Y = highest };
+            shot.Vel = shot.Vel with { Y = Fix.FromInt(data.Bounce) };
+            return;
+        }
         if (data.Burst is null)
         {
             shot = default;
@@ -104,6 +114,7 @@ public static class Shots
         state.Shots[free] = new Shot
         {
             Move = fighter.Move,
+            Kind = fighter.Kind,
             Pos = fighter.Pos + new FixVec2(Fix.FromInt(fighter.Facing * data.X), Fix.FromInt(data.Y)),
             Vel = new FixVec2(Fix.FromInt(fighter.Facing * data.Speed), Fix.FromInt(data.Up)),
             Facing = fighter.Facing,
@@ -113,7 +124,7 @@ public static class Shots
     /// <summary>Whether the shot touches the target this tick, and whether that is only their shield.</summary>
     internal static bool Touches(in Shot shot, in BoxFighter target, out bool isBlocked)
     {
-        ShotData data = Moves.Get(shot.Move).Shot!;
+        ShotData data = Moves.Of(shot);
         int width = data.Width, height = data.Height;
         Fix bottom = shot.Pos.Y;
         if (data.Burst is { } burst && shot.Ticks > data.Life)
@@ -126,10 +137,11 @@ public static class Shots
         Fix across = target.Pos.X - shot.Pos.X;
         Fix above = target.Pos.Y - bottom;
 
+        Body body = Bodies.Get(target.Kind);
         isBlocked = false;
         if (target.Motion == Motion.Shield)
         {
-            Fix middle = above + Fix.FromInt(BoxRules.BoxHeight / 2);
+            Fix middle = above + Fix.FromInt(body.Height / 2);
             Fix radius = Fix.FromInt(Combat.ShieldRadius(target));
             Fix x = across - Fix.Clamp(across, -half, half);
             Fix y = middle - Fix.Clamp(middle, default, Fix.FromInt(height));
@@ -137,7 +149,7 @@ public static class Shots
             if (isBlocked) return true;
         }
 
-        return Fix.Abs(across) < half + Fix.FromInt(BoxRules.BoxWidth / 2)
+        return Fix.Abs(across) < half + Fix.FromInt(body.Width / 2)
             && above < Fix.FromInt(height)
             && above + Fix.FromInt(Movement.HeightOf(target)) > default(Fix);
     }

@@ -82,10 +82,11 @@ public class CombatTests
     }
 
     /// <summary>Starts a move by hand, with someone standing right where its first hit area is.</summary>
-    private static MatchState Swinging(MoveId id, int facing)
+    private static MatchState Swinging(MoveId id, int facing, FighterKind kind = FighterKind.John)
     {
-        HitArea hit = Moves.Get(id).Hits[0];
+        HitArea hit = Moves.Get(id, kind).Hits[0];
         var state = Placed(0, facing * (hit.X + hit.Width / 2));
+        state.Fighters[0].Kind = kind;
         state.Fighters[0].Facing = (sbyte)facing;
         state.Fighters[0].Move = id;
         state.Fighters[0].AttackTicks = 1;
@@ -94,16 +95,26 @@ public class CombatTests
         return state;
     }
 
-    public static TheoryData<MoveId> AllMoves => [.. Enum.GetValues<MoveId>().Where(id => Moves.Get(id).Hits.Length > 0)];
+    public static TheoryData<MoveId, FighterKind> AllMoves
+    {
+        get
+        {
+            var data = new TheoryData<MoveId, FighterKind>();
+            foreach (FighterKind kind in Enum.GetValues<FighterKind>())
+                foreach (MoveId id in Enum.GetValues<MoveId>().Where(id => Moves.Get(id, kind).Hits.Length > 0))
+                    data.Add(id, kind);
+            return data;
+        }
+    }
 
     [Theory, MemberData(nameof(AllMoves))]
-    public void EveryMoveHitsWhenAndWhereItsDataSays(MoveId id)
+    public void EveryMoveHitsWhenAndWhereItsDataSays(MoveId id, FighterKind kind)
     {
-        Move move = Moves.Get(id);
+        Move move = Moves.Get(id, kind);
         HitArea hit = move.Hits[0];
         foreach (int facing in new[] { 1, -1 })
         {
-            var state = Swinging(id, facing);
+            var state = Swinging(id, facing, kind);
             FixVec2[] places = [state.Fighters[0].Pos, state.Fighters[1].Pos];
             int ticks = 0;
             while (state.Fighters[1].HitTick == BoxRules.Never && ticks++ < 60)

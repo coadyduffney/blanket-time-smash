@@ -53,6 +53,7 @@ def pose_at(keys, tick):
 
 
 def apply(armature, p, grounded, rolling):
+    """A pose can also have squash, the part of the height to lose, and stretch, units to add to the R and L arm."""
     angles = {"hips": (p["hips"], 0, 0), "chest": (p["chest"], 0, p["twist"]),
               "head": (p["head"], 0, HEAD_TURN - p["twist"] * 0.8 + p["look"])}
     for side, arm, leg in zip("RL", p["arms"], p["legs"]):
@@ -62,17 +63,22 @@ def apply(armature, p, grounded, rolling):
         angles[f"thigh.{side}"] = (leg[0] + p["hips"], leg[2], 0)
         angles[f"shin.{side}"] = (-leg[1], 0, 0)
         angles[f"foot.{side}"] = (leg[1] - leg[0] + p["toes"], 0, 0)
-    rig.pose(armature, angles)
+    rig.pose(armature, angles, dict(zip(("forearm.R", "forearm.L"), p.get("stretch", (0, 0)))))
     bpy.context.view_layer.update()
     lift = p["up"] - (rig.lowest_foot(armature) if grounded else 0)
     armature.matrix_world = (
-        Matrix.Translation((p["along"], 0, lift))
+        Matrix.Translation((p["along"], 0, 0)) @ squashed(p.get("squash", 0)) @ Matrix.Translation((0, 0, lift))
         @ Matrix.Rotation(math.radians(BODY_TURN - p["turn"]), 4, "Z")
         @ Matrix.Translation((0, 0, PIVOT)) @ Matrix.Rotation(math.radians(p["flip"]), 4, "Y")
         @ Matrix.Translation((0, 0, -PIVOT)))
     if rolling and p["flip"] % 360:
         bpy.context.view_layer.update()
         armature.matrix_world = Matrix.Translation((0, 0, -lowest_point())) @ armature.matrix_world
+
+
+def squashed(part):
+    """Flatter and wider, or the other way round if the part is negative."""
+    return Matrix.Diagonal((1 + part * 0.6, 1 + part * 0.6, 1 - part, 1))
 
 
 def smoke_place(armature, model):
@@ -224,7 +230,12 @@ def save(pixels, path):
     image.save()
 
 
+def read_moves(fighter):
+    return json.loads((ROOT / "src" / "Bts.Sim" / "Content" / f"{fighter}-moves.json").read_text("utf-8"))
+
+
 def main():
+    global VIEW
     parser = argparse.ArgumentParser()
     parser.add_argument("fighter")
     parser.add_argument("--only", nargs="*", help="Render just these animations, as a preview sheet.")
@@ -233,12 +244,13 @@ def main():
     source = ROOT / "art" / "fighters" / arguments.fighter
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    armature = rig.create_armature()
     model = load(source / "model.py")
+    armature = rig.create_armature(getattr(model, "BONES", None))
     model.build(armature)
-    scene = set_up_scene()
-    moves = json.loads((ROOT / "src" / "Bts.Sim" / "Content" / f"{arguments.fighter}-moves.json").read_text("utf-8"))
     module = load(source / "animations.py")
+    VIEW = getattr(module, "VIEW", VIEW)
+    scene = set_up_scene()
+    moves = read_moves("base") | read_moves(arguments.fighter)  # A file only has what differs from the base.
     animations = module.create(moves)
     missing = set(moves) - set(animations)
     if missing:

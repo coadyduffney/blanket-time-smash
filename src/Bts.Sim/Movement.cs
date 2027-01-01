@@ -52,7 +52,8 @@ public enum Motion : byte
 public static class Movement
 {
     private static readonly Fix FloorEdge = Fix.FromInt(BoxRules.FloorHalfWidth);
-    private static readonly Fix HalfWidth = Fix.FromInt(BoxRules.BoxWidth / 2);
+
+    private static Fix HalfWidth(in BoxFighter fighter) => Fix.FromInt(Bodies.Get(fighter.Kind).Width / 2);
 
     /// <summary>Whether attacks pass through the fighter.</summary>
     public static bool IsInvulnerable(in BoxFighter fighter) => fighter.SafeTicks > 0 || fighter.Motion switch
@@ -69,7 +70,7 @@ public static class Movement
     };
 
     public static int HeightOf(in BoxFighter fighter) =>
-        fighter.Motion == Motion.Crouch ? BoxRules.CrouchHeight : BoxRules.BoxHeight;
+        fighter.Motion == Motion.Crouch ? Bodies.Get(fighter.Kind).CrouchHeight : Bodies.Get(fighter.Kind).Height;
 
     /// <summary>Notes what the player does, even while the fighter cannot react to it.</summary>
     internal static void ReadInput(ref BoxFighter fighter, InputFrame input)
@@ -203,7 +204,7 @@ public static class Movement
         if (fighter.AttackTicks > 0)
         {
             if (TryRush(ref fighter)) return;
-            if (Moves.Get(fighter.Move).Push is { } push
+            if (Moves.Of(fighter).Push is { } push
                 && fighter.AttackTicks >= push.From && fighter.AttackTicks <= push.To)
                 fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * push.Speed) };
             else
@@ -271,6 +272,11 @@ public static class Movement
     /// <summary>Carries a fighter along while their special says so, on the ground or in the air.</summary>
     private static bool TryRush(ref BoxFighter fighter)
     {
+        if (Combat.IsSlamming(fighter))
+        {
+            fighter.Vel = new FixVec2(default, Fix.FromInt(-Moves.Of(fighter).Slam!.Speed));
+            return true;
+        }
         if (RushOf(fighter) is not { } rush) return false;
 
         fighter.Vel = new FixVec2(Fix.FromInt(fighter.Facing * rush.X), Fix.FromInt(rush.Y));
@@ -282,7 +288,7 @@ public static class Movement
     private static Rush? RushOf(in BoxFighter fighter)
     {
         if (fighter.AttackTicks == 0) return null;
-        foreach (Rush rush in Moves.Get(fighter.Move).Rushes)
+        foreach (Rush rush in Moves.Of(fighter).Rushes)
         {
             if (fighter.AttackTicks >= rush.From && fighter.AttackTicks <= rush.To) return rush;
         }
@@ -387,13 +393,14 @@ public static class Movement
             fighter.Facing = (sbyte)Math.Sign(x);
             SetMotion(ref fighter, Motion.Dash);
             fighter.DashTick = tick;
-            fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * MovementRules.DashSpeed) };
+            fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * Bodies.Get(fighter.Kind).DashSpeed) };
         }
         else if (isFull)
         {
             fighter.Facing = (sbyte)Math.Sign(x);
             KeepMotion(ref fighter, Motion.Run);
-            fighter.Vel = fighter.Vel with { X = Fix.FromInt(fighter.Facing * MovementRules.RunSpeed) };
+            Fix speed = Bodies.Get(fighter.Kind).RunSpeed;
+            fighter.Vel = fighter.Vel with { X = fighter.Facing < 0 ? -speed : speed };
         }
         else if (y <= -MovementRules.CrouchZone)
         {
@@ -404,7 +411,7 @@ public static class Movement
         {
             fighter.Facing = (sbyte)Math.Sign(x);
             KeepMotion(ref fighter, Motion.Walk);
-            Fix wanted = MovementRules.WalkSpeed * Fix.Ratio(Math.Abs(x), MovementRules.FullZone);
+            Fix wanted = Bodies.Get(fighter.Kind).WalkSpeed * Fix.Ratio(Math.Abs(x), MovementRules.FullZone);
             Approach(ref fighter, fighter.Facing < 0 ? -wanted : wanted, MovementRules.WalkAcceleration);
         }
         else
@@ -416,11 +423,12 @@ public static class Movement
 
     private static void TakeOff(ref BoxFighter fighter, int x, int y, int tick)
     {
-        Fix most = Fix.FromInt(MovementRules.RunSpeed);
+        Body body = Bodies.Get(fighter.Kind);
+        Fix most = body.RunSpeed;
         Fix push = Fix.Ratio(MovementRules.JumpPush * x, BoxRules.StickRange);
         fighter.Vel = new FixVec2(
             Fix.Clamp(fighter.Vel.X + push, -most, most),
-            Fix.FromInt(fighter.JumpHeld ? MovementRules.FullHopSpeed : MovementRules.ShortHopSpeed));
+            Fix.FromInt(fighter.JumpHeld ? body.FullHopSpeed : body.ShortHopSpeed));
         fighter.JumpTick = tick;
         LeaveGround(ref fighter);
         if (Take(ref fighter.ShieldBuffer)) StartAirDodge(ref fighter, x, y, tick);
@@ -429,6 +437,8 @@ public static class Movement
     private static void ControlInAir(ref BoxFighter fighter, int x, int y, int tick)
     {
         if (TryRush(ref fighter)) return;
+
+        Body body = Bodies.Get(fighter.Kind);
 
         if (fighter.Motion == Motion.Air && fighter.AttackTicks == 0)
         {
@@ -443,17 +453,17 @@ public static class Movement
                 fighter.AirJumpTick = tick;
                 fighter.FastFalling = false;
                 fighter.Vel = new FixVec2(
-                    Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange), Fix.FromInt(MovementRules.AirJumpSpeed));
+                    Fix.Ratio(body.AirSpeed * x, BoxRules.StickRange), Fix.FromInt(body.AirJumpSpeed));
             }
             bool smash = Take(ref fighter.SmashBuffer) | Take(ref fighter.GrabBuffer);
             if (Take(ref fighter.SpecialBuffer)) Combat.StartSpecial(ref fighter, x, y, tick);
             else if (Take(ref fighter.AttackBuffer) || smash) Combat.StartInAir(ref fighter, x, y, tick);
         }
 
-        Fix wanted = Fix.Ratio(MovementRules.AirSpeed * x, BoxRules.StickRange);
+        Fix wanted = Fix.Ratio(body.AirSpeed * x, BoxRules.StickRange);
         bool isFasterThanWanted = Fix.Abs(fighter.Vel.X) > Fix.Abs(wanted)
             && (fighter.TiltX == 0 || fighter.Vel.X > default(Fix) == x > 0);
-        Approach(ref fighter, wanted, isFasterThanWanted ? MovementRules.AirFriction : MovementRules.AirAcceleration);
+        Approach(ref fighter, wanted, isFasterThanWanted ? MovementRules.AirFriction : body.AirAcceleration);
 
         // Smashes and specials come with a direction, which is not a wish to fall.
         if (IsFlicked(fighter.TiltY, y) && y < 0 && fighter.Vel.Y <= default(Fix)
@@ -517,7 +527,7 @@ public static class Movement
         {
             LetGo(ref fighter);
             fighter.JumpTick = tick;
-            fighter.Vel = new FixVec2(default, Fix.FromInt(MovementRules.LedgeJumpSpeed));
+            fighter.Vel = new FixVec2(default, Fix.FromInt(Bodies.Get(fighter.Kind).LedgeJumpSpeed));
         }
         else if (Take(ref fighter.ShieldBuffer))
         {
@@ -549,14 +559,15 @@ public static class Movement
         int distance = isRoll ? MovementRules.LedgeRollDistance : MovementRules.ClimbDistance;
         int up = total / 3;
         int side = Side(fighter);
-        Fix outside = FloorEdge + HalfWidth;
+        Fix half = HalfWidth(fighter);
+        Fix outside = FloorEdge + half;
 
         Fix x = outside;
         Fix y = default;
         if (fighter.MotionTicks < up)
             y = Fix.Ratio(-MovementRules.HangDepth * (up - fighter.MotionTicks), up);
         else
-            x = outside - (HalfWidth + Fix.FromInt(distance)) * Fix.Ratio(fighter.MotionTicks - up, total - up);
+            x = outside - (half + Fix.FromInt(distance)) * Fix.Ratio(fighter.MotionTicks - up, total - up);
         fighter.Pos = new FixVec2(side < 0 ? -x : x, y);
 
         if (fighter.MotionTicks < total) return;
@@ -568,15 +579,16 @@ public static class Movement
     private static void Move(MatchState state, int slot)
     {
         ref BoxFighter fighter = ref state.Fighters[slot];
-        bool isGliding = fighter.HitstunTicks == 0 && RushOf(fighter) is not null
+        bool isGliding = fighter.HitstunTicks == 0 && (RushOf(fighter) is not null || Combat.IsSlamming(fighter))
             || fighter.Motion == Motion.AirDodge && fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks;
         if (!fighter.Grounded && !isGliding)
         {
+            Body body = Bodies.Get(fighter.Kind);
             Fix fall = fighter.FastFalling
-                ? Fix.FromInt(-MovementRules.FastFallSpeed)
+                ? Fix.FromInt(-body.FastFallSpeed)
                 : Fix.Max(
-                    fighter.Vel.Y - (fighter.HitstunTicks > 0 ? BoxRules.HitstunGravity : MovementRules.Gravity),
-                    Fix.Min(fighter.Vel.Y, Fix.FromInt(-MovementRules.FallSpeed)));
+                    fighter.Vel.Y - (fighter.HitstunTicks > 0 ? BoxRules.HitstunGravity : body.Gravity),
+                    Fix.Min(fighter.Vel.Y, Fix.FromInt(-body.FallSpeed)));
             fighter.Vel = fighter.Vel with { Y = fall };
         }
 
@@ -640,7 +652,15 @@ public static class Movement
         ResetAir(ref fighter);
         if (fighter.Motion == Motion.Broken) return true;
 
-        fighter.LandingLag = fighter.AttackTicks > 0 ? Moves.Get(fighter.Move).Landing : 0;
+        Move move = Moves.Of(fighter);
+        if (fighter.AttackTicks > 0 && move.Slam is { } slam)
+        {
+            fighter.AttackTicks = slam.Land;
+            fighter.Vel = default;
+            SetMotion(ref fighter, Motion.Stand);
+            return true;
+        }
+        fighter.LandingLag = fighter.AttackTicks > 0 ? move.Landing : 0;
         if (fighter.LandingLag > 0)
         {
             Combat.Stop(ref fighter);
@@ -657,10 +677,11 @@ public static class Movement
     /// </summary>
     private static void HitFloorFromOutside(ref BoxFighter fighter, FixVec2 old)
     {
-        Fix height = Fix.FromInt(BoxRules.BoxHeight);
+        Fix half = HalfWidth(fighter);
+        Fix height = Fix.FromInt(Bodies.Get(fighter.Kind).Height);
         Fix bottom = Fix.FromInt(-Stage.FloorDepth);
         Fix reach = Fix.Abs(fighter.Pos.X);
-        if (fighter.Pos.Y >= default(Fix) || fighter.Pos.Y + height <= bottom || reach >= FloorEdge + HalfWidth) return;
+        if (fighter.Pos.Y >= default(Fix) || fighter.Pos.Y + height <= bottom || reach >= FloorEdge + half) return;
 
         if (old.Y + height <= bottom)
         {
@@ -670,7 +691,7 @@ public static class Movement
         }
 
         int side = Side(fighter);
-        Fix eased = Fix.Min(Fix.Max(reach, FloorEdge) + Fix.FromInt(4), FloorEdge + HalfWidth);
+        Fix eased = Fix.Min(Fix.Max(reach, FloorEdge) + Fix.FromInt(4), FloorEdge + half);
         fighter.Pos = fighter.Pos with { X = side < 0 ? -eased : eased };
         if (fighter.Vel.X != default && fighter.Vel.X < default(Fix) == side > 0)
             fighter.Vel = fighter.Vel with { X = default };
@@ -706,7 +727,7 @@ public static class Movement
             if (other != slot && holder.Active && IsOnLedge(holder) && Side(holder) == side) return;
         }
 
-        Fix x = FloorEdge + HalfWidth;
+        Fix x = FloorEdge + HalfWidth(fighter);
         fighter.Pos = new FixVec2(side < 0 ? -x : x, Fix.FromInt(-MovementRules.HangDepth));
         fighter.Vel = default;
         fighter.Facing = (sbyte)-side;

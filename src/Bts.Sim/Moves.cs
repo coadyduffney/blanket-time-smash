@@ -62,12 +62,20 @@ public sealed record Rush(int From, int To, int X, int Y);
 /// </summary>
 /// <param name="Gravity">What it loses in speed upwards, in hundredths of a unit per tick.</param>
 /// <param name="Life">Ticks until it vanishes or bursts.</param>
+/// <param name="Bounce">Its speed upwards after touching the ground, or 0 if that is the end of it.</param>
 public sealed record ShotData(
     int At, int X, int Y, int Speed, int Up, int Gravity, int Width, int Height, int Life, int Damage, int Angle,
-    int Knockback, int Growth, Burst? Burst);
+    int Knockback, int Growth, int Bounce, Burst? Burst);
 
 /// <summary>What bursts lies where it lands, and hits everyone in this area when its time is up or it is touched.</summary>
 public sealed record Burst(int Ticks, int Width, int Height);
+
+/// <summary>
+/// A drop that lasts as long as it has to. The move waits at the tick From, falling, and goes on at the tick Land
+/// once there is ground.
+/// </summary>
+/// <param name="Air">The tick at which the move starts if the fighter is in the air already.</param>
+public sealed record Slam(int From, int Speed, int Land, int Air);
 
 /// <param name="Ticks">How long the move lasts.</param>
 /// <param name="ChargeAt">The tick at which holding the button charges the move, or 0 if it cannot be charged.</param>
@@ -78,6 +86,7 @@ public sealed record Move(
 {
     public Rush[] Rushes { get; init; } = [];
     public ShotData? Shot { get; init; }
+    public Slam? Slam { get; init; }
 
     /// <summary>Whoever is in the air at the end can do nothing but drift until they land.</summary>
     public bool IsHelpless { get; init; }
@@ -89,9 +98,18 @@ public static class Moves
     private const int MaxLength = 1000;
 
     /// <summary>The shared moveset that every character starts from.</summary>
-    public static readonly Move[] Base = LoadBase();
+    public static readonly Move[] Base = Load("base-moves.json", null);
 
-    public static Move Get(MoveId id) => Base[(int)id];
+    /// <summary>The moves of every character, in the order of <see cref="FighterKind"/>.</summary>
+    private static readonly Move[][] All = [Base, Load("meatball-moves.json", Base)];
+
+    public static Move Get(MoveId id, FighterKind kind = FighterKind.John) => All[(int)kind][(int)id];
+
+    /// <summary>The move that a fighter is in the middle of.</summary>
+    public static Move Of(in BoxFighter fighter) => Get(fighter.Move, fighter.Kind);
+
+    /// <summary>What was thrown or dropped.</summary>
+    public static ShotData Of(in Shot shot) => Get(shot.Move, shot.Kind).Shot!;
 
     /// <summary>What a move is called in data files.</summary>
     public static string NameOf(MoveId id)
@@ -100,26 +118,31 @@ public static class Moves
         return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
-    private static Move[] LoadBase()
+    private static Move[] Load(string file, Move[]? basis)
     {
-        using Stream stream = typeof(Moves).Assembly.GetManifestResourceStream("base-moves.json")!;
+        using Stream stream = typeof(Moves).Assembly.GetManifestResourceStream(file)!;
         using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd(), "base-moves.json");
+        return Parse(reader.ReadToEnd(), file, basis);
     }
 
     /// <summary>Reads every move, indexed by <see cref="MoveId"/>. Any mistake throws, naming where it is.</summary>
-    public static Move[] Parse(string json, string file)
+    /// <param name="basis">Where moves that the file leaves out come from. Without it, every move has to be there.</param>
+    public static Move[] Parse(string json, string file, Move[]? basis = null)
     {
         using JsonDocument document = ParseJson(json, file);
         JsonElement root = document.RootElement;
         MoveId[] ids = Enum.GetValues<MoveId>();
-        CheckNames(root, file, ids.Where(id => id != MoveId.None).Select(NameOf).ToArray(), []);
+        string[] names = ids.Where(id => id != MoveId.None).Select(NameOf).ToArray();
+        CheckNames(root, file, basis is null ? names : [], names);
 
         var moves = new Move[ids.Length];
         moves[0] = new Move(0, 0, 0, null, [], null, null, null);
         foreach (MoveId id in ids)
         {
-            if (id != MoveId.None) moves[(int)id] = ReadMove(id, root.GetProperty(NameOf(id)), $"{file}: {NameOf(id)}");
+            if (id == MoveId.None) continue;
+            moves[(int)id] = root.TryGetProperty(NameOf(id), out JsonElement data)
+                ? ReadMove(id, data, $"{file}: {NameOf(id)}")
+                : basis![(int)id];
         }
         return moves;
     }
@@ -188,10 +211,10 @@ public static class Moves
         return new Move(ticks, chargeAt, landing, push, hits, null, null, null);
     }
 
-    /// <summary>A special is made of any of the pieces: hit areas, rushes, and something thrown or dropped.</summary>
+    /// <summary>A special is made of any of the pieces: hit areas, rushes, a slam, and something thrown or dropped.</summary>
     private static Move ReadSpecial(JsonElement data, string place)
     {
-        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot"]);
+        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
         HitArea[] hits = data.TryGetProperty("hits", out _) ? ReadList(data, place, "hits", ticks, ReadHit) : [];
@@ -204,6 +227,7 @@ public static class Moves
         {
             Rushes = rushes,
             Shot = shot,
+            Slam = data.TryGetProperty("slam", out JsonElement slamData) ? ReadSlam(slamData, $"{place}: slam", ticks) : null,
             IsHelpless = data.TryGetProperty("helpless", out _) && Number(data, place, "helpless", 0, 1) == 1,
         };
     }
@@ -226,15 +250,26 @@ public static class Moves
             Number(data, place, "y", -50, 50));
     }
 
+    private static Slam ReadSlam(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["from", "speed", "land", "air"], []);
+        int from = Number(data, place, "from", 1, ticks - 1);
+        return new Slam(
+            from, Number(data, place, "speed", 1, 50), Number(data, place, "land", from + 1, ticks),
+            Number(data, place, "air", 1, from));
+    }
+
     private static ShotData ReadShot(JsonElement data, string place, int ticks)
     {
         CheckNames(
             data, place,
             ["at", "x", "y", "speed", "up", "gravity", "width", "height", "life", "damage", "angle", "knockback", "growth"],
-            ["burst"]);
+            ["burst", "bounce"]);
+        int bounce = data.TryGetProperty("bounce", out _) ? Number(data, place, "bounce", 1, 50) : 0;
         Burst? burst = null;
         if (data.TryGetProperty("burst", out JsonElement burstData))
         {
+            if (bounce > 0) throw new FormatException($"{place}: what bursts cannot bounce.");
             string burstPlace = $"{place}: burst";
             CheckNames(burstData, burstPlace, ["ticks", "width", "height"], []);
             burst = new Burst(
@@ -255,6 +290,7 @@ public static class Moves
             Number(data, place, "angle", -180, 180),
             Number(data, place, "knockback", 0, 50),
             Number(data, place, "growth", 0, 50),
+            bounce,
             burst);
     }
 

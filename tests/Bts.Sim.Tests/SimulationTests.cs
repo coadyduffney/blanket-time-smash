@@ -252,6 +252,7 @@ public class SimulationTests
             (ref BoxFighter f) => f.SpecialBuffer++,
             (ref BoxFighter f) => f.AirSpecials++,
             (ref BoxFighter f) => f.BurstTick++,
+            (ref BoxFighter f) => f.Kind++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);
@@ -271,7 +272,7 @@ public class SimulationTests
         [
             s => s.Shots[15].Move++, s => s.Shots[0].Pos += new FixVec2(one, default), s => s.Shots[3].Pos += new FixVec2(default, one),
             s => s.Shots[1].Vel += new FixVec2(one, default), s => s.Shots[1].Vel += new FixVec2(default, one), s => s.Shots[1].Facing++,
-            s => s.Shots[1].Ticks++, s => s.Shots[1].HitMask++,
+            s => s.Shots[1].Ticks++, s => s.Shots[1].HitMask++, s => s.Shots[1].Kind++,
             s => s.Tick++, s => s.Rng++, s => s.PlayerCount++, s => s.EndTick++,
             s => s.Rules = s.Rules with { Lives = 9 }, s => s.Rules = s.Rules with { Ticks = 9 },
         ];

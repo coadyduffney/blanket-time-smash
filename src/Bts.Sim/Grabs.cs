@@ -5,9 +5,6 @@ public static class Grabs
 {
     public const int None = -1;
 
-    /// <summary>Where someone who is held stands, from the one who holds them.</summary>
-    private const int HoldDistance = 32;
-
     /// <summary>How long a hold lasts at no damage. Every percent adds a tick.</summary>
     public const int HoldTicks = 70;
 
@@ -102,11 +99,12 @@ public static class Grabs
     {
         ref BoxFighter holder = ref state.Fighters[slot];
         ref BoxFighter held = ref state.Fighters[holder.Partner];
-        Move move = Moves.Get(holder.Move);
+        Move move = Moves.Of(holder);
+        int distance = Bodies.Get(holder.Kind).HoldDistance;
         bool isActing = holder.AttackTicks > 0 && holder.FreezeTicks == 0 && holder.HitMask == 0;
 
         // Over the first part of a throw, the one who is held is carried to where it lets go of them.
-        int x = HoldDistance, y = 0;
+        int x = distance, y = 0;
         Fix part = default;
         if (move.Throw is { } carried)
         {
@@ -114,7 +112,7 @@ public static class Grabs
             y = carried.Y;
             part = Fix.Ratio(Math.Min(holder.AttackTicks, carried.At), carried.At);
         }
-        Fix ahead = Fix.FromInt(HoldDistance) + Fix.FromInt(x - HoldDistance) * part;
+        Fix ahead = Fix.FromInt(distance) + Fix.FromInt(x - distance) * part;
         held.Pos = new FixVec2(
             holder.Facing < 0 ? holder.Pos.X - ahead : holder.Pos.X + ahead, holder.Pos.Y + Fix.FromInt(y) * part);
         held.Vel = default;
@@ -208,7 +206,7 @@ public static class Grabs
     {
         ref readonly BoxFighter grabber = ref state.Fighters[slot];
         if (!grabber.Active || grabber.AttackTicks == 0 || grabber.FreezeTicks > 0 || !grabber.Grounded
-            || Moves.Get(grabber.Move).Grab is not { } area
+            || Moves.Of(grabber).Grab is not { } area
             || grabber.AttackTicks < area.From || grabber.AttackTicks > area.To)
             return None;
 

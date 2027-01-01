@@ -5,12 +5,17 @@ namespace Bts.Sim.Tests;
 
 public class FighterAnimationTests
 {
-    private static readonly string Json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "frames.json"));
-    private static readonly Dictionary<string, SpriteAnimation> Animations = FighterAnimation.Parse(Json, out _);
+    public static TheoryData<string> Ids => [.. Roster.All.Select(character => character.Id)];
 
-    [Fact]
-    public void EveryStateHasAnAnimation()
+    private static string Json(string id) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fighters", id, "frames.json"));
+
+    private static Dictionary<string, SpriteAnimation> Load(string id) => FighterAnimation.Parse(Json(id), out _);
+
+    [Theory, MemberData(nameof(Ids))]
+    public void EveryStateHasAnAnimation(string id)
     {
+        var animations = Load(id);
         var fighter = new BoxFighter { HitTick = BoxRules.Never, AirJumpTick = BoxRules.Never };
         foreach (var motion in Enum.GetValues<Motion>())
         {
@@ -20,15 +25,15 @@ public class FighterAnimationTests
                 fighter.Grounded = ticks != 5;
                 fighter.MotionTicks = ticks;
                 var (name, tick) = FighterAnimation.Choose(fighter, 1000);
-                Assert.True(Animations.ContainsKey(name), name);
-                Assert.True(Animations[name].At(tick).Width > 0);
+                Assert.True(animations.ContainsKey(name), name);
+                Assert.True(animations[name].At(tick).Width > 0);
             }
         }
 
         foreach (var (power, since) in new[] { (5, 0), (5, 30), (30, 0), (30, 30) })
         {
             var hurt = new BoxFighter { HitstunTicks = 9, HitPower = power, HitTick = 1000 - since };
-            Assert.Contains(FighterAnimation.Choose(hurt, 1000).Name, Animations.Keys);
+            Assert.Contains(FighterAnimation.Choose(hurt, 1000).Name, animations.Keys);
         }
     }
 
@@ -39,29 +44,30 @@ public class FighterAnimationTests
         : move.Throw is { } thrown ? [(thrown.At, thrown.At)]
         : move.Hits.Select(hit => (hit.From, hit.To)).Concat(move.Shot is { } shot ? [(shot.At, shot.At)] : []);
 
-    [Fact]
-    public void AttacksWereRenderedWithTheTimingOfTheMoves()
+    [Theory, MemberData(nameof(Ids))]
+    public void AttacksWereRenderedWithTheTimingOfTheMoves(string character)
     {
-        using var document = JsonDocument.Parse(Json);
+        var kind = Roster.All.Single(c => c.Id == character).Kind;
+        using var document = JsonDocument.Parse(Json(character));
         foreach (var id in Enum.GetValues<MoveId>().Where(id => id != MoveId.None))
         {
             var fighter = new BoxFighter { Move = id, AttackTicks = 1 };
             Assert.Equal(Moves.NameOf(id), FighterAnimation.Choose(fighter, 10).Name);
 
-            var move = Moves.Get(id);
+            var move = Moves.Get(id, kind);
             var rendered = document.RootElement.GetProperty("animations").GetProperty(Moves.NameOf(id));
             var times = rendered.GetProperty("hits").EnumerateArray().Select(hit => (hit[0].GetInt32(), hit[1].GetInt32()));
             var isCurrent = rendered.GetProperty("length").GetInt32() == move.Ticks
                 && rendered.GetProperty("chargeAt").GetInt32() == move.ChargeAt
                 && times.SequenceEqual(ActiveTicks(move));
-            Assert.True(isCurrent, $"The timing of {id} has changed. Run: python tools/render_sprites.py base");
+            Assert.True(isCurrent, $"The timing of {id} has changed. Run: python tools/render_sprites.py {character}");
         }
     }
 
     [Fact]
     public void TheSmokeRisesFromInsideThePicture()
     {
-        foreach (var frame in Animations.Values.SelectMany(animation => animation.Frames))
+        foreach (var frame in Load("base").Values.SelectMany(animation => animation.Frames))
         {
             var (x, y) = frame.Smoke!.Value;
             Assert.InRange(x, frame.OffsetX, frame.OffsetX + frame.Width);

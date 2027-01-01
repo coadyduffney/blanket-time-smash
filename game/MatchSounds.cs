@@ -21,6 +21,7 @@ internal static class MatchSounds
             case MatchEventKind.Swing:
                 Sounds.Play(state.Fighters[matchEvent.Player].Move switch
                 {
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null => "rush",
                     MoveId.SideSpecial or MoveId.UpSpecial => "rush",
                     MoveId.NeutralSpecial or MoveId.DownSpecial => "toss",
                     _ => "swing",
@@ -47,6 +48,9 @@ internal static class MatchSounds
                 break;
             case MatchEventKind.Ledge:
                 Sounds.Play("ledge", volume);
+                break;
+            case MatchEventKind.Land when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null:
+                Sounds.Play("heavy_hit", volume - 3, 0.7f);
                 break;
             case MatchEventKind.Land:
                 Sounds.Play("land", volume - 2);

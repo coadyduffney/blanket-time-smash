@@ -1,4 +1,4 @@
-"""The skeleton that all human-shaped fighters share, and helpers for building a model on it.
+"""The skeleton that all fighters share, and helpers for building a model on it.
 
 One Blender unit is one game unit. The fighter stands on z = 0, faces +X, and the camera looks along +Y, so the
 right arm and leg (.R) are the ones nearest to the camera. In the rest pose, the arms and legs hang straight down.
@@ -27,12 +27,14 @@ for _side, _y in (("R", -1), ("L", 1)):
 UPRIGHT = {"hips", "chest", "head"}
 
 
-def create_armature():
+def create_armature(changes=None):
+    """A model with another shape can move bones: the changes are like BONES, without the parent."""
     armature = bpy.data.objects.new("Skeleton", bpy.data.armatures.new("Skeleton"))
     bpy.context.collection.objects.link(armature)
     bpy.context.view_layer.objects.active = armature
     bpy.ops.object.mode_set(mode="EDIT")
     for name, (parent, start, end) in BONES.items():
+        start, end = (changes or {}).get(name, (start, end))
         bone = armature.data.edit_bones.new(name)
         bone.head, bone.tail = start, end
         if parent:
@@ -41,10 +43,11 @@ def create_armature():
     return armature
 
 
-def pose(armature, angles):
+def pose(armature, angles, longer=None):
     """Turns each bone relative to its parent. Angles are (forward, outward, twist) in degrees.
 
     Forward is towards +X for every bone: the back leans forward, and an arm or leg swings forward.
+    Longer moves the part on a bone outwards along it, which only looks right if nothing joins it to the next.
     """
     for bone in armature.pose.bones:
         forward, outward, twist = angles.get(bone.name, (0, 0, 0))
@@ -56,7 +59,8 @@ def pose(armature, angles):
                 @ Matrix.Rotation(math.radians(forward), 3, "Y")
                 @ Matrix.Rotation(math.radians(outward), 3, "X"))
         rest = bone.bone.matrix_local.to_3x3()
-        bone.matrix_basis = (rest.inverted() @ turn @ rest).to_4x4()
+        out = Matrix.Translation((0, (longer or {}).get(bone.name, 0), 0))
+        bone.matrix_basis = (rest.inverted() @ turn @ rest).to_4x4() @ out
 
 
 def lowest_foot(armature):

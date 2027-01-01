@@ -6,6 +6,9 @@ namespace Bts.Sim;
 /// </summary>
 public struct BoxFighter
 {
+    /// <summary>Which character this is. It decides the body and the moves.</summary>
+    public FighterKind Kind;
+
     /// <summary>The centre of the feet.</summary>
     public FixVec2 Pos;
     public FixVec2 Vel;

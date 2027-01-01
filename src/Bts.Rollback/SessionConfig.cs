@@ -8,6 +8,9 @@ public record SessionConfig(int PlayerCount, int LocalPlayer, uint MatchId, uint
     /// <summary>What ends the match.</summary>
     public MatchRules Rules { get; init; }
 
+    /// <summary>Who everyone plays as, in the order of the players. Every PC needs the same.</summary>
+    public FighterKind[] Kinds { get; init; } = [];
+
     /// <summary>Ticks between pressing a button and it taking effect. Hides some of the network delay.</summary>
     public int InputDelay { get; init; } = 2;
 

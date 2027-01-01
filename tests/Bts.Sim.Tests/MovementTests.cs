@@ -385,7 +385,7 @@ public class MovementTests
     public void RandomPlayNeverGetsInsideTheFloor()
     {
         var random = new Random(99);
-        var state = MatchState.Create(8, 1);
+        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.John, FighterKind.Meatball]);
         var seen = new HashSet<Motion>();
         var inputs = new InputFrame[8];
         for (int tick = 0; tick < 36_000; tick++)
@@ -401,7 +401,7 @@ public class MovementTests
             foreach (var fighter in state.Fighters)
             {
                 seen.Add(fighter.Motion);
-                bool isInside = fighter.Pos.Y < F(0) && fighter.Pos.Y > F(-Stage.FloorDepth - BoxRules.BoxHeight)
+                bool isInside = fighter.Pos.Y < F(0) && fighter.Pos.Y > F(-Stage.FloorDepth - Bodies.Get(fighter.Kind).Height)
                     && Fix.Abs(fighter.Pos.X) < F(400);
                 Assert.False(isInside, $"{fighter.Motion} at {fighter.Pos}");
                 Assert.True(!fighter.Grounded || Stage.Surfaces.Any(s => F(s.Y) == fighter.Pos.Y && s.IsUnder(fighter.Pos.X)));

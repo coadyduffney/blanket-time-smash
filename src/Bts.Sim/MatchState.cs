@@ -25,7 +25,9 @@ public sealed class MatchState
 
     private MatchState() { }
 
-    public static MatchState Create(int playerCount, uint seed, MatchRules rules = default)
+    /// <param name="kinds">Who everyone is. Players past its end are John.</param>
+    public static MatchState Create(
+        int playerCount, uint seed, MatchRules rules = default, ReadOnlySpan<FighterKind> kinds = default)
     {
         if (playerCount < 1 || playerCount > BoxRules.MaxPlayers)
             throw new ArgumentOutOfRangeException(nameof(playerCount));
@@ -45,6 +47,7 @@ public sealed class MatchState
         {
             ref BoxFighter fighter = ref state.Fighters[i];
             fighter.Active = true;
+            if (i < kinds.Length) fighter.Kind = kinds[i];
             state.PlaceAtSpawn(i);
         }
         return state;
@@ -168,6 +171,7 @@ public sealed class MatchState
             Add(ref hash, fighter.SpecialBuffer);
             Add(ref hash, fighter.AirSpecials);
             Add(ref hash, fighter.BurstTick);
+            Add(ref hash, (byte)fighter.Kind);
         }
         foreach (ref readonly Shot shot in Shots.AsSpan())
         {
@@ -179,6 +183,7 @@ public sealed class MatchState
             Add(ref hash, shot.Facing);
             Add(ref hash, shot.Ticks);
             Add(ref hash, shot.HitMask);
+            Add(ref hash, (byte)shot.Kind);
         }
         return hash;
     }
