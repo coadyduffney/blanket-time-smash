@@ -31,6 +31,8 @@ public sealed partial class BoxArena : Node2D
     private static readonly Color Coffee = new("5b3219");
     private static readonly Color CoffeeFoam = new("a9713f");
     private static readonly Color Moss = new("6d9a4e");
+    private static readonly Color Steel = new("b9c2c8");
+    private static readonly Color Tape = new("ffd23c");
     private static readonly Color DarkMoss = new("466b36");
 
     private readonly ArenaCamera _camera = new();
@@ -75,8 +77,12 @@ public sealed partial class BoxArena : Node2D
             _lastFeet[player] = ToUnits(fighter.Pos);
             if (fighter.Active && (state.Tick + player) % SmokeTicks == 0
                 && ToUnits(fighter.Vel).Length() < SmokeSpeed
-                && FighterSprites.For(seats[player].Character).SmokeOf(fighter, state.Tick) is { } smoke)
+                && Moves.Get(MoveId.DownSpecial, fighter.Kind).Measure is null
+                && FighterSprites.For(seats[player].Character).SpotOf(fighter, state.Tick) is { } smoke)
                 _effects.AddSmoke(_lastFeet[player] + smoke);
+            if (fighter is { Active: true, FreezeTicks: 0 } && Moves.Of(fighter).Measure is { } measure
+                && fighter.AttackTicks == measure.At)
+                _effects.AddSplash(_lastFeet[player] + new Vector2(0, 62), Tape);
             if (fighter is { Active: true, FreezeTicks: 0 } && Moves.Of(fighter) is { Smack: not null } rip
                 && fighter.AttackTicks == rip.Hits[0].From)
                 _effects.AddCloud(_lastFeet[player] + new Vector2(0, 42));
@@ -179,7 +185,10 @@ public sealed partial class BoxArena : Node2D
         _stage!.Draw(this, _camera);
         DrawOutside(_state.Stage);
         for (var player = 0; player < _state.PlayerCount; player++)
+        {
             DrawReturnPlatform(_state.Fighters[player], ColorOf(player));
+            DrawLadder(_state.Fighters[player]);
+        }
     }
 
     private void DrawFighters()
@@ -205,6 +214,9 @@ public sealed partial class BoxArena : Node2D
         {
             DrawGeyser(_state.Fighters[player]);
             DrawVine(_state.Fighters[player]);
+            DrawTape(_state.Fighters[player]);
+            DrawTools(_state.Fighters[player], ColorOf(player));
+            DrawPencil(_state.Fighters[player], FighterSprites.For(_seats[player].Character));
         }
 
         for (var i = 0; i < _state.PlayerCount * Shots.PerPlayer; i++)
@@ -324,7 +336,7 @@ public sealed partial class BoxArena : Node2D
         var move = Moves.Of(fighter);
         foreach (var hit in move.Hits)
         {
-            if (!IsOnGeyser(fighter) && move.Vine is null && move.Smack is null)
+            if (!IsOnGeyser(fighter) && !IsOnLadder(fighter) && move.Vine is null && move.Smack is null)
                 DrawSwoosh(fighter, hit);
             DrawHitArea(fighter, hit);
         }
@@ -361,6 +373,10 @@ public sealed partial class BoxArena : Node2D
         else if (shot.Kind == FighterKind.Meatball)
         {
             DrawMeatball(at, size, shot.Ticks * -0.16f * shot.Facing);
+        }
+        else if (shot.Kind == FighterKind.Drill)
+        {
+            DrawNail(at, shot.Facing);
         }
         else if (data.Burst is null)
         {
@@ -490,6 +506,140 @@ public sealed partial class BoxArena : Node2D
 
         DrawBlob(tip, new Vector2(13, 13), 0, 2, Look.Soot);
         DrawBlob(tip, new Vector2(10, 10), 0, 2, Moss);
+    }
+
+    private static bool IsOnLadder(in BoxFighter fighter) =>
+        fighter is { Kind: FighterKind.Drill, Move: MoveId.UpSpecial, AttackTicks: > 0 };
+
+    /// <summary>The ladder under someone who rides it. Once they stop rising, its lower end follows them up.</summary>
+    private void DrawLadder(in BoxFighter fighter)
+    {
+        if (!fighter.Active || !IsOnLadder(fighter))
+            return;
+
+        const int foldTicks = 7;
+        const float above = 58;
+        const float rungStep = 17;
+        var climb = Moves.Of(fighter).Rushes[1];
+        var age = Math.Min(fighter.AttackTicks, climb.To) - climb.From + 1;
+        var left = Math.Min(1, 1 - (fighter.AttackTicks - climb.To) / (float)foldTicks);
+        if (age <= 0 || left <= 0)
+            return;
+
+        // It leans the way they climb.
+        var up = new Vector2(climb.X * fighter.Facing, climb.Y).Normalized();
+        var side = new Vector2(up.Y, -up.X) * 13;
+        var top = ToUnits(fighter.Pos) + up * above * left;
+        var length = above * left + age * new Vector2(climb.X, climb.Y).Length() * left;
+        foreach (var (width, color) in new[] { (9f, Look.Paper), (6.5f, Look.Soot), (4f, new Color("e9a13b")) })
+        {
+            for (var at = rungStep / 2; at < length; at += rungStep)
+                Line(top - up * at - side, top - up * at + side, width * 0.8f, color);
+            foreach (var rail in new[] { side, -side })
+                Line(top + rail, top + rail - up * length, width, color);
+        }
+
+        void Line(Vector2 from, Vector2 to, float width, Color color) =>
+            DrawLine(_camera.ToScreen(from), _camera.ToScreen(to), color, width * _camera.Zoom, true);
+    }
+
+    /// <summary>The tape of a grab that reaches too far for an arm. It shoots out, and comes back with or without someone.</summary>
+    private void DrawTape(in BoxFighter fighter)
+    {
+        const int hold = 22; // Where the hand with the tape is.
+        const int longReach = 70;
+        const int outTicks = 3;
+        const int backTicks = 7;
+        if (!fighter.Active || Moves.Get(MoveId.Grab, fighter.Kind).Grab is not { } usual || usual.X + usual.Width < longReach)
+            return;
+
+        var hand = ToUnits(fighter.Pos) + new Vector2(fighter.Facing * hold, 36);
+        float length;
+        if (fighter.Motion == Motion.Hold && fighter.Partner != Grabs.None && fighter.AttackTicks == 0)
+        {
+            length = Math.Abs(ToUnits(_state!.Fighters[fighter.Partner].Pos).X - hand.X) - 8;
+        }
+        else if (fighter.AttackTicks > 0 && Moves.Of(fighter).Grab is { } grab)
+        {
+            var part = Math.Min(
+                (fighter.AttackTicks - grab.From + 1) / (float)outTicks, 1 - (fighter.AttackTicks - grab.To) / (float)backTicks);
+            length = (grab.X + grab.Width - hold) * Math.Clamp(part, 0, 1);
+        }
+        else
+        {
+            return;
+        }
+
+        if (length < 6)
+            return;
+        var tip = hand + new Vector2(fighter.Facing * length, 0);
+        foreach (var (width, color) in new[] { (10f, Look.Paper), (7.5f, Look.Soot), (4.5f, Tape) })
+            Line(hand, tip, width, color);
+        for (var mark = 8f; mark < length - 3; mark += 8)
+            Line(hand + new Vector2(fighter.Facing * mark, 2.2f), hand + new Vector2(fighter.Facing * mark, -0.4f), 1.2f, Look.Soot);
+        Line(tip + new Vector2(0, 4), tip + new Vector2(0, -8), 6, Look.Soot);
+        Line(tip + new Vector2(0, 3), tip + new Vector2(0, -7), 3, Steel);
+
+        void Line(Vector2 from, Vector2 to, float width, Color color) =>
+            _overlay.DrawLine(_camera.ToScreen(from), _camera.ToScreen(to), color, width * _camera.Zoom, true);
+    }
+
+    /// <summary>What flies out of the toolbox to both sides. It stays within the reach of the hit.</summary>
+    private void DrawTools(in BoxFighter fighter, Color color)
+    {
+        const int flightTicks = 15;
+        if (!fighter.Active || fighter is not { Kind: FighterKind.Drill, Move: MoveId.DownSmash })
+            return;
+        var hit = Moves.Of(fighter).Hits[0];
+        var part = (fighter.AttackTicks - hit.From + 1) / (float)flightTicks;
+        if (part is <= 0 or > 1)
+            return;
+
+        for (var i = 0; i < 6; i++)
+        {
+            var side = i % 2 == 0 ? 1 : -1;
+            var far = hit.Width * (0.62f + 0.17f * (i / 2)) * (1 - (1 - part) * (1 - part));
+            var height = 5 + (14 + 7 * (i / 2)) * 4 * part * (1 - part);
+            var at = ToUnits(fighter.Pos) + new Vector2(side * far, height);
+            var turn = side * (part * 9 + i);
+            var faded = Math.Min(1, (1 - part) * 4);
+            DrawBlob(at, new Vector2(21, 9), turn, 3, new Color(Look.Soot, faded));
+            DrawBlob(at, new Vector2(17, 5), turn, 3, new Color(Steel, faded));
+            DrawBlob(
+                at - Vector2.FromAngle(turn) * 5, new Vector2(9, 6.5f), turn, 3,
+                new Color(i % 3 == 0 ? color : i % 3 == 1 ? Tape : new Color("cf3b2c"), faded));
+        }
+    }
+
+    /// <summary>The pencil glows while the next smash is a strong one, so that everyone can see it coming.</summary>
+    private void DrawPencil(in BoxFighter fighter, FighterSprites sprites)
+    {
+        if (!fighter.Active || fighter.Bonus == 0 || sprites.SpotOf(fighter, _state!.Tick) is not { } spot)
+            return;
+
+        var at = ToUnits(fighter.Pos) + spot;
+        var pulse = 0.5f + 0.5f * Mathf.Sin(_state.Tick * 0.22f);
+        DrawBlob(at, Vector2.One * (24 + 7 * pulse), 0, 2, new Color(Tape, 0.22f));
+        DrawBlob(at, Vector2.One * (14 + 4 * pulse), 0, 2, new Color(Tape, 0.45f));
+        // A twinkling star with four points.
+        foreach (var (size, color) in new[] { (11 + 3 * pulse, Tape), (7 + 2 * pulse, Colors.White) })
+        {
+            for (var i = 0; i < 2; i++)
+                DrawBlob(at, new Vector2(size * 2, 3.5f), _state.Tick * 0.03f + i * Mathf.Pi / 2, 1, color);
+        }
+    }
+
+    private void DrawNail(Vector2 at, int facing)
+    {
+        void Part(float back, float front, float height, Color color) => DrawBlob(
+            at + new Vector2(facing * (back + front) / 2, 0), new Vector2(front - back, height), 0, 5, color);
+
+        DrawBlob(at - new Vector2(facing * 30, 0), new Vector2(50, 3), 0, 2, new Color(Colors.White, 0.35f));
+        Part(-16, 16, 11, Look.Paper);
+        Part(-14, 14, 7.5f, Look.Soot);
+        Part(-13.5f, -9.5f, 11, Look.Soot);
+        Part(-12, 12, 3.6f, Steel);
+        Part(-12.5f, -10.5f, 8.5f, Steel);
     }
 
     /// <summary>What a smack just healed, and then how far the bowl is from being ready again.</summary>

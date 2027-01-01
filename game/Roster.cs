@@ -16,5 +16,6 @@ public static class Roster
         new("meatball", "Meatball with Glasses", FighterKind.Meatball),
         new("anne", "Anne", FighterKind.Anne),
         new("moss", "Moss Guy", FighterKind.Moss),
+        new("drill", "Drill Bit", FighterKind.Drill),
     ];
 }

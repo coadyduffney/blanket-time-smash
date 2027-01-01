@@ -7,6 +7,7 @@ public enum FighterKind : byte
     Meatball,
     Anne,
     Moss,
+    Drill,
 }
 
 /// <summary>
@@ -98,6 +99,18 @@ public static class Bodies
             FastFallSpeed = 14,
             AirSpeed = 5,
             AirAcceleration = Fix.Ratio(7, 20),
+        },
+        new()
+        {
+            Width = 42,
+            Weight = 118,
+            HoldDistance = 36,
+            WalkSpeed = Fix.FromInt(3),
+            DashSpeed = 7,
+            RunSpeed = Fix.FromInt(6),
+            Gravity = Fix.Ratio(4, 5),
+            FallSpeed = 13,
+            FastFallSpeed = 19,
         },
     ];
 

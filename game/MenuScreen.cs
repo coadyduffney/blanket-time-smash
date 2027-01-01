@@ -27,16 +27,19 @@ public sealed partial class MenuScreen : Control
     public event Action<string>? JoinChosen;
     public event Action? PracticeChosen;
     public event Action? TwentyXxChosen;
+    public event Action? HowToPlayChosen;
     public event Action? QuitChosen;
 
     public override void _Ready()
     {
-        var host = InkButton.ForMenu("Host");
-        var join = InkButton.ForMenu("Join");
-        var practice = InkButton.ForMenu("Practice");
-        var twentyXx = InkButton.ForMenu("20XX");
-        var volume = InkButton.ForMenu("Volume");
-        var quit = InkButton.ForMenu("Quit");
+        const int itemSize = 46;
+        var host = InkButton.ForMenu("Host", itemSize);
+        var join = InkButton.ForMenu("Join", itemSize);
+        var practice = InkButton.ForMenu("Practice", itemSize);
+        var twentyXx = InkButton.ForMenu("20XX", itemSize);
+        var howToPlay = InkButton.ForMenu("How to play", itemSize);
+        var volume = InkButton.ForMenu("Volume", itemSize);
+        var quit = InkButton.ForMenu("Quit", itemSize);
 
         host.Pressed += () => HostChosen?.Invoke();
         join.Pressed += () =>
@@ -60,6 +63,7 @@ public sealed partial class MenuScreen : Control
         };
         practice.Pressed += () => PracticeChosen?.Invoke();
         twentyXx.Pressed += () => TwentyXxChosen?.Invoke();
+        howToPlay.Pressed += () => HowToPlayChosen?.Invoke();
         quit.Pressed += () => QuitChosen?.Invoke();
 
         var joinRow = new HBoxContainer();
@@ -69,12 +73,12 @@ public sealed partial class MenuScreen : Control
 
         var items = new VBoxContainer
         {
-            Position = new Vector2(800, 108),
+            Position = new Vector2(800, 92),
             RotationDegrees = -3,
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, practice, twentyXx, volume, CreateVolumeRow(volume), quit })
+        foreach (var row in new Control[] { host, joinRow, practice, twentyXx, howToPlay, volume, CreateVolumeRow(volume), quit })
             items.AddChild(row);
         AddChild(items);
 

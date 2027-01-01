@@ -83,7 +83,7 @@ public class PerfectBotTests(ITestOutputHelper output)
     }
 
     /// <summary>Two equally good players, so that neither character is hopeless against the other.</summary>
-    [Theory, InlineData(FighterKind.Meatball), InlineData(FighterKind.Anne), InlineData(FighterKind.Moss)]
+    [Theory, InlineData(FighterKind.Meatball), InlineData(FighterKind.Anne), InlineData(FighterKind.Moss), InlineData(FighterKind.Drill)]
     public void EveryoneIsAMatchForJohn(FighterKind kind)
     {
         var results = new Result[6];

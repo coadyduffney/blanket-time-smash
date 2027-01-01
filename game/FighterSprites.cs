@@ -58,12 +58,12 @@ internal sealed class FighterSprites
         return sprites;
     }
 
-    /// <summary>Where smoke rises from, in units from the feet with Y up. Null for a fighter who does not smoke.</summary>
-    public Vector2? SmokeOf(in BoxFighter fighter, int tick)
+    /// <summary>Where smoke rises from, or a pencil glows, in units from the feet with Y up. Null if there is no such spot.</summary>
+    public Vector2? SpotOf(in BoxFighter fighter, int tick)
     {
         var (name, time) = FighterAnimation.Choose(fighter, tick);
-        return _animations[name].At(time).Smoke is { } smoke
-            ? new Vector2(smoke.X * fighter.Facing, -smoke.Y) / _pixelsPerUnit
+        return _animations[name].At(time).Spot is { } spot
+            ? new Vector2(spot.X * fighter.Facing, -spot.Y) / _pixelsPerUnit
             : null;
     }
 

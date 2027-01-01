@@ -30,7 +30,7 @@ for _side, _y in (("R", -1), ("L", 1)):
     }
 
 # She only smokes on her break.
-SMOKE = ("head", (25, -4.2, 38.6), "crate")
+SPOT = ("head", (25, -4.2, 38.6), "crate")
 
 
 def build(armature):

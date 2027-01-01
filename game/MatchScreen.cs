@@ -31,6 +31,7 @@ public sealed partial class MatchScreen : Control
     private readonly Label _watchHint = Look.Label("20XX. Press any control to take over from red.", Look.PlainBold, 18, Look.Cream);
     private readonly DebugOverlay _overlay = new() { Visible = false };
     private readonly WaitingNotice _waitingNotice = new();
+    private readonly HowToPlayScreen _howToPlay;
 
     /// <summary>Updates that could not run a tick: all so far, and those since the last one that could.</summary>
     private int _waitingTicks;
@@ -76,6 +77,12 @@ public sealed partial class MatchScreen : Control
         AddChild(_watchHint);
         AddChild(_waitingNotice);
         AddChild(_overlay);
+        _howToPlay = new HowToPlayScreen(_seats[_localPlayer].Character, _seats[_localPlayer].Color, isOverlay: true, startOnMoves: true)
+        {
+            Visible = false,
+        };
+        _howToPlay.Closed += CloseHowToPlay;
+        AddChild(_howToPlay);
     }
 
     /// <summary>The player wants to leave the match.</summary>
@@ -132,6 +139,8 @@ public sealed partial class MatchScreen : Control
     {
         if (Session.Current.HasEnded)
             return InputFrame.Neutral;
+        if (_howToPlay.Visible)
+            return _autopilot is not null ? _autopilot(Session.Current) : InputFrame.Neutral;
 
         var input = _input.Read();
         if (_autopilot is null)
@@ -153,7 +162,16 @@ public sealed partial class MatchScreen : Control
         if (@event is not InputEventKey { Pressed: true, Echo: false } key)
             return;
 
-        if (key.Keycode == Key.F3 && _results is null)
+        if (key.Keycode == Key.F1 && _results is null && !_showsEnd)
+        {
+            GetViewport().SetInputAsHandled();
+            Sounds.Play("menu_choose");
+            if (_howToPlay.Visible)
+                CloseHowToPlay();
+            else
+                OpenHowToPlay();
+        }
+        else if (key.Keycode == Key.F3 && _results is null)
         {
             _overlay.Visible = _arena.ShowsHitAreas = !_overlay.Visible;
             _keyHints.Visible = !_overlay.Visible && !_showsEnd; // They share a corner.
@@ -162,8 +180,23 @@ public sealed partial class MatchScreen : Control
         {
             GetViewport().SetInputAsHandled(); // Or the same press would also leave the screen that opens next.
             Sounds.Play("menu_choose");
-            Leave();
+            if (_howToPlay.Visible)
+                CloseHowToPlay();
+            else
+                Leave();
         }
+    }
+
+    private void OpenHowToPlay()
+    {
+        _howToPlay.Visible = true;
+        _howToPlay.OpenOn(_seats[_localPlayer].Character, _seats[_localPlayer].Color, showMoves: true);
+    }
+
+    private void CloseHowToPlay()
+    {
+        _howToPlay.Visible = false;
+        GetViewport().GuiReleaseFocus();
     }
 
     private void ShowMatch()
@@ -232,6 +265,7 @@ public sealed partial class MatchScreen : Control
     {
         _showsEnd = true;
         _keyHints.Hide();
+        CloseHowToPlay();
         if (Session.DesyncReport is { } report)
             GD.PushError(report);
 
@@ -262,11 +296,11 @@ public sealed partial class MatchScreen : Control
 
     private static HBoxContainer CreateKeyHints()
     {
-        var hints = new HBoxContainer { Position = new Vector2(36, 16) };
-        hints.AddThemeConstantOverride("separation", 18);
+        var hints = new HBoxContainer { Position = new Vector2(24, 16) };
+        hints.AddThemeConstantOverride("separation", 11);
         foreach (var (key, action) in new[]
-            { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("K", "Smash"), ("U", "Special"), ("L", "Shield, dodge"),
-              ("H", "Grab"), ("F3", "Overlay"), ("Esc", "Leave") })
+            { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("K", "Smash"), ("U", "Special"), ("L", "Shield"),
+              ("H", "Grab"), ("F1", "Moves"), ("F3", "Overlay"), ("Esc", "Leave") })
         {
             var cap = Look.Label(key, Look.PlainBold, 14, Look.Soot);
             cap.AddThemeStyleboxOverride("normal", CreateKeyCap());

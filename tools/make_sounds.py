@@ -185,6 +185,64 @@ def bong(rng, v):
     return finish(out, 1.8, 0.6)
 
 
+def add_motor(out, hz, level, seconds, at, wobble=0.02):
+    """A buzzing motor that runs up, stays there and runs down again."""
+    first, count = int(at * RATE), int(seconds * RATE)
+    phase = 0.0
+    for i in range(min(count, len(out) - first)):
+        x = i / count
+        speed = min(1, x / 0.15, (1 - x) / 0.2)
+        phase += hz * (0.35 + 0.65 * speed) * (1 + wobble * math.sin(i * 0.011)) / RATE
+        buzz = sum(math.sin(2 * math.pi * phase * n) / n for n in range(1, 9))
+        out[first + i] += level * min(1, speed * 1.5) * buzz
+
+
+def nail(rng, v):
+    """The bang comes at the tick at which the nail leaves."""
+    out = silence(0.42)
+    add_noise(out, rng, 1500, 5000, 0.35, fade(0.03))
+    add_noise(out, rng, 700, 9000, 3.2, fade(0.018), at=0.17)
+    add_sweep(out, 320 + 30 * v, 80, 0.05, 1.6, 0.02, at=0.17)
+    add_noise(out, rng, 3000, 11000, 0.7, fade(0.07), at=0.19)
+    return finish(out, 2.2, 0.55)
+
+
+def drill(rng, v):
+    out = silence(0.8)
+    add_motor(out, 172, 0.7, 0.78, 0.02)
+    add_motor(out, 517, 0.25, 0.78, 0.02)
+    add_noise(out, rng, 1200, 6000, 1.0, swell(0.75))
+    return finish(out, 1.6, 0.5)
+
+
+def saw(rng, v):
+    out = silence(0.75)
+    add_motor(out, 305, 0.5, 0.72, 0.03, 0.01)
+    add_noise(out, rng, 2500, 10000, 1.3, swell(0.7))
+    return finish(out, 1.5, 0.45)
+
+
+def tape(rng, v):
+    """A metal tape that runs out over its clicks."""
+    out = silence(0.36)
+    add_noise(out, rng, 2200, 8000, 0.8, swell(0.28))
+    for i in range(13):
+        add_sweep(out, 1900 + 70 * i + 120 * v, 1500, 0.006, 0.7, at=0.02 + i * 0.019)
+    add_noise(out, rng, 900, 7000, 2.0, fade(0.012), at=0.29)
+    return finish(out, 1.6, 0.42)
+
+
+def ladder(rng, v):
+    """Its parts slide out and lock one after another."""
+    out = silence(0.45)
+    add_noise(out, rng, 700, 3500, 0.7, swell(0.4))
+    for i in range(5):
+        pitch = 520 + 95 * i
+        add_sweep(out, pitch, pitch * 0.97, 0.035, 0.9, at=0.1 + i * 0.055)
+        add_noise(out, rng, 1500, 7000, 1.5, fade(0.008), at=0.1 + i * 0.055)
+    return finish(out, 1.8, 0.5)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -198,6 +256,7 @@ def shield_break(rng, v):
 SOUNDS = {
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
     land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
+    nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
 # downloaded pack. See docs/music-and-sound.md.

@@ -6,7 +6,7 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
-**Status:** playable test version, 0.1.0, for Windows and Linux. It has four fighters, eight stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
+**Status:** playable test version, 0.1.0, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
 
 ## Play
 
@@ -28,6 +28,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Special | U | B |
 | Shield, dodge | L or Shift | Triggers or left bumper |
 | Grab | H | Right bumper |
+| Move sets / How to play | F1 | |
 | Leave | Esc | |
 | Connection info | F3 | |
 
@@ -39,6 +40,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | **Meatball with Glasses** | Heavy and hard to launch | Bouncing small meatball | Binoclard Bash: headbutt, glasses first | Springs up high | Belly slam |
 | **Anne** | Light and slow, controls the stage | Double-Double: hot coffee that leaves a burning puddle | Walker Charge | Lid's Not On: rides a coffee geyser | Smoke Break: sits down and heals |
 | **Moss Guy** | Floaty, with long reach | Spore Puff: moss that slows people | Caffeine Kick: a dash, then a crash | Vine Swing: pulls him up, or an opponent to him | Quick Smack: one bong rip heals 8% |
+| **Drill Bit** | Long reach and preparation | Nail Gun: a fast, straight nail | Drill Bit: a lunge that hits again and again | Extension Ladder | Measure Twice: makes the next smash attack much stronger |
 
 ## Stages
 
@@ -104,7 +106,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, four fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, five fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

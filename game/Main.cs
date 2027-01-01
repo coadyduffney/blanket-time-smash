@@ -93,8 +93,22 @@ public sealed partial class Main : Node
             _service.Leave();
             StartOffline(() => OfflineTest.TwentyXx(GD.Randi()), ShowMenu, "Back to menu");
         };
+        menu.HowToPlayChosen += () =>
+        {
+            _service.Leave();
+            ShowHowToPlay();
+        };
         menu.QuitChosen += Quit;
         Open(menu);
+    }
+
+    private void ShowHowToPlay()
+    {
+        _offlineTest = null;
+        Music.Play(Music.Menu);
+        var howToPlay = new HowToPlayScreen(_choice.Character, _choice.Color, isOverlay: false, startOnMoves: false);
+        howToPlay.Closed += ShowMenu;
+        Open(howToPlay);
     }
 
     private void ShowSelect()

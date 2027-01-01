@@ -537,11 +537,12 @@ public class MovementTests
 
     /// <summary>Nobody may end up inside the floor or stuck, whatever they press.</summary>
     [Theory, InlineData(StageId.Fort, 36_000), InlineData(StageId.DriveThru, 9_000), InlineData(StageId.Bog, 9_000),
-        InlineData(StageId.Sauce, 9_000), InlineData(StageId.ThreeAm, 9_000), InlineData(StageId.Lot, 9_000)]
+        InlineData(StageId.Sauce, 9_000), InlineData(StageId.ThreeAm, 9_000), InlineData(StageId.Lot, 9_000),
+        InlineData(StageId.Garage, 9_000), InlineData(StageId.PowShed, 9_000)]
     public void RandomPlayNeverGetsInsideTheFloor(StageId stage, int ticks)
     {
         var random = new Random(99);
-        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.Anne, FighterKind.Moss, FighterKind.Moss], stage);
+        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.Anne, FighterKind.Moss, FighterKind.Drill], stage);
         var seen = new HashSet<Motion>();
         var inputs = new InputFrame[8];
         for (int tick = 0; tick < ticks; tick++)
