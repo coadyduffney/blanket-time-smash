@@ -15,6 +15,9 @@ public sealed partial class MenuScreen : Control
     private readonly LineEdit _code = CreateCodeBox();
     private readonly Label _note = Look.Label("", Look.PlainBold, 16, Colors.White);
 
+    /// <summary>Which device the game listens to, so that a controller that is not recognised shows at once.</summary>
+    private readonly Label _device = Look.Label("", Look.Plain, 14, Look.Cream);
+
     /// <param name="code">What to start with in the box for the code.</param>
     public MenuScreen(string code)
     {
@@ -30,6 +33,11 @@ public sealed partial class MenuScreen : Control
     public event Action? HowToPlayChosen;
     public event Action? QuitChosen;
 
+    public override void _EnterTree() => InputDevices.Changed += ShowDevice;
+    public override void _ExitTree() => InputDevices.Changed -= ShowDevice;
+
+    private void ShowDevice() => _device.Text = $"Input: {InputDevices.DeviceName}. Change it in How to play.";
+
     public override void _Ready()
     {
         const int itemSize = 46;
@@ -44,10 +52,21 @@ public sealed partial class MenuScreen : Control
         host.Pressed += () => HostChosen?.Invoke();
         join.Pressed += () =>
         {
-            if (_code.Text.Length == 0)
+            if (InputDevices.WasPad)
+                OpenCodePad(join);
+            else if (_code.Text.Length == 0)
                 _code.Edit();
             else
                 Join();
+        };
+        _code.GuiInput += input =>
+        {
+            if (input is not InputEventJoypadButton || !input.IsActionPressed("ui_accept"))
+                return;
+
+            _code.AcceptEvent(); // Or the box would start to wait for keys.
+            Sounds.Play("menu_choose");
+            OpenCodePad(_code);
         };
         _code.TextSubmitted += _ =>
         {
@@ -89,6 +108,10 @@ public sealed partial class MenuScreen : Control
         version.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(version);
 
+        _device.Position = new Vector2(24, 688);
+        AddChild(_device);
+        ShowDevice();
+
         AddChild(_note);
         _note.Position = new Vector2(880, 52);
         _note.CustomMinimumSize = new Vector2(330, 0);
@@ -118,6 +141,30 @@ public sealed partial class MenuScreen : Control
         _note.Visible = true;
         if (isError && _code.IsEditing())
             _code.SelectAll(); // Typing replaces the wrong code.
+    }
+
+    /// <summary>Lets a player without a keyboard choose the letters of the code.</summary>
+    /// <param name="from">What to select again afterwards.</param>
+    private void OpenCodePad(Control from)
+    {
+        var pad = new CodePad(_code.Text);
+        void Close(string code)
+        {
+            _code.Text = code;
+            pad.QueueFree();
+            if (from is InkButton button)
+                button.SelectQuietly();
+            else
+                from.GrabFocus();
+        }
+
+        pad.Closed += Close;
+        pad.Chosen += code =>
+        {
+            Close(code);
+            Join();
+        };
+        AddChild(pad);
     }
 
     private void Join()

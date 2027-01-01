@@ -15,6 +15,8 @@ public sealed partial class DebugOverlay : PanelContainer
     private readonly Label _waiting;
     private readonly Label _checksums;
     private readonly Label _frameTime;
+    private readonly Label _frameRate;
+    private readonly Label _input;
     private readonly List<(Label Value, Func<ConnectionQuality> Read)> _connections = [];
 
     public DebugOverlay()
@@ -40,6 +42,8 @@ public sealed partial class DebugOverlay : PanelContainer
         _waiting = AddRow("Waiting");
         _checksums = AddRow("Checksums");
         _frameTime = AddRow("Frame time");
+        _frameRate = AddRow("Frame rate");
+        _input = AddRow("Input");
     }
 
     /// <summary>Adds a line about the connection to another player.</summary>
@@ -54,11 +58,24 @@ public sealed partial class DebugOverlay : PanelContainer
         _waiting.Text = Number(waitingTicks);
         _checksums.Text = session.EndReason == EndReason.Desync ? "Mismatch" : "OK";
         _frameTime.Text = string.Create(CultureInfo.InvariantCulture, $"{FrameMs():0.0} ms");
+        _frameRate.Text = Number((int)Engine.GetFramesPerSecond());
+        _input.Text = InputText();
         foreach (var (value, read) in _connections)
         {
             var connection = read();
             value.Text = connection.PingMs is { } ping ? $"{ping} ms, {(connection.IsRelayed ? "relayed" : "direct")}" : "?";
         }
+    }
+
+    /// <summary>The device in use, and how many controllers there are if that is more than one: Steam can add a copy.</summary>
+    private static string InputText()
+    {
+        if (!InputDevices.UsesPad)
+            return "Keyboard";
+
+        var name = InputDevices.PadName is { Length: > 0 } known ? known : "Controller";
+        var count = Input.GetConnectedJoypads().Count;
+        return (name.Length > 28 ? name[..27] + "…" : name) + (count > 1 ? $" (1 of {count})" : "");
     }
 
     /// <summary>

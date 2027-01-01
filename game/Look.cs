@@ -37,6 +37,13 @@ internal static class Look
         return label;
     }
 
+    /// <summary>Makes a text readable on light stages too.</summary>
+    public static void Outline(Label label)
+    {
+        label.AddThemeConstantOverride("outline_size", 6);
+        label.AddThemeColorOverride("font_outline_color", Soot);
+    }
+
     private static SystemFont PlainFont(int weight) => new()
     {
         FontNames = ["Verdana", "DejaVu Sans", "Tahoma", "sans-serif"],

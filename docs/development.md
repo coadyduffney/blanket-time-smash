@@ -75,7 +75,7 @@ Godot_v4.7.2-stable_mono_win64.exe --path game -- --local
 
 `--local=50` also delays everything by 50 ms. Real Steam play needs two PCs with two accounts.
 
-In a match, F3 shows ping, rollbacks and whether the checksums agree.
+In a match, F3 (View on a controller) shows ping, rollbacks, whether the checksums agree, the frame rate, and which keyboard or controller is in use.
 
 ## Tools
 

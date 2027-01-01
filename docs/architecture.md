@@ -37,6 +37,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 - It reads the simulation's state and never changes it.
 - Anything that happens once, such as a sound or a spark, starts from an event of `EventFeed`. Otherwise a rollback plays it twice.
 - Animations follow the simulation's ticks. They never decide when a hit happens.
+- Keep `input_devices/buffering/agile_event_flushing` on in `game/project.godot`. On Linux, Godot reads controllers just after it hands out the input of a frame, so without this every controller press arrives one drawn frame late. Keys, and controllers on Windows, do not have the problem, which makes it easy to miss.
 
 ## Who can play together
 
@@ -53,12 +54,14 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Stages | `src/Bts.Sim/Stage.cs` for platforms and boundaries, `game/StagePictures.cs` for how they look |
 | Lives, time and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
 | Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |
+| Keyboard or controller, and what its buttons are called | `game/InputDevices.cs`, `game/PadNames.cs`, `game/ControlHints.cs` |
 | Switching between screens | `game/Main.cs` |
 | How to play and move sets | `game/HowToPlayScreen.cs`, `game/FighterGuide.cs` |
 | The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs`, `game/ArenaCamera.cs` |
 | Which sound plays when | `game/MatchSounds.cs` |
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
 | The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |
+| Typing a join code | `game/MenuScreen.cs`, and `game/CodePad.cs` with a controller |
 | Steam | `game/steam/SteamLobbyService.cs` |
 
 The reasons behind these choices are in the [foundation design](superpowers/specs/2026-12-31-game-foundation-design.md). It is the original plan, so where it differs from the code, the code is right.

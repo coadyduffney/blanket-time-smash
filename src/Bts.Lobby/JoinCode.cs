@@ -6,7 +6,7 @@ public static class JoinCode
     public const int Length = 5;
 
     /// <summary>Leaves out what is easily confused: I, L and 1, O and 0.</summary>
-    private const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    public const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
     public static string Create(Random random) => new(random.GetItems<char>(Alphabet, Length));
 

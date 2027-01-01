@@ -12,7 +12,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
 
 Download the Windows or Linux file from the [releases page](https://github.com/coadyduffney/blanket-time-smash/releases), unpack it, open Steam and start the game. `HOW TO PLAY.txt` inside has the details.
 
-- **Host / Join:** play online. The host gets a 5-character code for the others to type in. Everyone needs the same version.
+- **Host / Join:** play online. The host gets a 5-character code for the others to type in, or to pick letter by letter with a controller. Everyone needs the same version.
 - **Practice:** against up to seven bots.
 - **20XX:** one against one, John against John, with a bot that plays like a machine. Always on 3 AM.
 
@@ -30,9 +30,12 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Grab | H | Right bumper |
 | Tech: spring up from a strong hit | Shield just before landing. To roll, already hold a direction while you are still stunned | The same |
 | Land faster from an air attack | Shield just before landing | The same |
-| Move sets / How to play | F1 | |
-| Leave | Esc | |
-| Connection info | F3 | |
+| Move sets / How to play | F1 | Menu |
+| Leave | Esc | Menu, then Leave |
+| Connection info | F3 | View |
+| Back, in menus | Esc | B |
+
+The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Device** on the Controls page of How to play.
 
 ## Fighters
 
@@ -118,7 +121,7 @@ Next:
 2. Review the code written since the first playable version, and run the 10-minute online stress test.
 3. More fighters.
 4. An 8-player camera and markers for fighters off the screen.
-5. A rematch vote, and changing the controls in the game.
+5. A rematch vote, and choosing your own keys and buttons in the game.
 
 ## Not in this version
 

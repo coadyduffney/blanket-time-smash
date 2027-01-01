@@ -12,7 +12,7 @@ START
 
 PLAY TOGETHER
   One of you chooses Host and sends the others the 5-character code.
-  The others type it in next to Join.
+  The others type it in next to Join. With a controller, choose Join and pick the letters.
   Pick a fighter and press Ready. The host picks the stage and starts the match.
   Everyone needs the same version of the game. Windows and Linux can play together.
   Steam will show that you're playing "Spacewar". That's normal for a test game.
@@ -27,9 +27,13 @@ CONTROLS
   Special           U                  B
   Shield, dodge     L or Shift         Triggers or left bumper
   Grab              H                  Right bumper
-  Move sets         F1
-  Leave             Esc
-  Connection info   F3
+  Move sets         F1                 Menu
+  Leave             Esc                Menu, then Leave
+  Connection info   F3                 View
+  Back, in menus    Esc                B
+
+  The game shows the controls of whichever you used last. To make it listen to only one
+  of them, change Device on the Controls page of How to play.
 
 GOOD TO KNOW
   Strong hits knock you down. Tap Shield just before you land to spring up at once.
@@ -39,4 +43,4 @@ GOOD TO KNOW
   Tap Shield just before landing from an air attack to recover twice as fast.
 
 IF SOMETHING GOES WRONG
-  Press F3 in the match and send the host a screenshot, with what you were doing.
+  Press F3 (View on a controller) in the match and send the host a screenshot, with what you were doing.
