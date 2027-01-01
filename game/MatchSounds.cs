@@ -78,6 +78,15 @@ internal static class MatchSounds
             case MatchEventKind.Burst:
                 Sounds.Play("alarm", volume / 2);
                 break;
+            case MatchEventKind.Down:
+                Sounds.Play("thud", volume);
+                break;
+            case MatchEventKind.Tech:
+                Sounds.Play("tech", volume);
+                break;
+            case MatchEventKind.Cancel:
+                Sounds.Play("tech", volume - 6, 1.25f);
+                break;
             case MatchEventKind.Fall:
                 Sounds.Play("knockout", volume / 2);
                 break;

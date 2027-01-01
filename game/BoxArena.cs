@@ -170,6 +170,19 @@ public sealed partial class BoxArena : Node2D
                 for (var i = -3; i <= 3; i++)
                     _effects.AddDust(feet + new Vector2(i * 8, 0), new Vector2(i * 2.5f, 1.5f), 12);
                 break;
+            case MatchEventKind.Down:
+                _camera.Shake(4 * share, Vector2.Up);
+                for (var i = -2; i <= 2; i++)
+                    _effects.AddDust(feet + new Vector2(i * 9, 0), new Vector2(i * 2, 1.2f), 11);
+                break;
+            case MatchEventKind.Tech:
+                _effects.AddPuff(Middle(feet));
+                _effects.AddDust(feet, new Vector2(-5, 0.5f));
+                _effects.AddDust(feet, new Vector2(5, 0.5f));
+                break;
+            case MatchEventKind.Cancel:
+                _effects.AddPuff(feet);
+                break;
             case MatchEventKind.Jump or MatchEventKind.Land:
                 _effects.AddDust(feet, new Vector2(-4, 0.5f));
                 _effects.AddDust(feet, new Vector2(4, 0.5f));

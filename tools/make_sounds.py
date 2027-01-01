@@ -120,6 +120,22 @@ def land(rng, v):
     return finish(out, 1.5, 0.4)
 
 
+def thud(rng, v):
+    out = silence(0.3)
+    add_sweep(out, 105 + 8 * v, 38, 0.09, 1.6, 0.03)
+    add_noise(out, rng, 90, 900, 1.3, fade(0.05), 60, 300)
+    add_noise(out, rng, 300, 1400, 0.5, fade(0.03), at=0.09)
+    return finish(out, 2.4, 0.65)
+
+
+def tech(rng, v):
+    out = silence(0.16)
+    add_noise(out, rng, 2500, 8000, 0.8, fade(0.008))
+    add_sweep(out, 1250, 1500, 0.045, 1, 0.02)
+    add_sweep(out, 1900, 2250, 0.035, 0.5, 0.02, at=0.025)
+    return finish(out, 1.4, 0.45)
+
+
 def block(rng, v):
     out = silence(0.2)
     add_noise(out, rng, 900, 5000, 1.6, fade(0.014))
@@ -255,7 +271,7 @@ def shield_break(rng, v):
 
 SOUNDS = {
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
+    land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
     nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
