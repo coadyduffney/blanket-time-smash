@@ -184,7 +184,7 @@ Placeholder art is fine. All unnamed moves are [Call] placeholders for the owner
 - `assets/branding/blanket-time-smash-logo.png`: black splat, for orange and light backgrounds. Used on the main menu.
 - `assets/branding/blanket-time-smash-logo-dark.png`: orange splat, for near-black backgrounds. Used on the startup splash. Never place it on the menu orange, where the splat disappears.
 
-The original badge files, `assets/branding/source/blanket-time-logo.png` and `assets/branding/source/bt-logo-no-bg.png`, stay as sources. The owner's cover art is `assets/branding/blanket-time-cover.png`.
+The original badge files, `assets/branding/source/blanket-time-logo.png` and `assets/branding/source/bt-logo-no-bg.png`, stay as sources.
 
 [Call] The window and program icon is the hooded figure and clock without the lettering, since text is unreadable at icon size.
 

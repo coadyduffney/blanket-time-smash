@@ -98,7 +98,7 @@ The music is generated, not stored in git. After cloning, and after changing the
 python tools/make_music.py
 ```
 
-Downloaded sound packs are kept out of git too, because their licences forbid sharing the sounds apart from the game. Get [Sound FX Starter Pack Vol. 1](https://store.godotengine.org/asset/ovani-sound/sound-fx-starter-pack-vol/) by Ovani Sound from the Godot Asset Store and unzip its contents into `assets/sfx-packs/ovani-starter-1/`. It may be used in the game commercially, credit is optional, and it must not be used to train AI. The hit, heavy hit, menu and match result sounds in `game/sounds` are trimmed copies from it, made by `python tools/import_pack_sounds.py`, so they are covered by the same licence. **Take them out, also of the git history, before making this repository public.**
+Downloaded sound packs are kept out of git too, because their licences forbid sharing the sounds apart from the game. Get [Sound FX Starter Pack Vol. 1](https://store.godotengine.org/asset/ovani-sound/sound-fx-starter-pack-vol/) by Ovani Sound from the Godot Asset Store and unzip its contents into `assets/sfx-packs/ovani-starter-1/`. It may be used in the game commercially, credit is optional, and it must not be used to train AI. The hit, heavy hit, menu and match result sounds in `game/sounds` are trimmed copies from it, so they are kept out of git as well. After unzipping the pack, make them with `python tools/import_pack_sounds.py`. Without them the game runs, but those moments are silent.
 
 To render a fighter again after changing them, use their folder name in `art/fighters`:
 
@@ -123,7 +123,7 @@ src/                         simulation, rollback and lobby
 tests/                       xUnit tests for all three
 game/                        Godot project, with the rendered fighters and sounds
 art/fighters/                what the fighters are rendered from
-assets/branding/             logos, cover art and original badge sources
+assets/branding/             logos and original badge sources
 lib/steam/                   Steam's files for Windows and Linux
 packaging/                   texts that go into the packages
 tools/                       scripts for sprites, sounds, music and packaging

@@ -10,3 +10,16 @@ game/music/*.wav
 game/music/*.wav.import
 # Downloaded sound packs: their licences forbid sharing the sounds outside the game. See README.
 assets/sfx-packs/
+# Made from a pack by tools/import_pack_sounds.py.
+game/sounds/hit_1.wav
+game/sounds/hit_1.wav.import
+game/sounds/heavy_hit_1.wav
+game/sounds/heavy_hit_1.wav.import
+game/sounds/menu_move_1.wav
+game/sounds/menu_move_1.wav.import
+game/sounds/menu_choose_1.wav
+game/sounds/menu_choose_1.wav.import
+game/sounds/match_won_1.wav
+game/sounds/match_won_1.wav.import
+game/sounds/match_lost_1.wav
+game/sounds/match_lost_1.wav.import
