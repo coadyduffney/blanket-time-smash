@@ -6,6 +6,10 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
+<p align="center">
+  <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
+</p>
+
 **Status:** playable test version, 0.2.0, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
@@ -17,6 +21,19 @@ Download the Windows or Linux file from the [releases page](https://github.com/c
 - **20XX:** one against one, John against John, with a bot that plays like a machine. Always on 3 AM.
 
 Steam shows the game as "Spacewar", Valve's test app, because it has no Steam page of its own.
+
+<table>
+  <tr>
+    <td width="33%"><img src="assets/readme/select.jpg" alt="The select screen, with Drill Bit chosen in pink"></td>
+    <td width="33%"><img src="assets/readme/moves.jpg" alt="The Move sets page of How to play, showing Moss Guy's specials"></td>
+    <td width="33%"><img src="assets/readme/results.jpg" alt="The results screen, with Meatball with Glasses as the winner"></td>
+  </tr>
+  <tr>
+    <td align="center">Pick a fighter, colour and stage</td>
+    <td align="center">Look up every move set</td>
+    <td align="center">See who won</td>
+  </tr>
+</table>
 
 | | Keyboard | Controller (Xbox names) |
 |---|---|---|
@@ -39,6 +56,16 @@ The game shows the controls of whichever you used last, with the names that are 
 
 ## Fighters
 
+<table>
+  <tr>
+    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-base.png" alt="John Blanket Time"><br><b>John Blanket Time</b></td>
+    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-meatball.png" alt="Meatball with Glasses"><br><b>Meatball with Glasses</b></td>
+    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-anne.png" alt="Anne"><br><b>Anne</b></td>
+    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-moss.png" alt="Moss Guy"><br><b>Moss Guy</b></td>
+    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-drill.png" alt="Drill Bit"><br><b>Drill Bit</b></td>
+  </tr>
+</table>
+
 | Fighter | Plays like | Neutral special | Side | Up | Down |
 |---|---|---|---|---|---|
 | **John Blanket Time** | The all-rounder | Throws a pillow | Tackle | Leap | Leaves an alarm clock |
@@ -51,16 +78,48 @@ The game shows the controls of whichever you used last, with the names that are 
 
 Whoever hosts picks the stage in the lobby. In practice you pick it yourself.
 
-| Stage | Platforms |
-|---|---|
-| **Blanket Fort** | Two pillows, and a blanket hanging above them |
-| **The Drive-Thru** | The roofs of two menu boards |
-| **The Bog** | Three mushrooms, each higher than the last |
-| **Sunday Sauce** | One wide lasagna in the middle |
-| **3 AM** | None, just a quilt in the sky |
-| **The Charging Lot** | Five solar roofs over the widest floor, made for 8 players |
-| **The Garage** | A stack of beer cases, and a long shop light hanging above it to the right |
-| **The Pow Shed** | A hay bale and a hanging loft board straight above it, over the smallest floor |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/stage-fort.jpg" alt="A match in Blanket Fort"><br>
+      <b>Blanket Fort</b>: two pillows, and a blanket hanging above them
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/stage-drive-thru.jpg" alt="A match at The Drive-Thru, with Anne riding a coffee geyser"><br>
+      <b>The Drive-Thru</b>: the roofs of two menu boards
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-bog.jpg" alt="A match in The Bog"><br>
+      <b>The Bog</b>: three mushrooms, each higher than the last
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-sauce.jpg" alt="A match on Sunday Sauce"><br>
+      <b>Sunday Sauce</b>: one wide lasagna in the middle
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-three-am.jpg" alt="A match on 3 AM, in front of a giant clock"><br>
+      <b>3 AM</b>: no platforms, just a quilt in the sky
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-lot.jpg" alt="Eight fighters in The Charging Lot"><br>
+      <b>The Charging Lot</b>: five solar roofs over the widest floor, made for 8 players
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-garage.jpg" alt="A match in The Garage"><br>
+      <b>The Garage</b>: a stack of beer cases, and a long shop light hanging above it to the right
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-pow-shed.jpg" alt="A match at The Pow Shed"><br>
+      <b>The Pow Shed</b>: a hay bale and a hanging loft board straight above it, over the smallest floor
+    </td>
+  </tr>
+</table>
 
 ## Goals
 
@@ -104,7 +163,7 @@ src/          simulation, rollback and lobby
 tests/        tests for all three
 game/         Godot project, with the rendered fighters, stages and sounds
 art/          what the fighters and stages are rendered from
-assets/       logos
+assets/       logos, and the pictures in this README
 lib/steam/    Steam's files for Windows and Linux
 packaging/    texts that go into the packages
 tools/        scripts for sprites, stages, sounds, music, docs and packaging
