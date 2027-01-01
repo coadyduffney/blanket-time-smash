@@ -9,7 +9,13 @@ public sealed partial class MenuScreen : Control
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
 
-    public event Action? OfflineTestChosen;
+    private readonly Label _botLabel = Look.Label("", Look.PlainBold, 20, Look.Soot);
+    private int _botCount;
+
+    public MenuScreen(int botCount) => _botCount = botCount;
+
+    /// <summary>Raised with the number of bots to play against.</summary>
+    public event Action<int>? OfflineTestChosen;
     public event Action? QuitChosen;
 
     public override void _Ready()
@@ -26,7 +32,8 @@ public sealed partial class MenuScreen : Control
             button.FocusMode = FocusModeEnum.None;
         }
 
-        offlineTest.Pressed += () => OfflineTestChosen?.Invoke();
+        offlineTest.Pressed += () => OfflineTestChosen?.Invoke(_botCount);
+        offlineTest.GuiInput += input => ChangeBotsWithKeys(offlineTest, input);
         quit.Pressed += () => QuitChosen?.Invoke();
 
         var joinRow = new HBoxContainer();
@@ -41,7 +48,7 @@ public sealed partial class MenuScreen : Control
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, offlineTest, quit })
+        foreach (var row in new Control[] { host, joinRow, offlineTest, CreateBotRow(), quit })
             items.AddChild(row);
         AddChild(items);
 
@@ -99,6 +106,58 @@ public sealed partial class MenuScreen : Control
     {
         DrawColoredPolygon(points, Look.Soot);
         DrawLine(points[0], points[1], Look.Soot, width: 1, antialiased: true);
+    }
+
+    /// <summary>The number of bots, between two arrows for the mouse.</summary>
+    private MarginContainer CreateBotRow()
+    {
+        _botLabel.CustomMinimumSize = new Vector2(72, 0);
+        _botLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        ChangeBots(0);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(CreateArrow("<", -1));
+        row.AddChild(_botLabel);
+        row.AddChild(CreateArrow(">", 1));
+
+        var indent = new MarginContainer();
+        indent.AddThemeConstantOverride("margin_left", 38);
+        indent.AddThemeConstantOverride("margin_top", 10);
+        indent.AddThemeConstantOverride("margin_bottom", 10);
+        indent.AddChild(row);
+        return indent;
+    }
+
+    private Button CreateArrow(string text, int change)
+    {
+        var arrow = new Button
+        {
+            Text = text,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(34, 30),
+        };
+        arrow.AddThemeFontOverride("font", Look.PlainBold);
+        arrow.AddThemeFontSizeOverride("font_size", 18);
+        arrow.Pressed += () => ChangeBots(change);
+        return arrow;
+    }
+
+    private void ChangeBotsWithKeys(Control item, InputEvent input)
+    {
+        var change = input.IsActionPressed("ui_right", allowEcho: true) ? 1
+            : input.IsActionPressed("ui_left", allowEcho: true) ? -1 : 0;
+        if (change == 0)
+            return;
+
+        ChangeBots(change);
+        item.AcceptEvent();
+    }
+
+    private void ChangeBots(int change)
+    {
+        _botCount = Mathf.Clamp(_botCount + change, 1, OfflineTest.MaxBots);
+        _botLabel.Text = _botCount == 1 ? "1 bot" : $"{_botCount} bots";
     }
 
     private static LineEdit CreateCodeBox()

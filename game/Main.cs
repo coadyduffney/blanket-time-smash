@@ -9,6 +9,7 @@ public sealed partial class Main : Node
     private MenuScreen? _menu;
     private MatchScreen? _match;
     private OfflineTest? _offlineTest;
+    private int _botCount = OfflineTest.MaxBots;
 
     public override void _Ready() => ShowMenu();
 
@@ -28,9 +29,10 @@ public sealed partial class Main : Node
         AddChild(_match);
     }
 
-    private void StartOfflineTest()
+    private void StartOfflineTest(int botCount)
     {
-        _offlineTest = new OfflineTest(GD.Randi());
+        _botCount = botCount;
+        _offlineTest = new OfflineTest(botCount, GD.Randi());
         StartMatch(_offlineTest.Config, _offlineTest.Transport, _offlineTest.Names);
     }
 
@@ -39,7 +41,7 @@ public sealed partial class Main : Node
         _match?.QueueFree();
         _match = null;
         _offlineTest = null;
-        _menu = new MenuScreen();
+        _menu = new MenuScreen(_botCount);
         _menu.OfflineTestChosen += StartOfflineTest;
         _menu.QuitChosen += () => GetTree().Quit();
         AddChild(_menu);
