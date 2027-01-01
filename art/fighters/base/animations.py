@@ -37,6 +37,11 @@ HOLD = pose(8, 8, -8, ((84, 14, 2), (78, 18, 2)), ((-18, 16, 8), (26, 20, 8)), t
 HELD = pose(-8, -6, 14, ((52, 96, 26), (60, 90, 26)), ((10, 34, 8), (-6, 42, 8)), toes=-30, up=2)
 HANG = pose(-4, -4, -14, ((158, 14, 2), (166, 10, 2)), ((-10, 30, 4), (8, 42, 4)), toes=-35, along=9)
 
+# Flat on the back, thrown down and then at rest.
+FLOP = pose(-4, -8, -6, both(92, 4, 70), both(38, 8, 26), flip=-84)
+LYING = pose(0, 6, 8, ((26, 20, 50), (40, 30, 56)), ((10, 10, 14), (44, 70, 12)), flip=-84)
+SWEEP = pose(-6, 20, -16, ((-52, 14, 20), (30, 90, 16)), ((88, 6, 2), (66, 116, 12)), toes=-20)
+
 
 def loop(length, step, *keys):
     return dict(length=length, loop=True, ticks=list(range(0, length, step)), keys=[*keys, (length, keys[0][1])])
@@ -110,6 +115,7 @@ def create(moves):
     drop = moves["downSpecial"]["shot"]["at"]
     bash = moves["sideSpecial"]["hits"][0]
     leap = moves["upSpecial"]["rush"][1]
+    back_kick, front_kick = moves["getUpAttack"]["hits"]
     ledge_attack = moves["ledgeAttack"]
     ledge_hit = ledge_attack["hits"][0]
     charge = pose(38, 22, -42, ((76, 124, 12), (64, 120, 14)), ((-58, 14, 4), (62, 78, 4)), twist=36)
@@ -152,6 +158,26 @@ def create(moves):
                           (24, STAND)),
         "dizzy": loop(64, 4, (0, {**DIZZY, "hips": -6, "twist": -14}), (16, {**DIZZY, "head": 30}),
                       (32, {**DIZZY, "hips": 14, "twist": 14}), (48, {**DIZZY, "head": 6, "chest": 2})),
+        "down": once(26, 1, (0, FLOP), (4, {**FLOP, "legs": both(66, 20, 24), "arms": both(120, 10, 60)}), (9, FLOP),
+                     (13, {**FLOP, "legs": both(30, 12, 22)}), (18, LYING), (26, LYING)),
+        "getUp": once(30, 2, (0, LYING), (8, pose(4, 30, 20, both(-34, 20, 24), ((52, 70, 12), (66, 92, 12)), flip=-52)),
+                      (16, {**CROUCH, "flip": -10}), (20, {**CROUCH, "flip": 0}), (30, STAND)),
+        "getUpRoll": once(35, 1, (0, LYING), (5, {**TUCK, "flip": -100}), (26, {**TUCK, "flip": -340}),
+                          (29, {**CROUCH, "flip": -360}), (35, {**STAND, "flip": -360})),
+        "getUpAttack": dict(
+            length=moves["getUpAttack"]["ticks"], loop=False,
+            ticks=[*range(0, front_kick["to"] + 2), *range(front_kick["to"] + 2, moves["getUpAttack"]["ticks"], 3)],
+            keys=[
+                (0, LYING), (8, pose(10, 30, 10, both(-34, 20, 24), ((60, 90, 12), (74, 110, 12)), flip=-40)),
+                (14, {**SWEEP, "legs": ((70, 110, 8), (66, 116, 12)), "turn": 110}),
+                (back_kick["from"], {**SWEEP, "turn": 180}), (back_kick["to"], {**SWEEP, "turn": 200}),
+                (front_kick["from"], {**SWEEP, "turn": 350}), (front_kick["to"], {**SWEEP, "turn": 368}),
+                (front_kick["to"] + 9, {**CROUCH, "turn": 360}), (moves["getUpAttack"]["ticks"] - 1, {**STAND, "turn": 360}),
+            ]),
+        "tech": once(26, 1, (0, {**FLOP, "flip": -66}), (3, {**TUCK, "flip": -70}), (11, {**TUCK, "flip": -10}),
+                     (13, {**CROUCH, "flip": 0}), (26, STAND)),
+        "techRoll": once(40, 1, (0, {**FLOP, "flip": -66}), (3, {**TUCK, "flip": -90}), (29, {**TUCK, "flip": -340}),
+                         (32, {**CROUCH, "flip": -360}), (40, {**STAND, "flip": -360})),
         "hurt": once(12, 3, (0, HURT), (12, {**HURT, "chest": -30, "arms": both(80, 14, 52)})),
         "tumble": loop(32, 2, *[(4 * i, {**HURT, "flip": -45 * i, "chest": -8}) for i in range(8)]),
         "hold": loop(40, 5, (0, HOLD), (20, {**HOLD, "chest": 11, "head": -11})),
@@ -292,8 +318,8 @@ GROUNDED = {
     "idle", "walk", "run", "dash", "skid", "crouch", "squat", "land", "jab", "dashAttack", "forwardTilt", "upTilt",
     "downTilt", "forwardSmash", "upSmash", "downSmash", "shield", "shieldDrop", "dodgeRoll", "spotDodge", "dizzy",
     "hold", "release", "grab", "dashGrab", "pummel", "forwardThrow", "backThrow", "upThrow", "downThrow",
-    "neutralSpecial", "sideSpecial", "downSpecial",
+    "neutralSpecial", "sideSpecial", "downSpecial", "down", "getUp", "getUpRoll", "getUpAttack", "tech", "techRoll",
 }
 
 # While somersaulting in these, whatever is lowest touches the ground.
-ROLLING = {"roll", "dodgeRoll"}
+ROLLING = {"roll", "dodgeRoll", "down", "getUp", "getUpRoll", "getUpAttack", "tech", "techRoll"}

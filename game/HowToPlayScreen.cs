@@ -36,11 +36,12 @@ internal sealed partial class HowToPlayScreen : Control
     /// <summary>Names the buttons of the device in use, and only those.</summary>
     private static (string Title, string Body)[] Basics(string attack, string smash, string special, string shield, string grab) =>
     [
-        ("Tilts & Aerials", $"Hold a direction and press Attack ({attack}) on the ground for tilts, or in mid-air for aerials."),
+        ("Tilts & Aerials", $"Direction + Attack ({attack}), on the ground or in mid-air. Tap Shield just before landing to recover twice as fast."),
         ("Smash Attacks", $"Direction + Smash ({smash}). Hold to charge for heavier damage and launch."),
         ("Specials & Recovery", $"Press Special ({special}) neutral, side, up, or down. Up Special helps you recover to the stage."),
         ("Shield & Dodge", $"Hold Shield ({shield}) to block. Press side to roll, down to spot-dodge, or Shield in mid-air to air-dodge."),
         ("Grab & Throw", $"Press Grab ({grab}) up close. Tap Attack to pummel, or push a direction to throw."),
+        ("Knockdown & Tech", "Strong hits knock you down. Tap Shield right before landing to spring up, or up, roll or attack from the floor."),
         ("Knockouts", "Higher damage % launches you farther. Send opponents past the blast zones to take their lives."),
     ];
 
@@ -340,17 +341,19 @@ internal sealed partial class HowToPlayScreen : Control
 
         // Right column: combat basics.
         var basicsStack = new VBoxContainer { Position = new Vector2(776, 166), Size = new Vector2(432, 496) };
-        basicsStack.AddThemeConstantOverride("separation", 7);
+        basicsStack.AddThemeConstantOverride("separation", 4);
         var basics = usesPad
             ? Basics(pad.Left, "Right stick", pad.Right, pad.LeftTrigger, pad.RightBumper)
             : Basics("J", "K", "U", "L or Shift", "H");
         foreach (var (title, body) in basics)
         {
             var panel = new PanelContainer();
-            panel.AddThemeStyleboxOverride("panel", CreatePanelStyle(PanelBg, accentLeft: true));
+            var style = CreatePanelStyle(PanelBg, accentLeft: true);
+            style.ContentMarginTop = style.ContentMarginBottom = 4;
+            panel.AddThemeStyleboxOverride("panel", style);
 
             var box = new VBoxContainer();
-            box.AddThemeConstantOverride("separation", 3);
+            box.AddThemeConstantOverride("separation", 1);
             box.AddChild(Look.Label(title, Look.PlainBold, 15, Look.Paper));
 
             var desc = Look.Label(body, Look.Plain, 13, Look.Cream);

@@ -222,7 +222,7 @@ internal sealed class PerfectBot
         {
             if (self.Grounded || self.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack)
                 return true;
-            if (!IsOffStage(self) && self.AttackTicks == 0 && self.Motion == Motion.Air)
+            if (!IsOffStage(self) && self.AttackTicks == 0 && self.Motion is (Motion.Air or Motion.Tumble))
                 return true;
             if (self.Pos.Y < Fix.FromInt(-250))
                 return false;
@@ -245,7 +245,7 @@ internal sealed class PerfectBot
     {
         var home = (sbyte)(self.Pos.X > default(Fix) ? -Full : Full);
         var isLow = self.Pos.Y < Fix.FromInt(-50) && self.Vel.Y < default(Fix);
-        if (!isLow || self.Motion != Motion.Air)
+        if (!isLow || self.Motion is not (Motion.Air or Motion.Tumble))
             return new InputFrame(home, 0, Buttons.None);
         if (self.AirJumpsUsed < MovementRules.AirJumps)
             return new InputFrame(home, 0, self.JumpHeld ? Buttons.None : Buttons.Jump);
@@ -256,7 +256,26 @@ internal sealed class PerfectBot
 
     /// <summary>A plan that is over keeps its last input, or heads home if the fighter is off the stage.</summary>
     private InputFrame At(InputFrame[] plan, int tick, in BoxFighter self) =>
-        tick < plan.Length ? plan[tick] : IsOffStage(self) ? Recover(self) : plan[^1];
+        WithReflexes(tick < plan.Length ? plan[tick] : IsOffStage(self) ? Recover(self) : plan[^1], self);
+
+    /// <summary>Presses shield in time to tech a landing or cut its delay short, and at no other time that could spoil it.</summary>
+    private InputFrame WithReflexes(InputFrame input, in BoxFighter self)
+    {
+        var isTumbling = self.Motion == Motion.Tumble;
+        var isAttacking = !self.Grounded && self.AttackTicks > 0 && self.Move is >= MoveId.NeutralAir and <= MoveId.DownAir;
+        if (!isTumbling && !isAttacking)
+            return input;
+
+        var without = input with { Buttons = input.Buttons & ~Buttons.Shield };
+        var ticks = Landing.TicksUntil(self, _start.Stage, isTumbling ? Knockdown.TechWindow - 5 : MovementRules.CancelWindow - 1);
+        // The next press counts from this tick on, and the landing may come a tick later than it looks.
+        var isReady = isTumbling
+            ? self.TechTicks > ticks + 1 || self.TechLockout > 1
+            : self.ShieldAge + ticks + 1 <= MovementRules.CancelWindow;
+        return ticks == 0 || isReady || self.ShieldHeld
+            ? without
+            : input with { Buttons = input.Buttons | Buttons.Shield };
+    }
 
     private static float Units(Fix value) => value.Raw / (float)Fix.FromInt(1).Raw;
 

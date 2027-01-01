@@ -50,6 +50,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | A move's timing, damage or reach | `src/Bts.Sim/Content/*-moves.json` |
 | What kinds of moves are possible | `src/Bts.Sim/Moves.cs`, `src/Bts.Sim/Combat.cs`, `src/Bts.Sim/Shots.cs`, `src/Bts.Sim/Grabs.cs` |
 | Running, jumping, ledges, dodging | `src/Bts.Sim/Movement.cs`, `src/Bts.Sim/MovementRules.cs` |
+| Tumbling, teching, lying down, getting up | `src/Bts.Sim/Knockdown.cs` |
 | Stages | `src/Bts.Sim/Stage.cs` for platforms and boundaries, `game/StagePictures.cs` for how they look |
 | Lives, time and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
 | Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |

@@ -35,5 +35,12 @@ CONTROLS
   The game shows the controls of whichever you used last. To make it listen to only one
   of them, change Device on the Controls page of How to play.
 
+GOOD TO KNOW
+  Strong hits knock you down. Tap Shield just before you land to spring up at once.
+  Don't mash it: pressing too early spoils the next try. To roll, already hold a
+  direction while you fly. Pushing it late ends the tumble, and Shield then air-dodges.
+  On the floor: up, jump or shield gets up, left or right rolls, attack gets up swinging.
+  Tap Shield just before landing from an air attack to recover twice as fast.
+
 IF SOMETHING GOES WRONG
   Press F3 (View on a controller) in the match and send the host a screenshot, with what you were doing.

@@ -131,9 +131,11 @@ public class CombatTests
 
             Assert.Equal(hit.From - 1, ticks);
             Assert.Equal(hit.Damage, state.Fighters[1].Damage);
-            Fix expected = Combat.Sin(hit.Angle + 90);
+            bool isForward = Combat.Sin(hit.Angle + 90) > default(Fix);
+            // The get-up attack launches to the side that the target is on, and its first hit is behind.
+            bool goesRight = id == MoveId.GetUpAttack ? places[1].X > places[0].X : isForward == facing > 0;
             if (Math.Abs(hit.Angle) is < 80 or > 100)
-                Assert.Equal(expected > default(Fix) == facing > 0, state.Fighters[1].Vel.X > default(Fix));
+                Assert.Equal(goesRight, state.Fighters[1].Vel.X > default(Fix));
             Assert.Equal(hit.Angle > 0, state.Fighters[1].Vel.Y > default(Fix));
         }
     }

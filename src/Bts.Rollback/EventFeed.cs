@@ -2,7 +2,7 @@ using Bts.Sim;
 
 namespace Bts.Rollback;
 
-public enum MatchEventKind { Swing, Hit, Jump, AirJump, Dash, Dodge, Ledge, Land, Fall, Block, Break, Grab, Burst }
+public enum MatchEventKind { Swing, Hit, Jump, AirJump, Dash, Dodge, Ledge, Land, Fall, Block, Break, Grab, Burst, Down, Tech, Cancel }
 
 /// <param name="Player">Whom it happened to.</param>
 /// <param name="By">Who landed a hit, blocked or not. For anything else, the player.</param>
@@ -44,6 +44,9 @@ public sealed class EventFeed
             Consider(new(MatchEventKind.Break, player, player, fighter.BreakTick), state.Tick);
             Consider(new(MatchEventKind.Grab, player, player, fighter.GrabTick), state.Tick);
             Consider(new(MatchEventKind.Burst, player, player, fighter.BurstTick), state.Tick);
+            Consider(new(MatchEventKind.Down, player, player, fighter.DownTick), state.Tick);
+            Consider(new(MatchEventKind.Tech, player, player, fighter.TechTick), state.Tick);
+            Consider(new(MatchEventKind.Cancel, player, player, fighter.CancelTick), state.Tick);
         }
 
         return _new;

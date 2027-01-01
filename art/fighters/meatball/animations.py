@@ -38,6 +38,10 @@ def create(moves):
     hop = moves["downSpecial"]["rush"][1]
     nod = moves["pummel"]["pummel"]["at"]
 
+    behind, ahead = moves["getUpAttack"]["hits"]
+    punch_back = pose(2, 2, -2, ((-84, 0, 2), (20, 60, 16)), FEET, squash=0.2, twist=-14, stretch=(30, 0))
+    punch_ahead = pose(6, 4, -6, ((-30, 50, 14), (84, 0, 2)), FEET, squash=0.2, twist=-10, stretch=(0, 30))
+
     hold = pose(6, 4, -6, ((76, 8, -4), (88, 8, -4)), FEET, stretch=(8, 8))
     ready = pose(-4, -4, 4, ((-40, 100, 14), (50, 80, 8)), FEET, twist=-34)
     sink = pose(4, 6, -6, both(-30, 30, 20), ((20, 40, 12), (30, 44, 12)), squash=0.34)
@@ -105,6 +109,14 @@ def create(moves):
             strike(2, 2, -2, ((66, 0, 2), (-66, 0, 2)), ((-4, 8, 20), (8, 8, 20)), squash=0.3, twist=10, stretch=(30, 30)),
             strike(2, 2, -2, ((66, 0, 2), (-66, 0, 2)), ((-4, 8, 20), (8, 8, 20)), squash=0.3, twist=10, stretch=(30, 30)),
             recover=CROUCH, settle={**CROUCH, "arms": ((50, 60, 14), (-50, 20, 14))}),
+        "getUpAttack": dict(
+            length=moves["getUpAttack"]["ticks"], loop=False,
+            ticks=[*range(0, ahead["to"] + 2), *range(ahead["to"] + 2, moves["getUpAttack"]["ticks"], 3)],
+            keys=[
+                (0, john.LYING), (10, pose(4, 10, 0, both(-30, 60, 20), ((40, 60, 12), (50, 70, 12)), flip=-30)), (14, CROUCH),
+                (behind["from"], punch_back), (behind["to"], punch_back), (ahead["from"], punch_ahead),
+                (ahead["to"], punch_ahead), (ahead["to"] + 9, CROUCH), (moves["getUpAttack"]["ticks"] - 1, STAND),
+            ]),
         "neutralAir": attack(
             moves["neutralAir"], pose(6, 6, 0, both(40, 110, 10), ((30, 60, 4), (40, 64, 4)), squash=0.1),
             (spin[0], spin[1]), (spin[1], spin[3]), recover=FALL, settle={**FALL, "turn": 360}),

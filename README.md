@@ -6,7 +6,7 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
-**Status:** playable test version, 0.1.0, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
+**Status:** playable test version, 0.1.0, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -28,6 +28,8 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Special | U | B |
 | Shield, dodge | L or Shift | Triggers or left bumper |
 | Grab | H | Right bumper |
+| Tech: spring up from a strong hit | Shield just before landing. To roll, already hold a direction while you are still stunned | The same |
+| Land faster from an air attack | Shield just before landing | The same |
 | Move sets / How to play | F1 | Menu |
 | Leave | Esc | Menu, then Leave |
 | Connection info | F3 | View |
@@ -111,11 +113,11 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, five fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, five fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 
-1. Test online with friends in different homes.
+1. Test online with more friends, up to 8.
 2. Review the code written since the first playable version, and run the 10-minute online stress test.
 3. More fighters.
 4. An 8-player camera and markers for fighters off the screen.

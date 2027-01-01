@@ -37,9 +37,6 @@ internal static class FighterAnimation
     private const int CheckEvery = 620;
     private const int CheckTicks = 200;
 
-    /// <summary>Who is launched faster than this tumbles.</summary>
-    private const int TumblePower = 14;
-
     /// <summary>Reads the frame data that the render script writes.</summary>
     public static Dictionary<string, SpriteAnimation> Parse(string json, out float pixelsPerUnit)
     {
@@ -65,7 +62,7 @@ internal static class FighterAnimation
         if (fighter.HitstunTicks > 0 && !fighter.Grounded)
         {
             var sinceHit = tick - fighter.HitTick;
-            return fighter.HitPower >= TumblePower && sinceHit >= HurtTicks
+            return fighter.HitPower >= Knockdown.TumblePower && sinceHit >= HurtTicks
                 ? ("tumble", sinceHit - HurtTicks)
                 : ("hurt", sinceHit);
         }
@@ -108,6 +105,13 @@ internal static class FighterAnimation
             Motion.LedgeClimb => ("climb", ticks),
             Motion.LedgeRoll => ("roll", ticks),
             Motion.LedgeAttack => ("ledgeAttack", ticks),
+            Motion.Tumble => ("tumble", Math.Max(0, tick - fighter.HitTick - HurtTicks)),
+            Motion.Down => ("down", ticks),
+            Motion.Tech => ("tech", ticks),
+            Motion.TechRoll => ("techRoll", ticks),
+            Motion.GetUp => ("getUp", ticks),
+            Motion.GetUpRoll => ("getUpRoll", ticks),
+            Motion.GetUpAttack => ("getUpAttack", ticks),
             _ => InAir(fighter, tick),
         };
     }

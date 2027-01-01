@@ -178,6 +178,14 @@ public static class Combat
         }
     }
 
+    /// <summary>
+    /// Attacks launch to where the attacker faces. The one for getting up goes round them, and someone standing over
+    /// them can be in reach of either half, so it launches to the side the target is on.
+    /// </summary>
+    private static int SideOf(in BoxFighter attacker, in BoxFighter target) =>
+        attacker.Move != MoveId.GetUpAttack || target.Pos.X == attacker.Pos.X ? attacker.Facing
+        : target.Pos.X > attacker.Pos.X ? 1 : -1;
+
     /// <summary>Finds every hit before applying any, so player order never decides a trade.</summary>
     internal static void ResolveHits(MatchState state)
     {
@@ -210,7 +218,7 @@ public static class Combat
                 if (isBlocked)
                     tallies[t].AddBlock(ref target, dealt, a, attacker.Pos.X > target.Pos.X ? 1 : -1, state.Tick);
                 else
-                    tallies[t].AddHit(dealt, a, hit.Angle, attacker.Facing, hit.Knockback * percent / 100, hit.Growth, target.Damage);
+                    tallies[t].AddHit(dealt, a, hit.Angle, SideOf(attacker, target), hit.Knockback * percent / 100, hit.Growth, target.Damage);
             }
         }
         AddShots(state, tallies);
@@ -219,13 +227,15 @@ public static class Combat
         {
             ref Tally tally = ref tallies[t];
             ref BoxFighter target = ref state.Fighters[t];
+            bool launches = tally.Damage > 0 && !Knockdown.OnlyForcesUp(target, tally.Damage);
             if (tally.Damage > 0)
             {
                 tally.Freeze = FreezeFor(tally.Damage, tally.Speed);
                 target.Damage += tally.Damage;
                 target.HitTick = state.Tick;
                 target.HitBy = (sbyte)tally.By;
-                Launch(ref target, tally.Speed, tally.Angle, tally.Side);
+                if (launches) Launch(ref target, tally.Speed, tally.Angle, tally.Side);
+                else Knockdown.ForceUp(ref target);
             }
             if (tally.Blocked > 0)
             {
@@ -240,7 +250,7 @@ public static class Combat
                 }
                 target.ShieldHealth = Math.Max(target.ShieldHealth, 0);
             }
-            if (tally.Damage > 0) Stun(ref target);
+            if (launches) Stun(ref target);
         }
 
         // Everyone in a hit stops for as long as the longest of their hits. Whoever threw something plays on.
@@ -308,8 +318,10 @@ public static class Combat
         target.ShieldStun = 0;
         target.AirSpecials = 0;
         Movement.LeaveGround(ref target);
+        if (target.HitPower >= Knockdown.TumblePower) Movement.SetMotion(ref target, Motion.Tumble);
         Stop(ref target);
         target.Bonus = 0;
+        target.MustGetUp = false;
         target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
     }
 
