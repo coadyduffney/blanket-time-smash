@@ -24,7 +24,10 @@ internal sealed class OfflineTest
         Func<int, SessionConfig, Func<MatchState, InputFrame>> createBot)
     {
         _network = network;
-        Config = new SessionConfig(names.Count, You, MatchId: seed, Seed: seed);
+        Config = new SessionConfig(names.Count, You, MatchId: seed, Seed: seed)
+        {
+            Rules = MatchRules.Standard(names.Count),
+        };
         Transport = network.For(You);
         Names = names;
         _bots =

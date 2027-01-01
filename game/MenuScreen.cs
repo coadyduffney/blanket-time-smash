@@ -72,46 +72,12 @@ public sealed partial class MenuScreen : Control
 
     public override void _Draw()
     {
-        DrawGround();
-        DrawDarkCorner([new(0, 132), new(865, 0), new(0, 0)]);
-        DrawDarkCorner([new(0, 672), new(1280, 632), ScreenSize, new(0, 720)]);
+        Backdrop.DrawGround(this);
+        Backdrop.DrawDarkCorner(this, [new(0, 132), new(865, 0), new(0, 0)]);
+        Backdrop.DrawDarkCorner(this, [new(0, 672), new(1280, 632), ScreenSize, new(0, 720)]);
 
         // The ink runs off the left edge on purpose.
         DrawTextureRect(_logo, new Rect2(-50, 6, 827, 827f * _logo.GetHeight() / _logo.GetWidth()), tile: false);
-    }
-
-    /// <summary>The orange gradient. Its stripes are tilted so that it runs towards the bottom right.</summary>
-    private void DrawGround()
-    {
-        const float tilt = -20;
-        const float halfWidth = 800;
-        var angle = Mathf.DegToRad(Mathf.Abs(tilt));
-        var halfLength = (ScreenSize.X * Mathf.Sin(angle) + ScreenSize.Y * Mathf.Cos(angle)) / 2;
-        (float Y, Color Color)[] stops =
-        [
-            (-halfLength, new Color("e58036")),
-            (0.04f * halfLength, new Color("d96a28")),
-            (halfLength, new Color("c0531b")),
-        ];
-
-        DrawSetTransform(ScreenSize / 2, Mathf.DegToRad(tilt));
-        for (var i = 1; i < stops.Length; i++)
-        {
-            var (top, topColor) = stops[i - 1];
-            var (bottom, bottomColor) = stops[i];
-            DrawPolygon(
-                [new(-halfWidth, top), new(halfWidth, top), new(halfWidth, bottom), new(-halfWidth, bottom)],
-                [topColor, topColor, bottomColor, bottomColor]);
-        }
-
-        DrawSetTransform(Vector2.Zero);
-    }
-
-    /// <summary>Fills a shape whose first two points are its sloping edge, which is smoothed.</summary>
-    private void DrawDarkCorner(Vector2[] points)
-    {
-        DrawColoredPolygon(points, Look.Soot);
-        DrawLine(points[0], points[1], Look.Soot, width: 1, antialiased: true);
     }
 
     /// <summary>The number of bots, between two arrows for the mouse.</summary>

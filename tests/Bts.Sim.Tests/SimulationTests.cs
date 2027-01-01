@@ -82,7 +82,7 @@ public class SimulationTests
     }
 
     [Fact]
-    public void CrossingBoundaryRespawns()
+    public void CrossingBoundaryBringsFightersBackAboveTheStage()
     {
         var state = MatchState.Create(2, 1);
         ref BoxFighter fighter = ref state.Fighters[0];
@@ -94,7 +94,8 @@ public class SimulationTests
         Run(state, 1, Idle, Idle);
         Assert.Equal(1, fighter.Falls);
         Assert.Equal(0, fighter.Damage);
-        Assert.Equal(At(-300), fighter.Pos);
+        Assert.Equal(At(-150, BoxRules.ReturnHeight), fighter.Pos);
+        Assert.Equal(Motion.Return, fighter.Motion);
         Assert.Equal(At(0), fighter.Vel);
         Assert.Equal(0, fighter.HitstunTicks);
         Assert.Equal(0, fighter.AttackTicks);
@@ -245,6 +246,8 @@ public class SimulationTests
             (ref BoxFighter f) => f.Partner++,
             (ref BoxFighter f) => f.HeldTicks++,
             (ref BoxFighter f) => f.GrabTick++,
+            (ref BoxFighter f) => f.OutTick++,
+            (ref BoxFighter f) => f.SafeTicks++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);
@@ -259,7 +262,12 @@ public class SimulationTests
                 Assert.NotEqual(original.Checksum(), changed.Checksum());
             }
 
-        foreach (Action<MatchState> change in new Action<MatchState>[] { s => s.Tick++, s => s.Rng++, s => s.PlayerCount++ })
+        Action<MatchState>[] others =
+        [
+            s => s.Tick++, s => s.Rng++, s => s.PlayerCount++, s => s.EndTick++,
+            s => s.Rules = s.Rules with { Lives = 9 }, s => s.Rules = s.Rules with { Ticks = 9 },
+        ];
+        foreach (Action<MatchState> change in others)
         {
             changed.CopyFrom(original);
             change(changed);

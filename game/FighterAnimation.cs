@@ -66,7 +66,7 @@ internal static class FighterAnimation
         var ticks = fighter.MotionTicks;
         return fighter.Motion switch
         {
-            Motion.Stand => ("idle", ticks),
+            Motion.Stand or Motion.Return => ("idle", ticks),
             Motion.Walk => ("walk", ticks),
             Motion.Dash => ("dash", ticks),
             Motion.Run => ("run", ticks),

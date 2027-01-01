@@ -10,6 +10,12 @@ public sealed partial class MatchScreen : Control
     /// <summary>Shorter waits than this are not worth a message.</summary>
     private const int TicksBeforeNotice = 30;
 
+    /// <summary>
+    /// How long the last moment stays before the results. It also covers the time in which news of someone who
+    /// left online can still change how it ended.
+    /// </summary>
+    private const int FinishTicks = 130;
+
     private readonly string[] _names;
     private readonly int _localPlayer;
     private readonly SessionRunner _runner;
@@ -18,6 +24,9 @@ public sealed partial class MatchScreen : Control
 
     private readonly BoxArena _arena;
     private readonly DamagePanels _panels;
+    private readonly FighterSprites _sprites = new();
+    private readonly MatchClock _clock = new();
+    private readonly Control _outNotice = CreateOutNotice();
     private readonly Control _keyHints = CreateKeyHints();
     private readonly Label _watchHint = Look.Label("20XX. Press any control to take over from red.", Look.PlainBold, 18, Look.Cream);
     private readonly DebugOverlay _overlay = new() { Visible = false };
@@ -29,6 +38,11 @@ public sealed partial class MatchScreen : Control
 
     private bool _showsEnd;
 
+    /// <summary>Updates since the match was surely over.</summary>
+    private int _finishTicks;
+    private readonly bool _canRematch;
+    private ResultsScreen? _results;
+
     private Func<MatchState, InputFrame>? _autopilot;
 
     /// <summary>The press that chose the match in the menu must be over before one counts as taking over.</summary>
@@ -36,19 +50,21 @@ public sealed partial class MatchScreen : Control
 
     public MatchScreen(
         SessionConfig config, ITransport transport, IReadOnlyList<string> names,
-        Func<MatchState, InputFrame>? autopilot)
+        Func<MatchState, InputFrame>? autopilot, bool canRematch)
     {
+        _canRematch = canRematch;
         _names = [.. names];
         _autopilot = autopilot;
         _localPlayer = config.LocalPlayer;
         _runner = new SessionRunner(new RollbackSession(config, transport));
         SetAnchorsPreset(LayoutPreset.FullRect);
-        var sprites = new FighterSprites();
-        AddChild(_arena = new BoxArena(sprites));
-        AddChild(_panels = new DamagePanels(sprites));
+        AddChild(_arena = new BoxArena(_sprites));
+        AddChild(_panels = new DamagePanels(_sprites));
+        AddChild(_clock);
+        AddChild(_outNotice);
         AddChild(_keyHints);
         _watchHint.Visible = autopilot is not null;
-        _watchHint.Position = new Vector2(0, 60);
+        _watchHint.Position = new Vector2(0, 112);
         _watchHint.Size = new Vector2(1280, 24);
         _watchHint.HorizontalAlignment = HorizontalAlignment.Center;
         AddChild(_watchHint);
@@ -59,6 +75,9 @@ public sealed partial class MatchScreen : Control
     /// <summary>The player wants to go back to the menu.</summary>
     public event Action? Left;
 
+    /// <summary>The player wants the same match again.</summary>
+    public event Action? RematchChosen;
+
     private RollbackSession Session => _runner.Session;
 
     public override void _Ready() => ShowMatch();
@@ -66,22 +85,33 @@ public sealed partial class MatchScreen : Control
     /// <summary>Plays one tick. Call it 60 times a second.</summary>
     public void Advance(long nowMs)
     {
-        if (_runner.HasStopped)
+        var result = StepResult.Ended;
+        if (!_runner.HasStopped)
+        {
+            result = _runner.Update(ReadInput(), nowMs);
+            _waitingStreak = result == StepResult.Waiting ? _waitingStreak + 1 : 0;
+            if (result == StepResult.Waiting)
+                _waitingTicks++;
+        }
+
+        // The session goes on behind the results, so that the others surely get to theirs.
+        if (_results is not null || _showsEnd)
             return;
 
-        var result = _runner.Update(ReadInput(), nowMs);
-        _waitingStreak = result == StepResult.Waiting ? _waitingStreak + 1 : 0;
-        if (result == StepResult.Waiting)
-            _waitingTicks++;
-
         ShowMatch();
-        if (result == StepResult.Ended && !_showsEnd)
+        var isDecided = Session.Current.HasEnded && Session.ConfirmedTick >= Session.Current.EndTick;
+        if (isDecided && Session.EndReason != EndReason.Desync)
+            Finish();
+        else if (result == StepResult.Ended)
             ShowEnd();
     }
 
     /// <summary>What this PC does now: the person at it, or the autopilot until they touch a control.</summary>
     private InputFrame ReadInput()
     {
+        if (Session.Current.HasEnded)
+            return InputFrame.Neutral;
+
         var input = _input.Read();
         if (_autopilot is null)
             return input;
@@ -102,7 +132,7 @@ public sealed partial class MatchScreen : Control
         if (@event is not InputEventKey { Pressed: true, Echo: false } key)
             return;
 
-        if (key.Keycode == Key.F3)
+        if (key.Keycode == Key.F3 && _results is null)
         {
             _overlay.Visible = _arena.ShowsHitAreas = !_overlay.Visible;
             _keyHints.Visible = !_overlay.Visible && !_showsEnd; // They share a corner.
@@ -121,9 +151,55 @@ public sealed partial class MatchScreen : Control
             MatchSounds.Play(matchEvent, Session.Current, _localPlayer);
         _arena.Show(Session.Current, _names, events, _localPlayer);
         _panels.Show(Session.Current, _names);
+        _clock.Show(Session.Current);
+        _outNotice.Visible = !Session.Current.HasEnded && !Session.Current.Fighters[_localPlayer].Active;
         _overlay.Show(Session, _waitingTicks);
         _waitingNotice.Show(
-            _waitingStreak > TicksBeforeNotice && Session.WaitingFor is { } player ? _names[player] : null);
+            _waitingStreak > TicksBeforeNotice && !Session.Current.HasEnded && Session.WaitingFor is { } player ? _names[player] : null);
+    }
+
+    /// <summary>Lets the last moment sink in, and then shows the results.</summary>
+    private void Finish()
+    {
+        if (_finishTicks++ == 0)
+        {
+            Sounds.Play("finish_bell");
+            var isTimeUp = Session.Current.Fighters.Count(fighter => fighter.Active) > 1;
+            AddChild(new InkBanner(isTimeUp ? "Time's up!" : "Finished!"));
+        }
+
+        if (_finishTicks < FinishTicks)
+            return;
+
+        foreach (var child in GetChildren())
+            child.QueueFree();
+        _results = new ResultsScreen(Session.Current, _names, _sprites, _canRematch);
+        _results.RematchChosen += () =>
+        {
+            Session.Leave();
+            RematchChosen?.Invoke();
+        };
+        _results.LeaveChosen += Leave;
+        AddChild(_results);
+    }
+
+    private static Control CreateOutNotice()
+    {
+        var notice = new Control { Position = new Vector2(36, 66), RotationDegrees = -3, Visible = false };
+        notice.AddChild(new TextureRect
+        {
+            Texture = Look.Load<Texture2D>("ink-stroke.png"),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            Position = new Vector2(-20, -12),
+            Size = new Vector2(390, 112),
+        });
+        var title = Look.Label("You're out", Look.Shout, 32, Colors.White);
+        title.Position = new Vector2(34, 8);
+        notice.AddChild(title);
+        var hint = Look.Label("Watching the rest of the match", Look.Plain, 17, Colors.White);
+        hint.Position = new Vector2(36, 50);
+        notice.AddChild(hint);
+        return notice;
     }
 
     private void ShowEnd()

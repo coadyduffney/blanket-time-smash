@@ -1,8 +1,13 @@
+using Bts.Sim;
+
 namespace Bts.Rollback;
 
 /// <summary>What a session needs to start. Everything but <paramref name="LocalPlayer"/> must match on every PC.</summary>
 public record SessionConfig(int PlayerCount, int LocalPlayer, uint MatchId, uint Seed)
 {
+    /// <summary>What ends the match.</summary>
+    public MatchRules Rules { get; init; }
+
     /// <summary>Ticks between pressing a button and it taking effect. Hides some of the network delay.</summary>
     public int InputDelay { get; init; } = 2;
 

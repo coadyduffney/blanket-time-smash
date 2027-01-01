@@ -118,13 +118,13 @@ def active_ticks(move):
     return [[at, at]]
 
 
-def render_portrait(armature, scene, module, path):
-    """A square close-up of the head for the damage panels."""
-    apply(armature, module.PORTRAIT, True, False)
-    centre_x, centre_z, size = module.PORTRAIT_VIEW
+def render_picture(armature, scene, p, view, pixels, path):
+    """A square picture of one pose. The view is its middle and its size, in units."""
+    apply(armature, p, True, False)
+    centre_x, centre_z, size = view
     scene.camera.location = (centre_x, -300, centre_z)
     scene.camera.data.ortho_scale = size
-    scene.render.resolution_x = scene.render.resolution_y = 256
+    scene.render.resolution_x = scene.render.resolution_y = pixels
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
@@ -141,14 +141,14 @@ def read_pixels(path):
     return pixels
 
 
-def add_sticker_edge(pixels):
+def add_sticker_edge(pixels, width=STICKER_WIDTH):
     """Puts a cream edge around the fighter, like a cut-out sticker."""
     alpha = pixels[..., 3]
     edge = np.zeros_like(alpha)
-    reach = math.ceil(STICKER_WIDTH) + 1
+    reach = math.ceil(width) + 1
     for dy in range(-reach, reach + 1):
         for dx in range(-reach, reach + 1):
-            strength = min(1, max(0, STICKER_WIDTH + 0.5 - math.hypot(dx, dy)))
+            strength = min(1, max(0, width + 0.5 - math.hypot(dx, dy)))
             if strength:
                 edge = np.maximum(edge, np.roll(alpha, (dy, dx), (0, 1)) * strength)
     total = alpha + edge * (1 - alpha)
@@ -268,7 +268,10 @@ def main():
     save(sheet, target / "sheet.png")
     (target / "frames.json").write_text(
         json.dumps({"pixelsPerUnit": PIXELS_PER_UNIT, "animations": frames}, separators=(",", ":")), "utf-8", newline="\n")
-    render_portrait(armature, scene, module, target / "portrait.png")
+    render_picture(armature, scene, module.PORTRAIT, module.PORTRAIT_VIEW, 256, target / "portrait.png")
+    winner = target / "winner.png"
+    render_picture(armature, scene, module.WINNER, module.WINNER_VIEW, 720, winner)
+    save(trim(add_sticker_edge(read_pixels(winner), 7))[0], winner)
 
     # Only for looking at the model. The next render makes a new one.
     scene_file = ROOT / "build" / "fighters" / f"{arguments.fighter}.blend"

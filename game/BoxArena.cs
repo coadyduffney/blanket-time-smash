@@ -139,6 +139,8 @@ public sealed partial class BoxArena : Node2D
                 BoxRules.BoundaryTop - BoxRules.BoundaryBottom),
             Inside);
         DrawStage();
+        for (var player = 0; player < _state.PlayerCount; player++)
+            DrawReturnPlatform(_state.Fighters[player], Look.PlayerColors[player]);
     }
 
     private void DrawFighters()
@@ -211,6 +213,19 @@ public sealed partial class BoxArena : Node2D
     {
         float After(int tick) => tick == BoxRules.Never ? 0 : Math.Max(0, 1 - (_state!.Tick - tick) / (float)StretchTicks);
         return 1 + 0.14f * After(Math.Max(fighter.JumpTick, fighter.AirJumpTick)) - 0.14f * After(fighter.LandTick);
+    }
+
+    /// <summary>The small platform under someone who comes back. It blinks before it vanishes.</summary>
+    private void DrawReturnPlatform(in BoxFighter fighter, Color color)
+    {
+        if (!fighter.Active || fighter.Motion != Motion.Return)
+            return;
+        if (BoxRules.ReturnTicks - fighter.MotionTicks < 50 && fighter.MotionTicks % 10 < 4)
+            return;
+
+        var feet = ToUnits(fighter.Pos);
+        DrawRect(Area(feet.X - 32, feet.Y - 10, 64, 10), color);
+        DrawRect(Area(feet.X - 34, feet.Y - 4, 68, 4), Look.Paper);
     }
 
     private void DrawShield(in BoxFighter fighter, Color color)

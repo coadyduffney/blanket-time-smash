@@ -16,6 +16,7 @@ internal sealed class SessionHarness
     private static readonly int[] StepMs = [16, 17, 17];
 
     private readonly Peer[] _peers;
+    private readonly MatchRules _rules;
     private long _targetMs;
     private int _steps;
 
@@ -25,18 +26,19 @@ internal sealed class SessionHarness
     /// <param name="wrongSeedFor">A player whose match is set up differently from everyone else's.</param>
     public SessionHarness(
         int players, int oneWayMs, int jitterMs, int loss, int seed, int inputDelay = 2, int maxPrediction = 8,
-        int? wrongSeedFor = null)
+        int? wrongSeedFor = null, MatchRules rules = default)
     {
         Network = new LoopbackNetwork(players, seed)
         {
             OneWayMs = oneWayMs, JitterMs = jitterMs, LossPercent = loss,
         };
+        _rules = rules;
         _peers = new Peer[players];
         for (var i = 0; i < players; i++)
         {
             var config = new SessionConfig(players, i, MatchId, i == wrongSeedFor ? MatchSeed + 1 : MatchSeed)
             {
-                InputDelay = inputDelay, MaxPrediction = maxPrediction,
+                InputDelay = inputDelay, MaxPrediction = maxPrediction, Rules = rules,
             };
             _peers[i] = new Peer(config, Network.For(i), new RandomInputs(seed * 100 + i));
         }
@@ -94,7 +96,7 @@ internal sealed class SessionHarness
     public void AssertMatchesPlainSimulation()
     {
         var ticks = ComparableTicks();
-        var state = MatchState.Create(_peers.Length, MatchSeed);
+        var state = MatchState.Create(_peers.Length, MatchSeed, _rules);
         var inputs = new InputFrame[_peers.Length];
         for (var tick = 0; tick < ticks; tick++)
         {
@@ -139,7 +141,7 @@ internal sealed class SessionHarness
         var lastDrop = dropTicks.Where(tick => tick != int.MaxValue).Max();
         Assert.True(ticks - lastDrop >= minTicksAfterDrop, $"Only {ticks - lastDrop} ticks after the last drop.");
 
-        var state = MatchState.Create(_peers.Length, MatchSeed);
+        var state = MatchState.Create(_peers.Length, MatchSeed, _rules);
         var inputs = new InputFrame[_peers.Length];
         for (var tick = 0; tick < ticks; tick++)
         {

@@ -234,6 +234,10 @@ def create(moves):
 PORTRAIT = pose(2, 4, -2, look=-22)
 PORTRAIT_VIEW = (2, 46, 36)
 
+# The large picture for the results, in the same way.
+WINNER = pose(-4, -6, -4, ((158, 24, 26), (70, 110, 34)), ((-16, 8, 12), (30, 22, 12)), twist=-10, look=-14)
+WINNER_VIEW = (4, 36, 92)
+
 # The soles touch the ground in these. In the others, the body stays at its normal height.
 GROUNDED = {
     "idle", "walk", "run", "dash", "skid", "crouch", "squat", "land", "jab", "dashAttack", "forwardTilt", "upTilt",

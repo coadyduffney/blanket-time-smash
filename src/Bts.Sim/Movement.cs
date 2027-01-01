@@ -35,6 +35,9 @@ public enum Motion : byte
 
     /// <summary>Stumbling after losing hold of someone.</summary>
     Release,
+
+    /// <summary>On the platform that brings back whoever lost a life.</summary>
+    Return,
     Air,
     AirDodge,
 
@@ -52,8 +55,9 @@ public static class Movement
     private static readonly Fix HalfWidth = Fix.FromInt(BoxRules.BoxWidth / 2);
 
     /// <summary>Whether attacks pass through the fighter.</summary>
-    public static bool IsInvulnerable(in BoxFighter fighter) => fighter.Motion switch
+    public static bool IsInvulnerable(in BoxFighter fighter) => fighter.SafeTicks > 0 || fighter.Motion switch
     {
+        Motion.Return => true,
         Motion.AirDodge => fighter.MotionTicks is >= MovementRules.AirDodgeSafeFrom and <= MovementRules.AirDodgeSafeTo,
         Motion.Roll => fighter.MotionTicks is >= MovementRules.RollSafeFrom and <= MovementRules.RollSafeTo,
         Motion.SpotDodge => fighter.MotionTicks is >= MovementRules.SpotDodgeSafeFrom and <= MovementRules.SpotDodgeSafeTo,
@@ -102,6 +106,7 @@ public static class Movement
         int y = Math.Clamp((int)input.StickY, -BoxRules.StickRange, BoxRules.StickRange);
 
         fighter.MotionTicks++;
+        if (fighter.SafeTicks > 0) fighter.SafeTicks--;
         if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
         Combat.Advance(ref fighter);
         if (fighter.Motion is not (Motion.Shield or Motion.Broken))
@@ -124,7 +129,7 @@ public static class Movement
         CountDown(ref fighter.GrabBuffer);
 
         if (IsOnLedge(fighter)) MoveAtLedge(ref fighter);
-        else if (fighter.Motion != Motion.Held) Move(state, slot);
+        else if (fighter.Motion is not (Motion.Held or Motion.Return)) Move(state, slot);
     }
 
     private static void Control(ref BoxFighter fighter, int x, int y, int tick)
@@ -154,6 +159,9 @@ public static class Movement
             case Motion.Hold:
                 Slow(ref fighter, MovementRules.Friction);
                 Grabs.ControlHold(ref fighter, x, y, tick);
+                break;
+            case Motion.Return:
+                ControlReturn(ref fighter);
                 break;
             case Motion.Held:
                 Grabs.Struggle(ref fighter);
@@ -234,6 +242,20 @@ public static class Movement
         }
 
         Walk(ref fighter, x, y, tick);
+    }
+
+    /// <summary>Pressing anything new leaves the platform. What was pressed then counts as usual.</summary>
+    private static void ControlReturn(ref BoxFighter fighter)
+    {
+        int ticks = fighter.MotionTicks - BoxRules.ReturnPauseTicks;
+        bool isNew = fighter.JumpBuffer > 0 || fighter.AttackBuffer > 0 || fighter.ShieldBuffer > 0
+            || fighter.SmashBuffer > 0 || fighter.GrabBuffer > 0
+            || fighter.TiltX != 0 && Math.Abs(fighter.TiltX) < ticks
+            || fighter.TiltY != 0 && Math.Abs(fighter.TiltY) < ticks;
+        if (ticks < 0 || !isNew && fighter.MotionTicks < BoxRules.ReturnTicks) return;
+
+        SetMotion(ref fighter, Motion.Air);
+        fighter.SafeTicks = BoxRules.ReturnSafeTicks;
     }
 
     private static void StartGrab(ref BoxFighter fighter, int tick)

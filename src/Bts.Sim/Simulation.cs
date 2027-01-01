@@ -9,6 +9,12 @@ public static class Simulation
         if (inputs.Length < state.PlayerCount)
             throw new ArgumentException("Every player needs an input.", nameof(inputs));
 
+        if (state.HasEnded)
+        {
+            state.Tick++;
+            return;
+        }
+
         for (int i = 0; i < state.PlayerCount; i++)
         {
             ref BoxFighter fighter = ref state.Fighters[i];
@@ -17,6 +23,7 @@ public static class Simulation
             if ((inputs[i].Buttons & Buttons.Gone) != 0)
             {
                 fighter.Active = false;
+                fighter.OutTick = state.Tick;
                 continue;
             }
 
@@ -28,12 +35,13 @@ public static class Simulation
             }
 
             Movement.Step(state, i, inputs[i]);
-            if (IsOutOfBounds(fighter.Pos)) Respawn(state, i);
+            if (IsOutOfBounds(fighter.Pos)) LoseLife(state, i);
         }
 
         for (int i = 0; i < state.PlayerCount; i++) Movement.TryGrabLedge(state, i, inputs[i].StickY);
         Combat.ResolveHits(state);
         Grabs.Resolve(state);
+        if (IsDecided(state)) state.EndTick = state.Tick;
         state.Tick++;
     }
 
@@ -42,7 +50,21 @@ public static class Simulation
         || pos.Y < Fix.FromInt(BoxRules.BoundaryBottom)
         || pos.Y > Fix.FromInt(BoxRules.BoundaryTop);
 
-    private static void Respawn(MatchState state, int slot)
+    /// <summary>Whether time is up, or at most one of several players is left.</summary>
+    private static bool IsDecided(MatchState state)
+    {
+        if (state.Rules.Ticks > 0 && state.Tick + 1 >= state.Rules.Ticks) return true;
+        if (state.Rules.Lives == 0 || state.PlayerCount == 1) return false;
+
+        int left = 0;
+        for (int i = 0; i < state.PlayerCount; i++)
+        {
+            if (state.Fighters[i].Active) left++;
+        }
+        return left <= 1;
+    }
+
+    private static void LoseLife(MatchState state, int slot)
     {
         ref BoxFighter fighter = ref state.Fighters[slot];
         fighter.Falls++;
@@ -51,6 +73,11 @@ public static class Simulation
         Combat.Stop(ref fighter);
         fighter.HitstunTicks = 0;
         fighter.HitMask = 0;
-        state.PlaceAtSpawn(slot);
+        if (fighter.Falls == state.Rules.Lives)
+        {
+            fighter.Active = false;
+            fighter.OutTick = state.Tick;
+        }
+        state.PlaceForReturn(slot);
     }
 }

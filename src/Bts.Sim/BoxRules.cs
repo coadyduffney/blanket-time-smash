@@ -24,6 +24,18 @@ public static class BoxRules
     /// <summary>Players spawn evenly spaced from minus this to plus this.</summary>
     public const int SpawnHalfWidth = 300;
 
+    /// <summary>Whoever lost a life comes back on a small platform this high up, nearer to the centre.</summary>
+    public const int ReturnHeight = 330;
+
+    /// <summary>The platform vanishes after this long, or as soon as they do something else.</summary>
+    public const int ReturnTicks = 180;
+
+    /// <summary>It ignores the controls for a moment, so that a last desperate press does not count.</summary>
+    public const int ReturnPauseTicks = 20;
+
+    /// <summary>How long nothing can hit them after that.</summary>
+    public const int ReturnSafeTicks = 120;
+
     /// <summary>A stick that got all the way out this recently makes an attack a smash.</summary>
     public const int SmashFlickTicks = 4;
     public const int MaxChargeTicks = 60;

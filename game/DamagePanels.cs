@@ -18,11 +18,11 @@ internal sealed partial class DamagePanels : Control
 
     private static readonly Layout Large = new(
         PanelSize: new(270, 128), Face: new(18, 18, 84, 84), Number: new(104, 78), NumberSize: 58, Outline: 9,
-        Name: new(108, 101), NameSize: 14);
+        Name: new(108, 101), NameSize: 14, Lives: new(108, 2), LifeSize: 21);
 
     private static readonly Layout Small = new(
         PanelSize: new(156, 122), Face: new(8, 40, 54, 54), Number: new(60, 69), NumberSize: 36, Outline: 7,
-        Name: new(12, 109), NameSize: 13);
+        Name: new(12, 109), NameSize: 13, Lives: new(64, 16), LifeSize: 18);
 
     private readonly Texture2D _ink = Look.Load<Texture2D>("ink-stroke.png");
     private readonly FighterSprites _sprites;
@@ -111,12 +111,28 @@ internal sealed partial class DamagePanels : Control
         }
         else
         {
-            DrawOutlined(Look.Shout, "Left", at, layout.NumberSize * 2 / 3, layout.Outline, Faded);
+            DrawOutlined(Look.Shout, fighter.Falls < _state.Rules.Lives ? "Left" : "Out", at, layout.NumberSize * 2 / 3, layout.Outline, Faded);
+        }
+
+        if (fighter.Active)
+        {
+            for (var life = fighter.Falls; life < _state.Rules.Lives; life++)
+                DrawLife(corner + layout.Lives + new Vector2((life - fighter.Falls) * (layout.LifeSize + 3), 0), layout.LifeSize);
         }
 
         DrawOutlined(
             Look.PlainBold, Shorten(_names[player], layout), corner + layout.Name, layout.NameSize, 4,
             fighter.Active ? Colors.White : Faded);
+    }
+
+    /// <summary>A small clock for a life.</summary>
+    private void DrawLife(Vector2 corner, float size)
+    {
+        var middle = corner + Vector2.One * size / 2;
+        _texts.DrawCircle(middle, size / 2, Ink, antialiased: true);
+        _texts.DrawCircle(middle, size * 0.36f, new Color("ffa84d"), antialiased: true);
+        _texts.DrawLine(middle, middle + new Vector2(0, -size * 0.27f), Ink, 2);
+        _texts.DrawLine(middle, middle + new Vector2(size * 0.18f, 0), Ink, 2);
     }
 
     private void DrawOutlined(Font font, string text, Vector2 at, int size, int outline, Color color)
@@ -155,5 +171,6 @@ internal sealed partial class DamagePanels : Control
 
     /// <summary>Places are from the panel's top left corner. Those of texts are where their baselines start.</summary>
     private sealed record Layout(
-        Vector2 PanelSize, Rect2 Face, Vector2 Number, int NumberSize, int Outline, Vector2 Name, int NameSize);
+        Vector2 PanelSize, Rect2 Face, Vector2 Number, int NumberSize, int Outline, Vector2 Name, int NameSize,
+        Vector2 Lives, float LifeSize);
 }

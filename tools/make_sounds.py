@@ -153,6 +153,15 @@ def grab(rng, v):
     return finish(out, 1.8, 0.55)
 
 
+def finish_bell(rng, v):
+    out = silence(1.6)
+    for at, strength in ((0, 1), (0.16, 0.8), (0.32, 1)):
+        for pitch, part, length in ((880, 1, 0.5), (1760 * 1.01, 0.5, 0.3), (2640 * 1.02, 0.35, 0.2), (440, 0.6, 0.6)):
+            add_sweep(out, pitch, pitch, length, strength * part, at=at)
+        add_sweep(out, 160, 60, 0.12, strength, 0.05, at=at)
+    return finish(out, 2.0, 0.8)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -179,7 +188,7 @@ def menu_choose(rng, v):
 
 SOUNDS = {
     swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, grab: 2, shield_break: 1, menu_move: 1, menu_choose: 1,
+    land: 2, block: 3, grab: 2, shield_break: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
 }
 
 

@@ -98,7 +98,7 @@ public class EventFeedTests
             happened.AddRange(confirmedFeed.Read(state));
         };
 
-        harness.RunMs(60_000, () => shown.AddRange(_feed.Read(session.Current)));
+        harness.RunMs(180_000, () => shown.AddRange(_feed.Read(session.Current)));
 
         bool IsSame(MatchEvent a, MatchEvent b) =>
             a.Kind == b.Kind && a.Player == b.Player && a.By == b.By && Math.Abs(a.Tick - b.Tick) <= 8;

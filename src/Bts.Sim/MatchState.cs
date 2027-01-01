@@ -10,22 +10,32 @@ public sealed class MatchState
 
     public int PlayerCount;
 
+    public MatchRules Rules;
+
+    /// <summary>The tick that decided the match. From then on nothing moves any more.</summary>
+    public int EndTick;
+
     /// <summary>One slot per possible player. Slots from <see cref="PlayerCount"/> up are inactive.</summary>
     public readonly BoxFighter[] Fighters = new BoxFighter[BoxRules.MaxPlayers];
 
+    public bool HasEnded => EndTick != BoxRules.Never;
+
     private MatchState() { }
 
-    public static MatchState Create(int playerCount, uint seed)
+    public static MatchState Create(int playerCount, uint seed, MatchRules rules = default)
     {
         if (playerCount < 1 || playerCount > BoxRules.MaxPlayers)
             throw new ArgumentOutOfRangeException(nameof(playerCount));
 
-        var state = new MatchState { PlayerCount = playerCount, Rng = seed };
+        var state = new MatchState
+        {
+            PlayerCount = playerCount, Rng = seed, Rules = rules, EndTick = BoxRules.Never,
+        };
         foreach (ref BoxFighter slot in state.Fighters.AsSpan())
         {
             slot.SwingTick = slot.HitTick = slot.JumpTick = slot.LandTick = slot.FallTick = BoxRules.Never;
             slot.AirJumpTick = slot.DashTick = slot.DodgeTick = slot.LedgeTick = BoxRules.Never;
-            slot.BlockTick = slot.BreakTick = slot.GrabTick = BoxRules.Never;
+            slot.BlockTick = slot.BreakTick = slot.GrabTick = slot.OutTick = BoxRules.Never;
             slot.Partner = Grabs.None;
         }
         for (int i = 0; i < playerCount; i++)
@@ -61,12 +71,24 @@ public sealed class MatchState
         Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
+    /// <summary>Puts a fighter who lost a life on their platform above the stage.</summary>
+    internal void PlaceForReturn(int slot)
+    {
+        PlaceAtSpawn(slot);
+        ref BoxFighter fighter = ref Fighters[slot];
+        fighter.Pos = new FixVec2(fighter.Pos.X / Fix.FromInt(2), Fix.FromInt(BoxRules.ReturnHeight));
+        fighter.Grounded = false;
+        Movement.SetMotion(ref fighter, Motion.Return);
+    }
+
     /// <summary>Overwrites this state with another. Allocates nothing.</summary>
     public void CopyFrom(MatchState other)
     {
         Tick = other.Tick;
         Rng = other.Rng;
         PlayerCount = other.PlayerCount;
+        Rules = other.Rules;
+        EndTick = other.EndTick;
         Array.Copy(other.Fighters, Fighters, Fighters.Length);
     }
 
@@ -77,6 +99,9 @@ public sealed class MatchState
         Add(ref hash, Tick);
         Add(ref hash, Rng);
         Add(ref hash, PlayerCount);
+        Add(ref hash, Rules.Lives);
+        Add(ref hash, Rules.Ticks);
+        Add(ref hash, EndTick);
         foreach (ref readonly BoxFighter fighter in Fighters.AsSpan())
         {
             Add(ref hash, fighter.Pos.X.Raw);
@@ -132,6 +157,8 @@ public sealed class MatchState
             Add(ref hash, fighter.Partner);
             Add(ref hash, fighter.HeldTicks);
             Add(ref hash, fighter.GrabTick);
+            Add(ref hash, fighter.OutTick);
+            Add(ref hash, fighter.SafeTicks);
         }
         return hash;
     }

@@ -77,6 +77,12 @@ public struct BoxFighter
     public int Damage;
     public int Falls;
 
+    /// <summary>When this fighter lost their last life or left.</summary>
+    public int OutTick;
+
+    /// <summary>Ticks during which nothing can hit this fighter, after coming back.</summary>
+    public int SafeTicks;
+
     /// <summary>One bit per player already hit by the current attack.</summary>
     public byte HitMask;
 
