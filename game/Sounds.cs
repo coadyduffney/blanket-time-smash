@@ -11,7 +11,7 @@ public sealed partial class Sounds : Node
     private const float PitchSpread = 0.06f;
 
     private const string SettingsFile = "user://settings.cfg";
-    private const int DefaultVolume = 70;
+    private const int DefaultVolume = 20;
 
     private static Sounds? _instance;
     private static int _volume;
