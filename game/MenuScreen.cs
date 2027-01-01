@@ -15,6 +15,9 @@ public sealed partial class MenuScreen : Control
     private readonly LineEdit _code = CreateCodeBox();
     private readonly Label _note = Look.Label("", Look.PlainBold, 16, Colors.White);
 
+    /// <summary>Which device the game listens to, so that a controller that is not recognised shows at once.</summary>
+    private readonly Label _device = Look.Label("", Look.Plain, 14, Look.Cream);
+
     /// <param name="code">What to start with in the box for the code.</param>
     public MenuScreen(string code)
     {
@@ -29,6 +32,11 @@ public sealed partial class MenuScreen : Control
     public event Action? TwentyXxChosen;
     public event Action? HowToPlayChosen;
     public event Action? QuitChosen;
+
+    public override void _EnterTree() => InputDevices.Changed += ShowDevice;
+    public override void _ExitTree() => InputDevices.Changed -= ShowDevice;
+
+    private void ShowDevice() => _device.Text = $"Input: {InputDevices.DeviceName}. Change it in How to play.";
 
     public override void _Ready()
     {
@@ -88,6 +96,10 @@ public sealed partial class MenuScreen : Control
         version.Size = new Vector2(200, 20);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(version);
+
+        _device.Position = new Vector2(24, 688);
+        AddChild(_device);
+        ShowDevice();
 
         AddChild(_note);
         _note.Position = new Vector2(880, 52);

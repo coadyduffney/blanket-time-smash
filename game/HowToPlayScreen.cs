@@ -17,31 +17,30 @@ internal sealed partial class HowToPlayScreen : Control
     private static readonly Color PanelBg = new("1a2126");
     private static readonly Color RowStripe = new(1, 1, 1, 0.035f);
     private static readonly Color Divider = new("2b343b");
-    private static readonly Color PadCapBg = new("263038");
-    private static readonly Color PadCapBorder = new("465460");
 
-    private static readonly (string Action, string[] Keyboard, string[] Controller)[] Bindings =
+    private static (string Action, string[] Keyboard, string[] Controller)[] Bindings(PadNames pad) =>
     [
         ("Move", ["WASD", "Arrows"], ["Left stick"]),
         ("Walk", ["Hold Ctrl"], ["Tilt stick gently"]),
-        ("Jump", ["Space"], ["A", "Y"]),
-        ("Attack", ["J"], ["X"]),
+        ("Jump", ["Space"], [pad.Bottom, pad.Top]),
+        ("Attack", ["J"], [pad.Left]),
         ("Smash", ["K"], ["Right stick"]),
-        ("Special", ["U"], ["B"]),
-        ("Shield / Dodge", ["L", "Shift"], ["LT", "RT", "LB"]),
-        ("Grab", ["H"], ["RB"]),
-        ("Move sets", ["F1"], ["—"]),
-        ("Connection info", ["F3"], ["—"]),
-        ("Leave match", ["Esc"], ["—"]),
+        ("Special", ["U"], [pad.Right]),
+        ("Shield / Dodge", ["L", "Shift"], [pad.LeftTrigger, pad.RightTrigger, pad.LeftBumper]),
+        ("Grab", ["H"], [pad.RightBumper]),
+        ("Move sets", ["F1"], [pad.Menu]),
+        ("Connection info", ["F3"], [pad.View]),
+        ("Leave match", ["Esc"], [pad.Menu, "Leave"]),
     ];
 
-    private static readonly (string Title, string Body)[] Basics =
+    /// <summary>Names the buttons of the device in use, and only those.</summary>
+    private static (string Title, string Body)[] Basics(string attack, string smash, string special, string shield, string grab) =>
     [
-        ("Tilts & Aerials", "Hold a direction and press Attack (J / X) on the ground for tilts, or in mid-air for aerials."),
-        ("Smash Attacks", "Direction + Smash (K / Right stick). Hold to charge for heavier damage and launch."),
-        ("Specials & Recovery", "Press Special (U / B) neutral, side, up, or down. Up Special helps you recover to the stage."),
-        ("Shield & Dodge", "Hold Shield (L / Shift) to block. Press side to roll, down to spot-dodge, or Shield in mid-air to air-dodge."),
-        ("Grab & Throw", "Press Grab (H / RB) up close. Tap Attack to pummel, or push a direction to throw."),
+        ("Tilts & Aerials", $"Hold a direction and press Attack ({attack}) on the ground for tilts, or in mid-air for aerials."),
+        ("Smash Attacks", $"Direction + Smash ({smash}). Hold to charge for heavier damage and launch."),
+        ("Specials & Recovery", $"Press Special ({special}) neutral, side, up, or down. Up Special helps you recover to the stage."),
+        ("Shield & Dodge", $"Hold Shield ({shield}) to block. Press side to roll, down to spot-dodge, or Shield in mid-air to air-dodge."),
+        ("Grab & Throw", $"Press Grab ({grab}) up close. Tap Attack to pummel, or push a direction to throw."),
         ("Knockouts", "Higher damage % launches you farther. Send opponents past the blast zones to take their lives."),
     ];
 
@@ -54,13 +53,24 @@ internal sealed partial class HowToPlayScreen : Control
     private readonly InkButton _movesTab = InkButton.ForDark("Move sets", 28);
     private readonly InkButton _close;
 
+    /// <summary>Only during a match. On a controller this is the way out of it.</summary>
+    private readonly InkButton _leave = InkButton.ForDark("Leave", 28);
+
+    /// <summary>What the fight listens to, with the value beside it.</summary>
+    private readonly InkButton _device = InkButton.ForDark("Device", 20);
+    private readonly Label _deviceValue = Look.Label("", Look.PlainBold, 15, Look.Paper);
+
     private readonly Control _controlsPage = new();
+
+    /// <summary>The part of the controls page that names keys and buttons. It is made again when the device changes.</summary>
+    private readonly Control _controlsTable = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _movesPage = new();
     private readonly List<FighterTile> _tiles = [];
     private readonly Node2D _pictures = new();
     private readonly Label _fighterName = Look.Label("", Look.Shout, 28, Look.Paper);
     private readonly Label _tagline = Look.Label("", Look.Plain, 14, Look.Cream);
     private readonly Label _stats = Look.Label("", Look.PlainBold, 13, Accent);
+    private readonly Label _normals = Look.Label("", Look.PlainBold, 12, Accent);
     private readonly Label _styleNote = Look.Label("", Look.Plain, 14, Look.Cream);
     private readonly (Label Slot, Label Keys, Label Name, Label Desc)[] _specialRows = new (Label, Label, Label, Label)[4];
 
@@ -77,15 +87,30 @@ internal sealed partial class HowToPlayScreen : Control
     /// <summary>The player wants to close the screen or overlay.</summary>
     public event Action? Closed;
 
+    /// <summary>The player wants to leave the match that goes on underneath.</summary>
+    public event Action? LeaveChosen;
+
+    public override void _EnterTree() => InputDevices.Changed += ShowDevice;
+    public override void _ExitTree() => InputDevices.Changed -= ShowDevice;
+
     public override void _Ready()
     {
         _controlsTab.Position = new Vector2(450, 20);
         _movesTab.Position = new Vector2(664, 20);
-        _close.Position = new Vector2(1240 - _close.CustomMinimumSize.X, 20);
+        _leave.Position = new Vector2(1240 - _leave.CustomMinimumSize.X, 20);
+        var closeRight = _isOverlay ? _leave.Position.X - 12 : 1240;
+        _close.Position = new Vector2(closeRight - _close.CustomMinimumSize.X, 20);
 
         _controlsTab.Pressed += () => ShowTab(moves: false);
         _movesTab.Pressed += () => ShowTab(moves: true);
         _close.Pressed += () => Closed?.Invoke();
+        _leave.Pressed += () => LeaveChosen?.Invoke();
+        _device.Pressed += () => ChangeDevice(1);
+        _device.ChangesWith(change =>
+        {
+            Sounds.Play("menu_move");
+            ChangeDevice(change);
+        });
 
         BuildControlsPage();
         BuildMovesPage();
@@ -95,11 +120,18 @@ internal sealed partial class HowToPlayScreen : Control
         AddChild(_controlsTab);
         AddChild(_movesTab);
         AddChild(_close);
+        if (_isOverlay)
+        {
+            AddChild(_leave);
+            _close.FocusNeighborRight = _close.GetPathTo(_leave);
+            _leave.FocusNeighborLeft = _leave.GetPathTo(_close);
+        }
 
         _controlsTab.FocusNeighborRight = _controlsTab.GetPathTo(_movesTab);
         _movesTab.FocusNeighborLeft = _movesTab.GetPathTo(_controlsTab);
         _movesTab.FocusNeighborRight = _movesTab.GetPathTo(_close);
         _close.FocusNeighborLeft = _close.GetPathTo(_movesTab);
+        _device.FocusNeighborTop = _device.GetPathTo(_controlsTab);
         for (var i = 0; i < _tiles.Count; i++)
         {
             _tiles[i].FocusNeighborTop = _tiles[i].GetPathTo(_movesTab);
@@ -110,8 +142,33 @@ internal sealed partial class HowToPlayScreen : Control
             }
         }
 
-        SelectFighter(_character);
+        ShowDevice();
         ShowTab(_showsMoves, moveFocus: Visible);
+    }
+
+    private static void ChangeDevice(int change)
+    {
+        var count = Enum.GetValues<InputChoice>().Length;
+        InputDevices.Choice = (InputChoice)(((int)InputDevices.Choice + change + count) % count);
+    }
+
+    /// <summary>Names the keys or buttons of the device in use everywhere on the screen.</summary>
+    private void ShowDevice()
+    {
+        _deviceValue.Text = InputDevices.Choice switch
+        {
+            InputChoice.Keyboard => "<  Keyboard only  >",
+            InputChoice.Controller when InputDevices.HasPad => "<  Controller only  >",
+            InputChoice.Controller => "<  Controller only (none connected)  >",
+            _ => $"<  Automatic: {InputDevices.DeviceName}  >",
+        };
+        FillControlsTable();
+        var pad = InputDevices.Pad;
+        _normals.Text = "NORMALS & PLAYSTYLE  ·  " + (InputDevices.UsesPad
+            ? $"{pad.Left} Attack  ·  Right stick Smash  ·  {pad.RightBumper} Grab"
+            : "J Attack  ·  K Smash  ·  H Grab");
+        SelectFighter(_character);
+        QueueRedraw();
     }
 
     /// <summary>Opens the overlay focused on a specific fighter and tab.</summary>
@@ -164,10 +221,13 @@ internal sealed partial class HowToPlayScreen : Control
         if (_isOverlay)
         {
             DrawString(
-                Look.Plain, new Vector2(40, 708), "Match continues in the background  ·  Press F1 or Esc to close",
+                Look.Plain, new Vector2(40, 708), $"Match continues in the background  ·  Press {CloseKeys()} to close",
                 HorizontalAlignment.Center, 1200, 14, Look.Cream);
         }
     }
+
+    private static string CloseKeys() =>
+        InputDevices.UsesPad ? $"{InputDevices.Pad.Menu} or {InputDevices.Pad.Right}" : "F1 or Esc";
 
     private void ShowTab(bool moves, bool moveFocus = false)
     {
@@ -182,14 +242,14 @@ internal sealed partial class HowToPlayScreen : Control
             _controlsTab.FocusNeighborBottom = _controlsTab.GetPathTo(chosen);
             _movesTab.FocusNeighborBottom = _movesTab.GetPathTo(chosen);
             _close.FocusNeighborBottom = _close.GetPathTo(_tiles[^1]);
+            _leave.FocusNeighborBottom = _isOverlay ? _leave.GetPathTo(_tiles[^1]) : default;
             if (moveFocus)
                 chosen.SelectQuietly();
         }
         else
         {
-            _controlsTab.FocusNeighborBottom = default;
-            _movesTab.FocusNeighborBottom = default;
-            _close.FocusNeighborBottom = default;
+            foreach (var item in _isOverlay ? new[] { _controlsTab, _movesTab, _close, _leave } : [_controlsTab, _movesTab, _close])
+                item.FocusNeighborBottom = item.GetPathTo(_device);
             if (moveFocus)
                 _controlsTab.SelectQuietly();
         }
@@ -204,28 +264,57 @@ internal sealed partial class HowToPlayScreen : Control
         var inputsHeading = Look.Label("INPUTS", Look.Shout, 24, Accent);
         inputsHeading.Position = new Vector2(72, 128);
         _controlsPage.AddChild(inputsHeading);
+        _device.Position = new Vector2(244, 123);
+        _deviceValue.Position = new Vector2(416, 135);
+        _controlsPage.AddChild(_device);
+        _controlsPage.AddChild(_deviceValue);
+        _device.FocusNeighborBottom = new NodePath(".");
+        _controlsPage.AddChild(_controlsTable);
+
+        // Vertical divider between columns.
+        _controlsPage.AddChild(new ColorRect { Position = new Vector2(746, 130), Size = new Vector2(2, 532), Color = Divider });
+
+        var basicsHeading = Look.Label("COMBAT BASICS", Look.Shout, 24, Accent);
+        basicsHeading.Position = new Vector2(776, 128);
+        _controlsPage.AddChild(basicsHeading);
+    }
+
+    private void FillControlsTable()
+    {
+        foreach (var child in _controlsTable.GetChildren())
+        {
+            _controlsTable.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        // The column of the device that is not in use stays, but steps back.
+        var pad = InputDevices.Pad;
+        var usesPad = InputDevices.UsesPad;
+        var faded = new Color(1, 1, 1, 0.4f);
 
         var colAction = Look.Label("Action", Look.PlainBold, 14, Look.Cream);
         colAction.Position = new Vector2(72, 168);
-        var colKeys = Look.Label("Keyboard", Look.PlainBold, 14, Look.Cream);
+        var colKeys = Look.Label("Keyboard", Look.PlainBold, 14, usesPad ? Look.Cream : Accent);
         colKeys.Position = new Vector2(270, 168);
-        var colPad = Look.Label("Controller (Xbox)", Look.PlainBold, 14, Look.Cream);
+        var padTitle = InputDevices.HasPad ? InputDevices.Capitalise(pad.Device) : "Controller (Xbox names)";
+        var colPad = Look.Label(padTitle, Look.PlainBold, 14, usesPad ? Accent : Look.Cream);
         colPad.Position = new Vector2(490, 168);
-        _controlsPage.AddChild(colAction);
-        _controlsPage.AddChild(colKeys);
-        _controlsPage.AddChild(colPad);
+        _controlsTable.AddChild(colAction);
+        _controlsTable.AddChild(colKeys);
+        _controlsTable.AddChild(colPad);
 
         var headerRule = new ColorRect { Position = new Vector2(72, 194), Size = new Vector2(646, 2), Color = Divider };
-        _controlsPage.AddChild(headerRule);
+        _controlsTable.AddChild(headerRule);
 
         const float rowTop = 202;
         const float rowHeight = 42;
-        for (var i = 0; i < Bindings.Length; i++)
+        var bindings = Bindings(pad);
+        for (var i = 0; i < bindings.Length; i++)
         {
             var y = rowTop + i * rowHeight;
             if (i % 2 == 1)
             {
-                _controlsPage.AddChild(new ColorRect
+                _controlsTable.AddChild(new ColorRect
                 {
                     Position = new Vector2(66, y),
                     Size = new Vector2(658, rowHeight),
@@ -233,31 +322,29 @@ internal sealed partial class HowToPlayScreen : Control
                 });
             }
 
-            var (action, keys, pads) = Bindings[i];
+            var (action, keys, pads) = bindings[i];
             var actionLabel = Look.Label(action, Look.PlainBold, 15, Look.Paper);
             actionLabel.Position = new Vector2(72, y + 10);
-            _controlsPage.AddChild(actionLabel);
+            _controlsTable.AddChild(actionLabel);
 
             var keyRow = CreateBadgeRow(keys, isController: false);
             keyRow.Position = new Vector2(270, y + 6);
-            _controlsPage.AddChild(keyRow);
+            keyRow.Modulate = usesPad ? faded : Colors.White;
+            _controlsTable.AddChild(keyRow);
 
             var padRow = CreateBadgeRow(pads, isController: true);
             padRow.Position = new Vector2(490, y + 6);
-            _controlsPage.AddChild(padRow);
+            padRow.Modulate = usesPad ? Colors.White : faded;
+            _controlsTable.AddChild(padRow);
         }
 
-        // Vertical divider between columns.
-        _controlsPage.AddChild(new ColorRect { Position = new Vector2(746, 130), Size = new Vector2(2, 532), Color = Divider });
-
         // Right column: combat basics.
-        var basicsHeading = Look.Label("COMBAT BASICS", Look.Shout, 24, Accent);
-        basicsHeading.Position = new Vector2(776, 128);
-        _controlsPage.AddChild(basicsHeading);
-
         var basicsStack = new VBoxContainer { Position = new Vector2(776, 166), Size = new Vector2(432, 496) };
         basicsStack.AddThemeConstantOverride("separation", 7);
-        foreach (var (title, body) in Basics)
+        var basics = usesPad
+            ? Basics(pad.Left, "Right stick", pad.Right, pad.LeftTrigger, pad.RightBumper)
+            : Basics("J", "K", "U", "L or Shift", "H");
+        foreach (var (title, body) in basics)
         {
             var panel = new PanelContainer();
             panel.AddThemeStyleboxOverride("panel", CreatePanelStyle(PanelBg, accentLeft: true));
@@ -275,7 +362,7 @@ internal sealed partial class HowToPlayScreen : Control
             basicsStack.AddChild(panel);
         }
 
-        _controlsPage.AddChild(basicsStack);
+        _controlsTable.AddChild(basicsStack);
     }
 
     private void BuildMovesPage()
@@ -374,7 +461,7 @@ internal sealed partial class HowToPlayScreen : Control
         styleCard.AddThemeStyleboxOverride("panel", CreatePanelStyle(PanelBg, accentLeft: false));
         var styleBox = new VBoxContainer();
         styleBox.AddThemeConstantOverride("separation", 3);
-        styleBox.AddChild(Look.Label("NORMALS & PLAYSTYLE  ·  J Attack  ·  K Smash  ·  H Grab", Look.PlainBold, 12, Accent));
+        styleBox.AddChild(_normals);
         _styleNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _styleNote.CustomMinimumSize = new Vector2(764, 0);
         styleBox.AddChild(_styleNote);
@@ -402,7 +489,7 @@ internal sealed partial class HowToPlayScreen : Control
             var special = guide.Specials[i];
             var (slot, keys, name, desc) = _specialRows[i];
             slot.Text = special.Slot.ToUpperInvariant() + " SPECIAL";
-            keys.Text = $"{special.Keyboard}   /   {special.Controller}";
+            keys.Text = special.Direction + (InputDevices.UsesPad ? InputDevices.Pad.Right : "U");
             name.Text = special.Name;
             desc.Text = special.Description;
         }
@@ -442,56 +529,10 @@ internal sealed partial class HowToPlayScreen : Control
         row.AddThemeConstantOverride("separation", 6);
         foreach (var text in labels)
         {
-            if (text == "—")
-            {
-                var dash = Look.Label("—", Look.Plain, 15, new Color(Look.Cream, 0.45f));
-                dash.CustomMinimumSize = new Vector2(24, 28);
-                dash.VerticalAlignment = VerticalAlignment.Center;
-                row.AddChild(dash);
-                continue;
-            }
-
-            var cap = Look.Label(text, Look.PlainBold, 13, isController ? Look.Paper : Look.Soot);
-            cap.AddThemeStyleboxOverride("normal", isController ? CreatePadCap() : CreateKeyCap());
-            row.AddChild(cap);
+            row.AddChild(KeyCap.Create(text, isController, 13));
         }
 
         return row;
-    }
-
-    private static StyleBoxFlat CreateKeyCap()
-    {
-        var cap = new StyleBoxFlat
-        {
-            BgColor = Look.Cream,
-            BorderColor = new Color("8d8467"),
-            BorderWidthBottom = 3,
-            ContentMarginLeft = 8,
-            ContentMarginTop = 3,
-            ContentMarginRight = 8,
-            ContentMarginBottom = 5,
-        };
-        cap.SetCornerRadiusAll(4);
-        return cap;
-    }
-
-    private static StyleBoxFlat CreatePadCap()
-    {
-        var cap = new StyleBoxFlat
-        {
-            BgColor = PadCapBg,
-            BorderColor = PadCapBorder,
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 2,
-            ContentMarginLeft = 8,
-            ContentMarginTop = 3,
-            ContentMarginRight = 8,
-            ContentMarginBottom = 4,
-        };
-        cap.SetCornerRadiusAll(4);
-        return cap;
     }
 
     private static StyleBoxFlat CreatePanelStyle(Color bg, bool accentLeft)

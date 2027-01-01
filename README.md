@@ -28,9 +28,12 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Special | U | B |
 | Shield, dodge | L or Shift | Triggers or left bumper |
 | Grab | H | Right bumper |
-| Move sets / How to play | F1 | |
-| Leave | Esc | |
-| Connection info | F3 | |
+| Move sets / How to play | F1 | Menu |
+| Leave | Esc | Menu, then Leave |
+| Connection info | F3 | View |
+| Back, in menus | Esc | B |
+
+The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Device** on the Controls page of How to play.
 
 ## Fighters
 
@@ -116,7 +119,7 @@ Next:
 2. Review the code written since the first playable version, and run the 10-minute online stress test.
 3. More fighters.
 4. An 8-player camera and markers for fighters off the screen.
-5. A rematch vote, and changing the controls in the game.
+5. A rematch vote, and choosing your own keys and buttons in the game.
 
 ## Not in this version
 

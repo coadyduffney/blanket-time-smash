@@ -25,6 +25,7 @@
     <Compile Include="../../game/BotInput.cs" Link="BotInput.cs" />
     <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
     <Compile Include="../../game/FighterAnimation.cs" Link="FighterAnimation.cs" />
+    <Compile Include="../../game/PadNames.cs" Link="PadNames.cs" />
     <Compile Include="../../game/Roster.cs" Link="Roster.cs" />
     <Compile Include="../../game/Seat.cs" Link="Seat.cs" />
     <None Include="../../game/fighters/*/frames.json" LinkBase="fighters" CopyToOutputDirectory="PreserveNewest" />

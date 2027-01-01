@@ -27,9 +27,13 @@ CONTROLS
   Special           U                  B
   Shield, dodge     L or Shift         Triggers or left bumper
   Grab              H                  Right bumper
-  Move sets         F1
-  Leave             Esc
-  Connection info   F3
+  Move sets         F1                 Menu
+  Leave             Esc                Menu, then Leave
+  Connection info   F3                 View
+  Back, in menus    Esc                B
+
+  The game shows the controls of whichever you used last. To make it listen to only one
+  of them, change Device on the Controls page of How to play.
 
 IF SOMETHING GOES WRONG
-  Press F3 in the match and send the host a screenshot, with what you were doing.
+  Press F3 (View on a controller) in the match and send the host a screenshot, with what you were doing.

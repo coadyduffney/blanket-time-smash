@@ -27,7 +27,7 @@ public sealed partial class MatchScreen : Control
     private readonly DamagePanels _panels;
     private readonly MatchClock _clock = new();
     private readonly Control _outNotice = CreateOutNotice();
-    private readonly Control _keyHints = CreateKeyHints();
+    private readonly ControlHints _hints = new();
     private readonly Label _watchHint = Look.Label("20XX. Press any control to take over from red.", Look.PlainBold, 18, Look.Cream);
     private readonly DebugOverlay _overlay = new() { Visible = false };
     private readonly WaitingNotice _waitingNotice = new();
@@ -68,12 +68,12 @@ public sealed partial class MatchScreen : Control
         AddChild(_panels = new DamagePanels());
         AddChild(_clock);
         AddChild(_outNotice);
-        AddChild(_keyHints);
+        AddChild(_hints);
         _watchHint.Visible = autopilot is not null;
         _watchHint.Position = new Vector2(0, 112);
         _watchHint.Size = new Vector2(1280, 24);
         _watchHint.HorizontalAlignment = HorizontalAlignment.Center;
-        Outline(_watchHint);
+        Look.Outline(_watchHint);
         AddChild(_watchHint);
         AddChild(_waitingNotice);
         AddChild(_overlay);
@@ -82,6 +82,7 @@ public sealed partial class MatchScreen : Control
             Visible = false,
         };
         _howToPlay.Closed += CloseHowToPlay;
+        _howToPlay.LeaveChosen += Leave;
         AddChild(_howToPlay);
     }
 
@@ -157,12 +158,9 @@ public sealed partial class MatchScreen : Control
         return input;
     }
 
-    public override void _UnhandledKeyInput(InputEvent @event)
+    public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
-            return;
-
-        if (key.Keycode == Key.F1 && _results is null && !_showsEnd)
+        if (@event.IsActionPressed("open_moves") && _results is null && !_showsEnd)
         {
             GetViewport().SetInputAsHandled();
             Sounds.Play("menu_choose");
@@ -171,19 +169,18 @@ public sealed partial class MatchScreen : Control
             else
                 OpenHowToPlay();
         }
-        else if (key.Keycode == Key.F3 && _results is null)
+        else if (@event.IsActionPressed("show_connection") && _results is null)
         {
             _overlay.Visible = _arena.ShowsHitAreas = !_overlay.Visible;
-            _keyHints.Visible = !_overlay.Visible && !_showsEnd; // They share a corner.
+            _hints.Visible = !_overlay.Visible && !_showsEnd; // They share a corner.
         }
-        else if (key.Keycode == Key.Escape)
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
+            // How to play takes this key first while it is open. A controller leaves from there too, because one
+            // press of a button that is so easy to hit must not end an online match.
             GetViewport().SetInputAsHandled(); // Or the same press would also leave the screen that opens next.
             Sounds.Play("menu_choose");
-            if (_howToPlay.Visible)
-                CloseHowToPlay();
-            else
-                Leave();
+            Leave();
         }
     }
 
@@ -196,6 +193,7 @@ public sealed partial class MatchScreen : Control
     private void CloseHowToPlay()
     {
         _howToPlay.Visible = false;
+        _input.IgnoreHeld();
         GetViewport().GuiReleaseFocus();
     }
 
@@ -264,7 +262,7 @@ public sealed partial class MatchScreen : Control
     private void ShowEnd()
     {
         _showsEnd = true;
-        _keyHints.Hide();
+        _hints.Hide();
         CloseHowToPlay();
         if (Session.DesyncReport is { } report)
             GD.PushError(report);
@@ -292,50 +290,5 @@ public sealed partial class MatchScreen : Control
     {
         SayGoodbye();
         Left?.Invoke();
-    }
-
-    private static HBoxContainer CreateKeyHints()
-    {
-        var hints = new HBoxContainer { Position = new Vector2(24, 16) };
-        hints.AddThemeConstantOverride("separation", 11);
-        foreach (var (key, action) in new[]
-            { ("WASD", "Move"), ("Ctrl", "Walk"), ("Space", "Jump"), ("J", "Attack"), ("K", "Smash"), ("U", "Special"), ("L", "Shield"),
-              ("H", "Grab"), ("F1", "Moves"), ("F3", "Overlay"), ("Esc", "Leave") })
-        {
-            var cap = Look.Label(key, Look.PlainBold, 14, Look.Soot);
-            cap.AddThemeStyleboxOverride("normal", CreateKeyCap());
-            var hint = new HBoxContainer();
-            hint.AddThemeConstantOverride("separation", 7);
-            hint.AddChild(cap);
-            var label = Look.Label(action, Look.Plain, 16, Look.Paper);
-            Outline(label);
-            hint.AddChild(label);
-            hints.AddChild(hint);
-        }
-
-        return hints;
-    }
-
-    /// <summary>Makes a text readable on light stages too.</summary>
-    private static void Outline(Label label)
-    {
-        label.AddThemeConstantOverride("outline_size", 6);
-        label.AddThemeColorOverride("font_outline_color", Look.Soot);
-    }
-
-    private static StyleBoxFlat CreateKeyCap()
-    {
-        var cap = new StyleBoxFlat
-        {
-            BgColor = Look.Cream,
-            BorderColor = new Color("8d8467"),
-            BorderWidthBottom = 3,
-            ContentMarginLeft = 8,
-            ContentMarginTop = 3,
-            ContentMarginRight = 8,
-            ContentMarginBottom = 6,
-        };
-        cap.SetCornerRadiusAll(4);
-        return cap;
     }
 }

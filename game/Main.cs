@@ -30,6 +30,7 @@ public sealed partial class Main : Node
         GetTree().AutoAcceptQuit = false; // Closing the window goes through Quit, like the menu does.
         AddChild(new Sounds());
         AddChild(new Music());
+        AddChild(new InputDevices());
         ShowMenu();
     }
 
