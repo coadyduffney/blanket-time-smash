@@ -1,3 +1,5 @@
+using Bts.Sim;
+
 namespace Bts.Game;
 
 /// <summary>Who plays in one place of a match, and what they look like.</summary>
@@ -5,7 +7,7 @@ namespace Bts.Game;
 public sealed record Seat(string Name, Character Character, int Color);
 
 /// <summary>What was chosen on the select screen.</summary>
-public sealed record FighterChoice(Character Character, int Color, int BotCount);
+public sealed record FighterChoice(Character Character, int Color, int BotCount, StageId Stage = default);
 
 public static class Seating
 {

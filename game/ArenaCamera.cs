@@ -80,7 +80,7 @@ internal sealed class ArenaCamera
             var box = new Rect2(BoxArena.ToUnits(state.Fighters[player].Pos), 0, BoxRules.BoxHeight);
 
             // The nearest part of the floor stays in view, for finding the way back.
-            var nearest = Mathf.Clamp(box.Position.X, -BoxRules.FloorHalfWidth, BoxRules.FloorHalfWidth);
+            var nearest = Mathf.Clamp(box.Position.X, -state.Stage.FloorHalfWidth, state.Stage.FloorHalfWidth);
             box = box.Expand(new Vector2(nearest, 0));
             around = around?.Merge(box) ?? box;
         }

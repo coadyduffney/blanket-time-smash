@@ -536,14 +536,16 @@ public class MovementTests
     }
 
     /// <summary>Nobody may end up inside the floor or stuck, whatever they press.</summary>
-    [Fact]
-    public void RandomPlayNeverGetsInsideTheFloor()
+    [Theory, InlineData(StageId.Fort, 36_000), InlineData(StageId.DriveThru, 9_000), InlineData(StageId.Bog, 9_000),
+        InlineData(StageId.Sauce, 9_000), InlineData(StageId.ThreeAm, 9_000), InlineData(StageId.Lot, 9_000),
+        InlineData(StageId.Garage, 9_000), InlineData(StageId.PowShed, 9_000)]
+    public void RandomPlayNeverGetsInsideTheFloor(StageId stage, int ticks)
     {
         var random = new Random(99);
-        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.Anne, FighterKind.Moss, FighterKind.Drill]);
+        var state = MatchState.Create(8, 1, default, [FighterKind.John, FighterKind.Meatball, FighterKind.Anne, FighterKind.Moss, FighterKind.Drill], stage);
         var seen = new HashSet<Motion>();
         var inputs = new InputFrame[8];
-        for (int tick = 0; tick < 36_000; tick++)
+        for (int tick = 0; tick < ticks; tick++)
         {
             for (int i = 0; i < 8; i++)
             {
@@ -557,11 +559,12 @@ public class MovementTests
             {
                 seen.Add(fighter.Motion);
                 bool isInside = fighter.Pos.Y < F(0) && fighter.Pos.Y > F(-Stage.FloorDepth - Bodies.Get(fighter.Kind).Height)
-                    && Fix.Abs(fighter.Pos.X) < F(400);
+                    && Fix.Abs(fighter.Pos.X) < state.Stage.FloorEdge;
                 Assert.False(isInside, $"{fighter.Motion} at {fighter.Pos}");
-                Assert.True(!fighter.Grounded || Stage.Surfaces.Any(s => F(s.Y) == fighter.Pos.Y && s.IsUnder(fighter.Pos.X)));
+                Assert.True(!fighter.Grounded || state.Stage.Surfaces.Any(s => F(s.Y) == fighter.Pos.Y && s.IsUnder(fighter.Pos.X)));
             }
         }
-        Assert.Equal(Enum.GetValues<Motion>().Order(), seen.Order());
+        if (stage == StageId.Fort) // The long run, in which everything happens.
+            Assert.Equal(Enum.GetValues<Motion>().Order(), seen.Order());
     }
 }

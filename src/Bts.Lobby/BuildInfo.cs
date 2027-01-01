@@ -9,9 +9,9 @@ public static class BuildInfo
     public const string Version = "0.1.0";
 
     /// <summary>Raise this when the packets or lobby messages change.</summary>
-    private const int Protocol = 1;
+    private const int Protocol = 2;
 
-    private const int TrialTicks = 1800;
+    private const int TrialTicks = 900;
 
     private static readonly Lazy<string> LazyCompatibility = new(
         () => string.Create(CultureInfo.InvariantCulture, $"{Version}/{Protocol}/{RunTrial():x16}"));
@@ -22,30 +22,33 @@ public static class BuildInfo
     /// </summary>
     public static string Compatibility => LazyCompatibility.Value;
 
-    /// <summary>Plays half a minute with every character and made-up inputs, and sums up how it went.</summary>
+    /// <summary>Plays 15 seconds on every stage with every character and made-up inputs, and sums up how it went.</summary>
     private static ulong RunTrial()
     {
         var kinds = new FighterKind[BoxRules.MaxPlayers];
         for (var i = 0; i < kinds.Length; i++)
             kinds[i] = (FighterKind)(i % Enum.GetValues<FighterKind>().Length);
 
-        var state = MatchState.Create(kinds.Length, seed: 1, default, kinds);
-        var inputs = new InputFrame[kinds.Length];
         var random = 1u;
         ulong sum = 0;
-        for (var tick = 0; tick < TrialTicks; tick++)
+        foreach (var stage in Enum.GetValues<StageId>())
         {
-            for (var player = 0; player < inputs.Length; player++)
+            var state = MatchState.Create(kinds.Length, seed: 1, default, kinds, stage);
+            var inputs = new InputFrame[kinds.Length];
+            for (var tick = 0; tick < TrialTicks; tick++)
             {
-                // The system's Random may change between versions of .NET, so this has its own.
-                random = unchecked(random * 1664525 + 1013904223);
-                if (random >> 29 == 0)
-                    inputs[player] = ToInput(random >> 8);
-            }
+                for (var player = 0; player < inputs.Length; player++)
+                {
+                    // The system's Random may change between versions of .NET, so this has its own.
+                    random = unchecked(random * 1664525 + 1013904223);
+                    if (random >> 29 == 0)
+                        inputs[player] = ToInput(random >> 8);
+                }
 
-            Simulation.Step(state, inputs);
-            if (tick % 60 == 59)
-                sum = unchecked(sum * 31 + state.Checksum());
+                Simulation.Step(state, inputs);
+                if (tick % 60 == 59)
+                    sum = unchecked(sum * 31 + state.Checksum());
+            }
         }
 
         return sum;

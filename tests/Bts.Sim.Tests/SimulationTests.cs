@@ -94,7 +94,7 @@ public class SimulationTests
         Run(state, 1, Idle, Idle);
         Assert.Equal(1, fighter.Falls);
         Assert.Equal(0, fighter.Damage);
-        Assert.Equal(At(-150, BoxRules.ReturnHeight), fighter.Pos);
+        Assert.Equal(At(-150, state.Stage.ReturnHeight), fighter.Pos);
         Assert.Equal(Motion.Return, fighter.Motion);
         Assert.Equal(At(0), fighter.Vel);
         Assert.Equal(0, fighter.HitstunTicks);
@@ -276,7 +276,7 @@ public class SimulationTests
             s => s.Shots[1].Vel += new FixVec2(one, default), s => s.Shots[1].Vel += new FixVec2(default, one), s => s.Shots[1].Facing++,
             s => s.Shots[1].Ticks++, s => s.Shots[1].HitMask++, s => s.Shots[1].Kind++, s => s.Shots[1].Spilled = true,
             s => s.Tick++, s => s.Rng++, s => s.PlayerCount++, s => s.EndTick++,
-            s => s.Rules = s.Rules with { Lives = 9 }, s => s.Rules = s.Rules with { Ticks = 9 },
+            s => s.Rules = s.Rules with { Lives = 9 }, s => s.Rules = s.Rules with { Ticks = 9 }, s => s.StageId++,
         ];
         foreach (Action<MatchState> change in others)
         {

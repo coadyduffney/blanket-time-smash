@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="550" viewBox="212.5 381.3 855 261.3">
+<path d="M269.5 500h741l-10 66-34 30-70-8-64 24-96-12-88 14-110-10-84 12-76-22-39 -8-34-26z" fill="#4b5662" stroke="#101416" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M303.5 540h695" fill="none" stroke="#3a434d" stroke-width="6"/>
+<path d="M319.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M403.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M487.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M571.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M655.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M739.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M823.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M907.5 524h46" fill="none" stroke="#f2c230" stroke-width="7" stroke-linecap="round"/>
+<path d="M264.5 498H1015.5V510q-25 9 -50.1 0q-25 13 -50.1 0q-25 17 -50.1 0q-25 9 -50.1 0q-25 13 -50.1 0q-25 17 -50.1 0q-25 9 -50.1 0q-25 13 -50.1 0q-25 17 -50.1 0q-25 9 -50.1 0q-25 13 -50.1 0q-25 17 -50.1 0q-25 9 -50.1 0q-25 13 -50.1 0q-25 17 -50.1 0z" fill="#fff" stroke="#101416" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<g opacity=".9">
+<rect x="411.8" y="480.3" width="10" height="17.8" fill="#8aa0ad" />
+</g>
+<rect x="358.8" y="420.3" width="116" height="64" fill="#33404c" rx="6" stroke="#1f2830" stroke-width="4"/>
+<path d="M372.75 432.25h26l-4 34h-18z" fill="#c9402f" />
+<path d="M370.75 433.25h30" fill="none" stroke="#f3ecd8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M418.75 440.25h40M418.75 454.25h28" fill="none" stroke="#f3ecd8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<clipPath id="aw0">
+<path d="M326.5 400.3H507V420.3q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0z"/>
+</clipPath>
+<g clip-path="url(#aw0)">
+<rect x="326.5" y="400.3" width="31.1" height="44" fill="#c9402f" />
+<rect x="356.6" y="400.3" width="31.1" height="44" fill="#f3ecd8" />
+<rect x="386.7" y="400.3" width="31.1" height="44" fill="#c9402f" />
+<rect x="416.8" y="400.3" width="31.1" height="44" fill="#f3ecd8" />
+<rect x="446.8" y="400.3" width="31.1" height="44" fill="#c9402f" />
+<rect x="476.9" y="400.3" width="31.1" height="44" fill="#f3ecd8" />
+</g>
+<path d="M326.5 400.3H507V420.3q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0z" fill="none" stroke="#101416" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M326.5 401.25h180.5" fill="none" stroke="#101416" stroke-width="15" stroke-linecap="round"/>
+<path d="M326.5 400.25h180.5" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<g opacity=".9">
+<rect x="858.3" y="480.3" width="10" height="17.8" fill="#8aa0ad" />
+</g>
+<rect x="805.3" y="420.3" width="116" height="64" fill="#33404c" rx="6" stroke="#1f2830" stroke-width="4"/>
+<circle cx="835.3" cy="446.3" r="13" fill="none" stroke="#e7a45c" stroke-width="8"/>
+<path d="M867.25 440.25h40M867.25 454.25h28" fill="none" stroke="#f3ecd8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<clipPath id="aw1">
+<path d="M773 400.3H953.5V420.3q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0z"/>
+</clipPath>
+<g clip-path="url(#aw1)">
+<rect x="773" y="400.3" width="31.1" height="44" fill="#c9402f" />
+<rect x="803.1" y="400.3" width="31.1" height="44" fill="#f3ecd8" />
+<rect x="833.2" y="400.3" width="31.1" height="44" fill="#c9402f" />
+<rect x="863.3" y="400.3" width="31.1" height="44" fill="#f3ecd8" />
+<rect x="893.3" y="400.3" width="31.1" height="44" fill="#c9402f" />
+<rect x="923.4" y="400.3" width="31.1" height="44" fill="#f3ecd8" />
+</g>
+<path d="M773 400.3H953.5V420.3q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0q-15 9 -30.1 0q-15 13 -30.1 0q-15 17 -30.1 0z" fill="none" stroke="#101416" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M773 401.25h180.5" fill="none" stroke="#101416" stroke-width="15" stroke-linecap="round"/>
+<path d="M773 400.25h180.5" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

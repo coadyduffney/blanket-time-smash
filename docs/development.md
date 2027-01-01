@@ -10,8 +10,9 @@ How to get from a fresh clone to a running game. Commands are for PowerShell on 
 | Godot, .NET build | 4.7.2 exactly | Drawing, sound, input, export |
 | Steamworks.NET | 2025.165.0, in `lib/steam` | Lobbies and connections through Steam |
 | xUnit | 2.9.3, from NuGet | Tests |
-| Python | 3 (3.12 is known to work), no packages needed | Music, sounds, packaging |
+| Python | 3 (3.12 is known to work), no packages needed | Music, sounds, rendering, packaging |
 | Blender | 4.2 or later | Rendering fighters, nothing else |
+| Edge, Chrome or Chromium | Any recent version | Rendering stages, nothing else |
 
 The simulation, rollback and lobby code are our own. There is no database, server or web service: players connect through Steam.
 
@@ -22,6 +23,7 @@ The simulation, rollback and lobby code are our own. There is no database, serve
 3. Python 3.
 4. Steam, to play online. Not needed for anything else.
 5. Blender, only if you change how a fighter looks or moves.
+6. Edge, Chrome or Chromium, only if you change how a stage looks. Windows comes with Edge.
 
 Development happens on Windows. The finished game also runs on Linux, and the project is set up to build there, but developing on Linux has not been tried.
 
@@ -56,7 +58,7 @@ dotnet test tests/Bts.Sim.Tests --filter "FullyQualifiedName~MossTests"
 
 | Project | Covers |
 |---|---|
-| `Bts.Sim.Tests` | Fixed-point maths, movement, combat, every fighter, bots, and whether the sprites match the moves |
+| `Bts.Sim.Tests` | Fixed-point maths, movement, combat, every fighter and stage, bots, and whether the pictures match the moves and stages |
 | `Bts.Rollback.Tests` | Prediction, lost and late packets, desyncs, players dropping out |
 | `Bts.Lobby.Tests` | Join codes, lobby messages, hosting, joining, leaving |
 
@@ -82,6 +84,7 @@ In a match, F3 shows ping, rollbacks and whether the checksums agree.
 | `python tools/make_sounds.py` | Writes the generated sounds to `game/sounds`. |
 | `python tools/import_pack_sounds.py` | Copies the pack's sounds to `game/sounds`. |
 | `python tools/render_sprites.py <fighter>` | Renders a fighter from `art/fighters` to `game/fighters`. |
+| `python tools/render_stages.py [stage ...]` | Renders the drawings in `art/stages` to `game/stages`. |
 | `python tools/check_docs.py` | Checks links, file names and version numbers in the docs. |
 | `python tools/package.py` | Tests, exports and packages a release. See [Releasing](releasing.md). |
 

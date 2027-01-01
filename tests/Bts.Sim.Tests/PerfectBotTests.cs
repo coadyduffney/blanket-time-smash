@@ -15,9 +15,10 @@ public class PerfectBotTests(ITestOutputHelper output)
     private static Result Play(int ticks, params Func<MatchState, InputFrame>[] players) =>
         Play(ticks, [], players);
 
-    private static Result Play(int ticks, FighterKind[] kinds, Func<MatchState, InputFrame>[] players)
+    private static Result Play(
+        int ticks, FighterKind[] kinds, Func<MatchState, InputFrame>[] players, StageId stage = default)
     {
-        var state = MatchState.Create(2, 1, default, kinds);
+        var state = MatchState.Create(2, 1, default, kinds, stage);
         var delayed = new Queue<InputFrame[]>();
         for (var i = 0; i < InputDelay; i++)
             delayed.Enqueue(new InputFrame[2]);
@@ -62,7 +63,8 @@ public class PerfectBotTests(ITestOutputHelper output)
     {
         var results = new Result[4];
         Parallel.For(0, results.Length, seed =>
-            results[seed] = Play(Minute, Perfect(0, seed), Perfect(1, seed + 100)));
+            results[seed] = Play(
+                Minute, [], [Perfect(0, seed), Perfect(1, seed + 100)], StageId.ThreeAm)); // Where 20XX takes place.
 
         foreach (var result in results)
         {

@@ -267,7 +267,7 @@ public class MossTests
             moss.Grounded = false;
             Movement.SetMotion(ref moss, Motion.Air);
             var bot = new BotInput(seed);
-            for (int i = 0; i < 400 && !moss.Grounded && moss.Falls == 0; i++) Simulation.Step(state, [bot.Next(moss), Idle]);
+            for (int i = 0; i < 400 && !moss.Grounded && moss.Falls == 0; i++) Simulation.Step(state, [bot.Next(moss, state.Stage), Idle]);
             Assert.Equal(0, moss.Falls);
         }
     }

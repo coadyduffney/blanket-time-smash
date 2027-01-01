@@ -30,7 +30,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 - No `float`, `double`, `decimal`, `DateTime`, `Dictionary` or `HashSet`. A test looks for these. Use `Fix` for fractions.
 - No clock, no files, no randomness except from the seed in the match state.
 - Everything that changes during a match is in `MatchState`, and is copied and part of its checksum. A field that is left out causes desyncs that are hard to find.
-- Numbers belong in the data: moves in `Content/*.json`, bodies in `Kinds.cs`, shared rules in `BoxRules.cs` and `MovementRules.cs`.
+- Numbers belong in the data: moves in `Content/*.json`, bodies in `Kinds.cs`, stages in `Stage.cs`, shared rules in `BoxRules.cs` and `MovementRules.cs`.
 
 ## Rules for the game project
 
@@ -40,7 +40,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 
 ## Who can play together
 
-`BuildInfo.Compatibility` combines the version, the protocol number and the result of a trial fight that every copy of the game runs for itself. Players only meet if all three are the same, so changing a move's numbers already keeps old and new copies apart. Raise `Protocol` by hand when packets or lobby messages change.
+`BuildInfo.Compatibility` combines the version, the protocol number and the results of a trial fight on every stage that every copy of the game runs for itself. Players only meet if all three are the same, so changing the numbers of a move or a stage already keeps old and new copies apart. Raise `Protocol` by hand when packets or lobby messages change.
 
 ## Where things are
 
@@ -49,7 +49,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | A move's timing, damage or reach | `src/Bts.Sim/Content/*-moves.json` |
 | What kinds of moves are possible | `src/Bts.Sim/Moves.cs`, `src/Bts.Sim/Combat.cs`, `src/Bts.Sim/Shots.cs`, `src/Bts.Sim/Grabs.cs` |
 | Running, jumping, ledges, dodging | `src/Bts.Sim/Movement.cs`, `src/Bts.Sim/MovementRules.cs` |
-| The stage | `src/Bts.Sim/Stage.cs` |
+| Stages | `src/Bts.Sim/Stage.cs` for platforms and boundaries, `game/StagePictures.cs` for how they look |
 | Lives, time and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
 | Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |
 | Switching between screens | `game/Main.cs` |

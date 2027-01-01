@@ -19,6 +19,9 @@ internal sealed class SessionHarness
     private static readonly FighterKind[] Kinds =
         [.. Enumerable.Range(0, BoxRules.MaxPlayers).Select(i => (FighterKind)(i % Enum.GetValues<FighterKind>().Length))];
 
+    /// <summary>Every match is on another stage than the default, so that a session which ignores it is noticed.</summary>
+    private const StageId Stage = StageId.Bog;
+
     private readonly Peer[] _peers;
     private readonly MatchRules _rules;
     private long _targetMs;
@@ -42,7 +45,7 @@ internal sealed class SessionHarness
         {
             var config = new SessionConfig(players, i, MatchId, i == wrongSeedFor ? MatchSeed + 1 : MatchSeed)
             {
-                InputDelay = inputDelay, MaxPrediction = maxPrediction, Rules = rules, Kinds = Kinds,
+                InputDelay = inputDelay, MaxPrediction = maxPrediction, Rules = rules, Kinds = Kinds, Stage = Stage,
             };
             _peers[i] = new Peer(config, Network.For(i), new RandomInputs(seed * 100 + i));
         }
@@ -100,7 +103,7 @@ internal sealed class SessionHarness
     public void AssertMatchesPlainSimulation()
     {
         var ticks = ComparableTicks();
-        var state = MatchState.Create(_peers.Length, MatchSeed, _rules, Kinds);
+        var state = MatchState.Create(_peers.Length, MatchSeed, _rules, Kinds, Stage);
         var inputs = new InputFrame[_peers.Length];
         for (var tick = 0; tick < ticks; tick++)
         {
@@ -145,7 +148,7 @@ internal sealed class SessionHarness
         var lastDrop = dropTicks.Where(tick => tick != int.MaxValue).Max();
         Assert.True(ticks - lastDrop >= minTicksAfterDrop, $"Only {ticks - lastDrop} ticks after the last drop.");
 
-        var state = MatchState.Create(_peers.Length, MatchSeed, _rules, Kinds);
+        var state = MatchState.Create(_peers.Length, MatchSeed, _rules, Kinds, Stage);
         var inputs = new InputFrame[_peers.Length];
         for (var tick = 0; tick < ticks; tick++)
         {

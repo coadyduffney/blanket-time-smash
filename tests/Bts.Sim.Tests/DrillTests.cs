@@ -237,7 +237,7 @@ public class DrillTests
             drill.Grounded = false;
             Movement.SetMotion(ref drill, Motion.Air);
             var bot = new BotInput(seed);
-            for (int i = 0; i < 400 && !drill.Grounded && drill.Falls == 0; i++) Simulation.Step(state, [bot.Next(drill), Idle]);
+            for (int i = 0; i < 400 && !drill.Grounded && drill.Falls == 0; i++) Simulation.Step(state, [bot.Next(drill, state.Stage), Idle]);
             Assert.Equal(0, drill.Falls);
         }
     }

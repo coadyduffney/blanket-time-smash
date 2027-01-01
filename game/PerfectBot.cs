@@ -39,6 +39,9 @@ internal sealed class PerfectBot
     private readonly MatchState _start = MatchState.Create(2, 0);
     private readonly MatchState _trial = MatchState.Create(2, 0);
 
+    /// <summary>How far the floor of the match reaches either side of the middle.</summary>
+    private int _floorHalfWidth;
+
     /// <summary>What was chosen but has not reached the match yet, because of the input delay.</summary>
     private readonly Queue<InputFrame> _pending = new();
 
@@ -60,6 +63,7 @@ internal sealed class PerfectBot
     {
         // What is chosen now only counts once everything pending has happened.
         _start.CopyFrom(current);
+        _floorHalfWidth = current.Stage.FloorHalfWidth;
         foreach (var pending in _pending)
         {
             _inputs[_self] = pending;
@@ -147,7 +151,7 @@ internal sealed class PerfectBot
             score -= HoldWorth;
         var needsCheck = IsOffStage(self)
             || (!self.Grounded && (self.AttackTicks > 0 || self.Motion is Motion.AirDodge or Motion.Helpless)
-                && Math.Abs(Units(self.Pos.X)) > BoxRules.FloorHalfWidth - 100
+                && Math.Abs(Units(self.Pos.X)) > _floorHalfWidth - 100
                 && Math.Sign(self.Pos.X.Raw) == Math.Sign(self.Vel.X.Raw));
         return needsCheck && !GetsBack() ? score - 1500 : score - Danger(self);
     }
@@ -165,17 +169,17 @@ internal sealed class PerfectBot
     }
 
     /// <summary>How bad a place is to be in, mostly for how hard it is to get back to the stage.</summary>
-    private static float Danger(in BoxFighter fighter)
+    private float Danger(in BoxFighter fighter)
     {
         var x = Math.Abs(Units(fighter.Pos.X));
         var y = Units(fighter.Pos.Y);
-        if (x <= BoxRules.FloorHalfWidth && y >= 0)
+        if (x <= _floorHalfWidth && y >= 0)
             return x * 0.02f + (fighter.Motion == Motion.Helpless ? 15 : 0);
         if (fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack)
             return 14;
 
         return 25
-            + (x - BoxRules.FloorHalfWidth) * 0.05f
+            + (x - _floorHalfWidth) * 0.05f
             + Math.Max(0, -y) * 0.1f
             + (fighter.AirJumpsUsed > 0 ? 20 : 0)
             + (fighter.Motion == Motion.Helpless ? 40 : 0);
@@ -231,10 +235,10 @@ internal sealed class PerfectBot
         return false;
     }
 
-    private static bool IsOffStage(in BoxFighter fighter) =>
+    private bool IsOffStage(in BoxFighter fighter) =>
         !fighter.Grounded
         && fighter.Motion is not (Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack)
-        && (Math.Abs(Units(fighter.Pos.X)) > BoxRules.FloorHalfWidth || fighter.Pos.Y < default(Fix));
+        && (Math.Abs(Units(fighter.Pos.X)) > _floorHalfWidth || fighter.Pos.Y < default(Fix));
 
     /// <summary>Drifts home, and saves the jump and then the leap for when they are needed.</summary>
     private static InputFrame Recover(in BoxFighter self)
@@ -251,7 +255,7 @@ internal sealed class PerfectBot
     }
 
     /// <summary>A plan that is over keeps its last input, or heads home if the fighter is off the stage.</summary>
-    private static InputFrame At(InputFrame[] plan, int tick, in BoxFighter self) =>
+    private InputFrame At(InputFrame[] plan, int tick, in BoxFighter self) =>
         tick < plan.Length ? plan[tick] : IsOffStage(self) ? Recover(self) : plan[^1];
 
     private static float Units(Fix value) => value.Raw / (float)Fix.FromInt(1).Raw;

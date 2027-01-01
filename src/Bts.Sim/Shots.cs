@@ -115,7 +115,8 @@ public static class Shots
         // What bursts, bounces or spills uses every surface. Anything else flies past platforms and ends at the floor.
         bool usesAll = data.Burst is not null || data.Bounce > 0 || data.Puddle is not null;
         Surface ground = default;
-        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(0, usesAll ? Stage.Surfaces.Length : 1))
+        Surface[] surfaces = state.Stage.Surfaces;
+        foreach (ref readonly Surface surface in surfaces.AsSpan(0, usesAll ? surfaces.Length : 1))
         {
             Fix height = Fix.FromInt(surface.Y);
             if (old.Y < height || shot.Pos.Y > height || !surface.IsUnder(shot.Pos.X)) continue;

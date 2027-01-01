@@ -52,7 +52,6 @@ public enum Motion : byte
 /// <summary>How fighters get around. Everything here treats left and right as exact mirrors.</summary>
 public static class Movement
 {
-    private static readonly Fix FloorEdge = Fix.FromInt(BoxRules.FloorHalfWidth);
 
     private static Fix HalfWidth(in BoxFighter fighter) => Fix.FromInt(Bodies.Get(fighter.Kind).Width / 2);
 
@@ -112,7 +111,7 @@ public static class Movement
         if (fighter.SafeTicks > 0) fighter.SafeTicks--;
         if (fighter.RepackTicks > 0) fighter.RepackTicks--;
         if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
-        Combat.Advance(ref fighter);
+        Combat.Advance(state.Stage, ref fighter);
         if (fighter.Motion is not (Motion.Shield or Motion.Broken))
             fighter.ShieldHealth = Math.Min(BoxRules.ShieldMax, fighter.ShieldHealth + BoxRules.ShieldRegrowth);
 
@@ -133,7 +132,7 @@ public static class Movement
         CountDown(ref fighter.GrabBuffer);
         CountDown(ref fighter.SpecialBuffer);
 
-        if (IsOnLedge(fighter)) MoveAtLedge(ref fighter);
+        if (IsOnLedge(fighter)) MoveAtLedge(state.Stage, ref fighter);
         else if (fighter.Motion is not (Motion.Held or Motion.Return)) Move(state, slot);
     }
 
@@ -293,23 +292,23 @@ public static class Movement
     }
 
     /// <summary>Takes hold of the edge or a platform, if the vine can do so right now.</summary>
-    internal static bool TryHook(ref BoxFighter fighter, Vine vine)
+    internal static bool TryHook(Stage stage, ref BoxFighter fighter, Vine vine)
     {
         if (fighter.AttackTicks < vine.From || fighter.AttackTicks > vine.To) return false;
 
         int side = Side(fighter);
-        Fix beside = Fix.Abs(fighter.Pos.X) - FloorEdge;
+        Fix beside = Fix.Abs(fighter.Pos.X) - stage.FloorEdge;
         if (!fighter.Grounded && fighter.Facing == -side
             && beside > default(Fix) && beside <= Fix.FromInt(vine.Reach)
             && fighter.Pos.Y <= default(Fix) && fighter.Pos.Y >= Fix.FromInt(-vine.Up))
         {
-            fighter.VineAt = new FixVec2(side < 0 ? -FloorEdge : FloorEdge, default);
+            fighter.VineAt = new FixVec2(side < 0 ? -stage.FloorEdge : stage.FloorEdge, default);
             return true;
         }
 
         // An opponent who is in the way comes first, so this waits until the vine is fully out.
         if (fighter.HitMask != 0 || fighter.AttackTicks < vine.From + Vine.GrowTicks - 1) return false;
-        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(1))
+        foreach (ref readonly Surface surface in stage.Surfaces.AsSpan(1))
         {
             Fix above = Fix.FromInt(surface.Y) - fighter.Pos.Y;
             if (above < Fix.FromInt(vine.Y) || above > Fix.FromInt(vine.TipY)) continue;
@@ -631,7 +630,7 @@ public static class Movement
     }
 
     /// <summary>First up beside the edge, then in over it. A fighter who only hangs stays where they are.</summary>
-    private static void MoveAtLedge(ref BoxFighter fighter)
+    private static void MoveAtLedge(Stage stage, ref BoxFighter fighter)
     {
         if (fighter.Motion == Motion.LedgeHang) return;
 
@@ -644,7 +643,7 @@ public static class Movement
         int up = total / 3;
         int side = Side(fighter);
         Fix half = HalfWidth(fighter);
-        Fix outside = FloorEdge + half;
+        Fix outside = stage.FloorEdge + half;
 
         Fix x = outside;
         Fix y = default;
@@ -683,18 +682,18 @@ public static class Movement
         fighter.Pos += way;
         if (fighter.Grounded)
         {
-            StayOnSurface(ref fighter, old);
+            StayOnSurface(state.Stage, ref fighter, old);
         }
-        else if (!TryLand(ref fighter, old, state.Tick))
+        else if (!TryLand(state.Stage, ref fighter, old, state.Tick))
         {
-            HitFloorFromOutside(ref fighter, old);
+            HitFloorFromOutside(state.Stage, ref fighter, old);
         }
     }
 
     /// <summary>Someone who is not going anywhere stops at the edge. Anyone else falls off.</summary>
-    private static void StayOnSurface(ref BoxFighter fighter, FixVec2 old)
+    private static void StayOnSurface(Stage stage, ref BoxFighter fighter, FixVec2 old)
     {
-        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan())
+        foreach (ref readonly Surface surface in stage.Surfaces.AsSpan())
         {
             if (Fix.FromInt(surface.Y) != old.Y || !surface.IsUnder(old.X)) continue;
             if (surface.IsUnder(fighter.Pos.X)) return;
@@ -716,13 +715,13 @@ public static class Movement
         LeaveGround(ref fighter);
     }
 
-    private static bool TryLand(ref BoxFighter fighter, FixVec2 old, int tick)
+    private static bool TryLand(Stage stage, ref BoxFighter fighter, FixVec2 old, int tick)
     {
         if (fighter.Vel.Y > default(Fix)) return false;
 
         bool found = false;
         Fix highest = default;
-        foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan())
+        foreach (ref readonly Surface surface in stage.Surfaces.AsSpan())
         {
             Fix height = Fix.FromInt(surface.Y);
             if (old.Y < height || fighter.Pos.Y > height || !surface.IsUnder(fighter.Pos.X)) continue;
@@ -762,13 +761,13 @@ public static class Movement
     /// Keeps a fighter out of the floor. Their middle can never get in, and their sides are eased out, so that
     /// walking off the edge does not make them jump sideways.
     /// </summary>
-    private static void HitFloorFromOutside(ref BoxFighter fighter, FixVec2 old)
+    private static void HitFloorFromOutside(Stage stage, ref BoxFighter fighter, FixVec2 old)
     {
         Fix half = HalfWidth(fighter);
         Fix height = Fix.FromInt(Bodies.Get(fighter.Kind).Height);
         Fix bottom = Fix.FromInt(-Stage.FloorDepth);
         Fix reach = Fix.Abs(fighter.Pos.X);
-        if (fighter.Pos.Y >= default(Fix) || fighter.Pos.Y + height <= bottom || reach >= FloorEdge + half) return;
+        if (fighter.Pos.Y >= default(Fix) || fighter.Pos.Y + height <= bottom || reach >= stage.FloorEdge + half) return;
 
         if (old.Y + height <= bottom)
         {
@@ -778,7 +777,7 @@ public static class Movement
         }
 
         int side = Side(fighter);
-        Fix eased = Fix.Min(Fix.Max(reach, FloorEdge) + Fix.FromInt(4), FloorEdge + half);
+        Fix eased = Fix.Min(Fix.Max(reach, stage.FloorEdge) + Fix.FromInt(4), stage.FloorEdge + half);
         fighter.Pos = fighter.Pos with { X = side < 0 ? -eased : eased };
         if (fighter.Vel.X != default && fighter.Vel.X < default(Fix) == side > 0)
             fighter.Vel = fighter.Vel with { X = default };
@@ -793,8 +792,9 @@ public static class Movement
         ref BoxFighter fighter = ref state.Fighters[slot];
         if (!fighter.Active || fighter.Grounded || fighter.FreezeTicks > 0) return;
 
+        Stage stage = state.Stage;
         int side = Side(fighter);
-        Fix beside = Fix.Abs(fighter.Pos.X) - FloorEdge;
+        Fix beside = Fix.Abs(fighter.Pos.X) - stage.FloorEdge;
         if (fighter.Motion is not (Motion.Air or Motion.Helpless)
             || fighter.HitstunTicks > 0
             || fighter.AttackTicks > 0
@@ -814,7 +814,7 @@ public static class Movement
             if (other != slot && holder.Active && IsOnLedge(holder) && Side(holder) == side) return;
         }
 
-        Fix x = FloorEdge + HalfWidth(fighter);
+        Fix x = stage.FloorEdge + HalfWidth(fighter);
         fighter.Pos = new FixVec2(side < 0 ? -x : x, Fix.FromInt(-MovementRules.HangDepth));
         fighter.Vel = default;
         fighter.Facing = (sbyte)-side;

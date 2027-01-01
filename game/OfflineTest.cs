@@ -20,13 +20,14 @@ internal sealed class OfflineTest
     private int _steps;
 
     private OfflineTest(
-        uint seed, LoopbackNetwork network, IReadOnlyList<Seat> seats,
+        uint seed, StageId stage, LoopbackNetwork network, IReadOnlyList<Seat> seats,
         Func<int, SessionConfig, Func<MatchState, InputFrame>> createBot)
     {
         _network = network;
         Config = new SessionConfig(seats.Count, You, MatchId: seed, Seed: seed)
         {
             Rules = MatchRules.Standard(seats.Count),
+            Stage = stage,
             Kinds = [.. seats.Select(seat => seat.Character.Kind)],
         };
         Transport = network.For(You);
@@ -52,22 +53,23 @@ internal sealed class OfflineTest
     {
         var networkSeed = unchecked((int)seed);
         return new OfflineTest(
-            seed,
+            seed, choice.Stage,
             new LoopbackNetwork(choice.BotCount + 1, networkSeed) { OneWayMs = 50, JitterMs = 10, LossPercent = 2 },
             Seating.WithBots(choice, new Random(networkSeed)),
             (bot, _) =>
             {
                 var input = new BotInput(unchecked(networkSeed + bot));
-                return state => input.Next(state.Fighters[bot]);
+                return state => input.Next(state.Fighters[bot], state.Stage);
             });
     }
 
-    /// <summary>Two perfect bots against each other, without any delay that would blunt their reactions.</summary>
+    /// <summary>Two perfect bots against each other on the stage without platforms, without any delay that would blunt their reactions.</summary>
     public static OfflineTest TwentyXx(uint seed)
     {
         var botSeed = unchecked((int)seed);
         return new OfflineTest(
-            seed, new LoopbackNetwork(2, botSeed), [new Seat("Bot 1", Roster.All[0], 0), new Seat("Bot 2", Roster.All[0], 1)],
+            seed, StageId.ThreeAm, new LoopbackNetwork(2, botSeed),
+            [new Seat("Bot 1", Roster.All[0], 0), new Seat("Bot 2", Roster.All[0], 1)],
             (bot, config) => new PerfectBot(bot, config.InputDelay, botSeed).Next)
         {
             Autopilot = new PerfectBot(You, new SessionConfig(2, You, seed, seed).InputDelay, unchecked(botSeed + 1)).Next,

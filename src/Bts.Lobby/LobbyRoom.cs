@@ -4,7 +4,7 @@ namespace Bts.Lobby;
 
 /// <summary>
 /// What happens in an open lobby: everyone chooses a fighter and gets ready, and the host sets the rules and
-/// starts. Players tell the host what they want, and the host tells everyone how things are. Both repeat
+/// the stage, and starts. Players tell the host what they want, and the host tells everyone how things are. Both repeat
 /// themselves, so a lost message or a new host only costs a moment.
 /// </summary>
 public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color)
@@ -51,6 +51,9 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
 
     public MatchRules Rules => _rules ?? MatchRules.Standard(Math.Max(MinPlayers, _seats.Count));
 
+    /// <summary>Where the next match takes place.</summary>
+    public StageId Stage { get; private set; }
+
     public int Lives => Rules.Lives;
     public int Minutes => Wire.MinutesOf(Rules);
 
@@ -84,6 +87,16 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
         _hasNews = true;
     }
 
+    /// <summary>Changes where the next match takes place. Only for the host.</summary>
+    public void SetStage(StageId stage)
+    {
+        if (!IsHost || stage == Stage)
+            return;
+
+        Stage = stage;
+        _hasNews = true;
+    }
+
     /// <summary>Starts a match for everyone in the lobby, if <see cref="CanStart"/>.</summary>
     public void Start(Random random)
     {
@@ -97,7 +110,7 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
 
         _startedMs = _nowMs;
         Enter(new StartMessage(
-            matchId, (uint)random.NextInt64(uint.MaxValue), Rules,
+            matchId, (uint)random.NextInt64(uint.MaxValue), Rules, Stage,
             [.. _seats.Select(seat => new MatchSeat(seat.Id, seat.Kind, seat.Color))]));
         SendStart();
     }
@@ -219,6 +232,7 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
     private void Follow(StateMessage state)
     {
         _rules = state.Rules;
+        Stage = state.Stage;
         _seats.Clear();
         _seats.AddRange(state.Seats.Where(seat => service.Members.Contains(seat.Id)));
         foreach (var seat in _seats)
@@ -234,7 +248,7 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
         _hasNews = false;
         _sentMs = _nowMs;
         if (IsHost)
-            SendToOthers(new StateMessage(_rules, [.. _seats]).Write());
+            SendToOthers(new StateMessage(_rules, Stage, [.. _seats]).Write());
         else
             service.Send(service.Owner, Channel.Lobby, _mine.Write(), reliable: true);
     }

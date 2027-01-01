@@ -90,7 +90,7 @@ public static class Combat
         fighter.Grounded && fighter.SpecialHeld && Moves.Of(fighter).Rest is { } rest && fighter.AttackTicks == rest.From;
 
     /// <summary>Moves the attack on by a tick, unless it is being charged or waits for something.</summary>
-    internal static void Advance(ref BoxFighter fighter)
+    internal static void Advance(Stage stage, ref BoxFighter fighter)
     {
         if (fighter.AttackTicks == 0 || IsSlamming(fighter) || IsCharging(fighter) || IsReeling(fighter)) return;
 
@@ -113,7 +113,7 @@ public static class Combat
             return;
         }
 
-        if (move.Vine is { } vine && Movement.TryHook(ref fighter, vine))
+        if (move.Vine is { } vine && Movement.TryHook(stage, ref fighter, vine))
         {
             fighter.AttackTicks = vine.Pull;
             fighter.ChargeTicks = 1;

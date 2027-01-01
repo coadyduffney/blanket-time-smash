@@ -12,6 +12,8 @@ public sealed class MatchState
 
     public MatchRules Rules;
 
+    public StageId StageId;
+
     /// <summary>The tick that decided the match. From then on nothing moves any more.</summary>
     public int EndTick;
 
@@ -21,20 +23,23 @@ public sealed class MatchState
     /// <summary>What has been thrown or dropped: <see cref="Shots.PerPlayer"/> slots for each player in turn.</summary>
     public readonly Shot[] Shots = new Shot[BoxRules.MaxPlayers * Sim.Shots.PerPlayer];
 
+    public Stage Stage => Stage.Get(StageId);
+
     public bool HasEnded => EndTick != BoxRules.Never;
 
     private MatchState() { }
 
     /// <param name="kinds">Who everyone is. Players past its end are John.</param>
     public static MatchState Create(
-        int playerCount, uint seed, MatchRules rules = default, ReadOnlySpan<FighterKind> kinds = default)
+        int playerCount, uint seed, MatchRules rules = default, ReadOnlySpan<FighterKind> kinds = default,
+        StageId stage = default)
     {
         if (playerCount < 1 || playerCount > BoxRules.MaxPlayers)
             throw new ArgumentOutOfRangeException(nameof(playerCount));
 
         var state = new MatchState
         {
-            PlayerCount = playerCount, Rng = seed, Rules = rules, EndTick = BoxRules.Never,
+            PlayerCount = playerCount, Rng = seed, Rules = rules, StageId = stage, EndTick = BoxRules.Never,
         };
         foreach (ref BoxFighter slot in state.Fighters.AsSpan())
         {
@@ -59,7 +64,7 @@ public sealed class MatchState
         // Dividing a value that is symmetric about zero keeps the two sides exact mirrors.
         Fix x = PlayerCount == 1
             ? default
-            : Fix.Ratio(BoxRules.SpawnHalfWidth * (2 * slot - (PlayerCount - 1)), PlayerCount - 1);
+            : Fix.Ratio(Stage.SpawnHalfWidth * (2 * slot - (PlayerCount - 1)), PlayerCount - 1);
 
         ref BoxFighter fighter = ref Fighters[slot];
         fighter.Pos = new FixVec2(x, default);
@@ -85,7 +90,7 @@ public sealed class MatchState
     {
         PlaceAtSpawn(slot);
         ref BoxFighter fighter = ref Fighters[slot];
-        fighter.Pos = new FixVec2(fighter.Pos.X / Fix.FromInt(2), Fix.FromInt(BoxRules.ReturnHeight));
+        fighter.Pos = new FixVec2(fighter.Pos.X / Fix.FromInt(2), Fix.FromInt(Stage.ReturnHeight));
         fighter.Grounded = false;
         Movement.SetMotion(ref fighter, Motion.Return);
     }
@@ -97,6 +102,7 @@ public sealed class MatchState
         Rng = other.Rng;
         PlayerCount = other.PlayerCount;
         Rules = other.Rules;
+        StageId = other.StageId;
         EndTick = other.EndTick;
         Array.Copy(other.Fighters, Fighters, Fighters.Length);
         Array.Copy(other.Shots, Shots, Shots.Length);
@@ -111,6 +117,7 @@ public sealed class MatchState
         Add(ref hash, PlayerCount);
         Add(ref hash, Rules.Lives);
         Add(ref hash, Rules.Ticks);
+        Add(ref hash, (byte)StageId);
         Add(ref hash, EndTick);
         foreach (ref readonly BoxFighter fighter in Fighters.AsSpan())
         {

@@ -162,6 +162,7 @@ public sealed partial class Main : Node
             if (_room is null)
             {
                 _room = new LobbyRoom(_service, _choice.Character.Kind, _choice.Color);
+                _room.SetStage(_choice.Stage); // Only counts for the host.
                 ShowLobby(_room);
             }
 
@@ -234,6 +235,7 @@ public sealed partial class Main : Node
         var config = new SessionConfig(ids.Length, Array.IndexOf(ids, service.LocalId), start.MatchId, start.Seed)
         {
             Rules = start.Rules,
+            Stage = start.Stage,
             Kinds = [.. start.Seats.Select(seat => seat.Kind)],
         };
         Seat[] seats =
