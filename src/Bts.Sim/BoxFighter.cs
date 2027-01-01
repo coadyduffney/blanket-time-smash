@@ -31,4 +31,18 @@ public struct BoxFighter
 
     /// <summary>One bit per player already hit by the current attack.</summary>
     public byte HitMask;
+
+    /// <summary>Ticks of standing still after a hit, for the one who hit as well, still to come.</summary>
+    public int FreezeTicks;
+
+    // When each thing last happened. The rules never read these: they are for sounds and effects.
+    public int SwingTick;
+    public int HitTick;
+
+    /// <summary>Who landed the hit at <see cref="HitTick"/>.</summary>
+    public sbyte HitBy;
+
+    public int JumpTick;
+    public int LandTick;
+    public int FallTick;
 }

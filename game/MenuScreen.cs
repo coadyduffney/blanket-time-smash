@@ -61,7 +61,7 @@ public sealed partial class MenuScreen : Control
 
         offlineTest.FocusNeighborTop = offlineTest.GetPathTo(quit);
         quit.FocusNeighborBottom = quit.GetPathTo(offlineTest);
-        offlineTest.GrabFocus();
+        offlineTest.SelectQuietly();
     }
 
     public override void _Draw()
@@ -113,7 +113,7 @@ public sealed partial class MenuScreen : Control
     {
         _botLabel.CustomMinimumSize = new Vector2(72, 0);
         _botLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        ChangeBots(0);
+        ShowBotCount();
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
@@ -156,9 +156,17 @@ public sealed partial class MenuScreen : Control
 
     private void ChangeBots(int change)
     {
-        _botCount = Mathf.Clamp(_botCount + change, 1, OfflineTest.MaxBots);
-        _botLabel.Text = _botCount == 1 ? "1 bot" : $"{_botCount} bots";
+        var count = Mathf.Clamp(_botCount + change, 1, OfflineTest.MaxBots);
+        if (count == _botCount)
+            return;
+
+        _botCount = count;
+        Sounds.Play("menu_move");
+        ShowBotCount();
     }
+
+    private void ShowBotCount() =>
+        _botLabel.Text = _botCount == 1 ? "1 bot" : $"{_botCount} bots";
 
     private static LineEdit CreateCodeBox()
     {

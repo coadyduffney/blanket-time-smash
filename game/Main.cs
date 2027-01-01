@@ -11,7 +11,11 @@ public sealed partial class Main : Node
     private OfflineTest? _offlineTest;
     private int _botCount = OfflineTest.MaxBots;
 
-    public override void _Ready() => ShowMenu();
+    public override void _Ready()
+    {
+        AddChild(new Sounds());
+        ShowMenu();
+    }
 
     public override void _PhysicsProcess(double delta)
     {

@@ -21,6 +21,10 @@ public sealed class MatchState
             throw new ArgumentOutOfRangeException(nameof(playerCount));
 
         var state = new MatchState { PlayerCount = playerCount, Rng = seed };
+        foreach (ref BoxFighter slot in state.Fighters.AsSpan())
+        {
+            slot.SwingTick = slot.HitTick = slot.JumpTick = slot.LandTick = slot.FallTick = BoxRules.Never;
+        }
         for (int i = 0; i < playerCount; i++)
         {
             ref BoxFighter fighter = ref state.Fighters[i];
@@ -77,6 +81,13 @@ public sealed class MatchState
             Add(ref hash, fighter.Damage);
             Add(ref hash, fighter.Falls);
             Add(ref hash, fighter.HitMask);
+            Add(ref hash, fighter.FreezeTicks);
+            Add(ref hash, fighter.SwingTick);
+            Add(ref hash, fighter.HitTick);
+            Add(ref hash, fighter.HitBy);
+            Add(ref hash, fighter.JumpTick);
+            Add(ref hash, fighter.LandTick);
+            Add(ref hash, fighter.FallTick);
         }
         return hash;
     }

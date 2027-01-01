@@ -5,6 +5,9 @@ public static class BoxRules
 {
     public const int MaxPlayers = 8;
 
+    /// <summary>The tick of an event that has not happened yet.</summary>
+    public const int Never = -1;
+
     public const int BoxWidth = 40;
     public const int BoxHeight = 60;
 
@@ -36,4 +39,9 @@ public static class BoxRules
     public const int KnockbackBaseY = 8;
     public const int KnockbackDamagePerUnitY = 20;
     public const int HitstunDuration = 15;
+
+    /// <summary>A hit stops both sides for a moment, longer the more damaged the target is.</summary>
+    public const int FreezeBase = 4;
+    public const int FreezeDamagePerTick = 20;
+    public const int FreezeMax = 12;
 }

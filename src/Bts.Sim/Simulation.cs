@@ -22,8 +22,14 @@ public static class Simulation
                 continue;
             }
 
-            Control(ref fighter, inputs[i]);
-            Move(ref fighter);
+            if (fighter.FreezeTicks > 0)
+            {
+                Freeze(ref fighter, inputs[i]);
+                continue;
+            }
+
+            Control(ref fighter, inputs[i], state.Tick);
+            Move(ref fighter, state.Tick);
             if (IsOutOfBounds(fighter.Pos)) Respawn(state, i);
         }
 
@@ -31,7 +37,18 @@ public static class Simulation
         state.Tick++;
     }
 
-    private static void Control(ref BoxFighter fighter, InputFrame input)
+    /// <summary>
+    /// Stands still. A button pressed now and still down afterwards counts as pressed then, so that no
+    /// press is lost to the freeze.
+    /// </summary>
+    private static void Freeze(ref BoxFighter fighter, InputFrame input)
+    {
+        fighter.FreezeTicks--;
+        fighter.JumpHeld &= (input.Buttons & Buttons.Jump) != 0;
+        fighter.AttackHeld &= (input.Buttons & Buttons.Attack) != 0;
+    }
+
+    private static void Control(ref BoxFighter fighter, InputFrame input, int tick)
     {
         bool jump = (input.Buttons & Buttons.Jump) != 0;
         bool attack = (input.Buttons & Buttons.Attack) != 0;
@@ -59,6 +76,7 @@ public static class Simulation
             {
                 fighter.AttackTicks = 1;
                 fighter.HitMask = 0;
+                fighter.SwingTick = tick;
             }
         }
 
@@ -66,10 +84,11 @@ public static class Simulation
         {
             fighter.Vel = fighter.Vel with { Y = Fix.FromInt(BoxRules.JumpSpeed) };
             fighter.Grounded = false;
+            fighter.JumpTick = tick;
         }
     }
 
-    private static void Move(ref BoxFighter fighter)
+    private static void Move(ref BoxFighter fighter, int tick)
     {
         if (!fighter.Grounded)
         {
@@ -90,6 +109,7 @@ public static class Simulation
             fighter.Pos = fighter.Pos with { Y = default };
             fighter.Vel = fighter.Vel with { Y = default };
             fighter.Grounded = true;
+            fighter.LandTick = tick;
         }
     }
 
@@ -102,6 +122,7 @@ public static class Simulation
     {
         ref BoxFighter fighter = ref state.Fighters[slot];
         fighter.Falls++;
+        fighter.FallTick = state.Tick;
         fighter.Damage = 0;
         fighter.AttackTicks = 0;
         fighter.HitstunTicks = 0;
@@ -114,11 +135,14 @@ public static class Simulation
     {
         Span<int> damage = stackalloc int[BoxRules.MaxPlayers];
         Span<int> firstAttacker = stackalloc int[BoxRules.MaxPlayers];
+        Span<int> freeze = stackalloc int[BoxRules.MaxPlayers];
+        Span<int> hitThisTick = stackalloc int[BoxRules.MaxPlayers]; // by attacker, one bit per target
 
         for (int a = 0; a < state.PlayerCount; a++)
         {
             ref BoxFighter attacker = ref state.Fighters[a];
             if (!attacker.Active
+                || attacker.FreezeTicks > 0
                 || attacker.AttackTicks < BoxRules.AttackFirstActiveTick
                 || attacker.AttackTicks > BoxRules.AttackLastActiveTick)
                 continue;
@@ -129,6 +153,7 @@ public static class Simulation
                 if (!Reaches(attacker, state.Fighters[t])) continue;
 
                 attacker.HitMask |= (byte)(1 << t);
+                hitThisTick[a] |= 1 << t;
                 if (damage[t] == 0) firstAttacker[t] = a;
                 damage[t] += BoxRules.Damage;
             }
@@ -136,7 +161,25 @@ public static class Simulation
 
         for (int t = 0; t < state.PlayerCount; t++)
         {
-            if (damage[t] > 0) Launch(ref state.Fighters[t], state.Fighters[firstAttacker[t]], damage[t]);
+            if (damage[t] == 0) continue;
+
+            ref BoxFighter target = ref state.Fighters[t];
+            Launch(ref target, state.Fighters[firstAttacker[t]], damage[t]);
+            target.HitTick = state.Tick;
+            target.HitBy = (sbyte)firstAttacker[t];
+            freeze[t] = Math.Min(
+                BoxRules.FreezeBase + target.Damage / BoxRules.FreezeDamagePerTick, BoxRules.FreezeMax);
+        }
+
+        // Everyone in a hit stops for as long as the longest of their hits.
+        for (int a = 0; a < state.PlayerCount; a++)
+        {
+            ref BoxFighter fighter = ref state.Fighters[a];
+            for (int t = 0; t < state.PlayerCount; t++)
+            {
+                if (t == a || (hitThisTick[a] & (1 << t)) != 0)
+                    fighter.FreezeTicks = Math.Max(fighter.FreezeTicks, freeze[t]);
+            }
         }
     }
 

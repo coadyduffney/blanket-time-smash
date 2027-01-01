@@ -23,6 +23,7 @@ public sealed partial class InkButton : BaseButton
 
     private float _inkWidth = 1;
     private Tween? _inkTween;
+    private bool _isQuiet;
 
     private InkButton(string text, int fontSize, Vector2 padding, string ink, Color color, Color selectedColor)
     {
@@ -38,10 +39,11 @@ public sealed partial class InkButton : BaseButton
         SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         MouseEntered += () =>
         {
-            if (!Disabled)
+            if (!Disabled && !HasFocus())
                 GrabFocus();
         };
         FocusEntered += SpreadInk;
+        Pressed += () => Sounds.Play("menu_choose");
         FocusExited += QueueRedraw;
     }
 
@@ -70,8 +72,18 @@ public sealed partial class InkButton : BaseButton
         DrawString(Look.Shout, new Vector2(_padding.X, baseline), _text, fontSize: _fontSize, modulate: color);
     }
 
+    /// <summary>Selects this as a screen opens, which is not the player's doing and so makes no sound.</summary>
+    public void SelectQuietly()
+    {
+        _isQuiet = true;
+        GrabFocus();
+        _isQuiet = false;
+    }
+
     private void SpreadInk()
     {
+        if (!_isQuiet)
+            Sounds.Play("menu_move");
         _inkTween?.Kill();
         _inkTween = CreateTween();
         _inkTween.TweenMethod(Callable.From<float>(SetInkWidth), InkStartWidth, 1f, InkSeconds)

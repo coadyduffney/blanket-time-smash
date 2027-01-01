@@ -10,7 +10,9 @@ public sealed partial class MatchScreen : Control
     private const int TicksBeforeNotice = 30;
 
     private readonly IReadOnlyList<string> _names;
+    private readonly int _localPlayer;
     private readonly SessionRunner _runner;
+    private readonly EventFeed _events = new();
     private readonly LocalInput _input = new();
 
     private readonly BoxArena _arena = new();
@@ -27,6 +29,7 @@ public sealed partial class MatchScreen : Control
     public MatchScreen(SessionConfig config, ITransport transport, IReadOnlyList<string> names)
     {
         _names = names;
+        _localPlayer = config.LocalPlayer;
         _runner = new SessionRunner(new RollbackSession(config, transport));
         SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_arena);
@@ -64,14 +67,20 @@ public sealed partial class MatchScreen : Control
             return;
 
         if (key.Keycode == Key.F3)
-            _overlay.Visible = !_overlay.Visible;
+            _overlay.Visible = _arena.ShowsHitAreas = !_overlay.Visible;
         else if (key.Keycode == Key.Escape)
+        {
+            Sounds.Play("menu_choose");
             Leave();
+        }
     }
 
     private void ShowMatch()
     {
-        _arena.Show(Session.Current, _names);
+        var events = _events.Read(Session.Current);
+        foreach (var matchEvent in events)
+            MatchSounds.Play(matchEvent, Session.Current, _localPlayer);
+        _arena.Show(Session.Current, _names, events, _localPlayer);
         _overlay.Show(Session, _waitingTicks);
         _waitingNotice.Show(
             _waitingStreak > TicksBeforeNotice && Session.WaitingFor is { } player ? _names[player] : null);
@@ -100,7 +109,7 @@ public sealed partial class MatchScreen : Control
         back.Position = new Vector2((1280 - back.CustomMinimumSize.X) / 2, 295);
         back.Pressed += Leave;
         AddChild(back);
-        back.GrabFocus();
+        back.SelectQuietly();
     }
 
     private void Leave()

@@ -1,19 +1,26 @@
+using Bts.Rollback;
 using Bts.Sim;
 using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Draws a match as plain boxes, with everything up to the boundary in view.</summary>
+/// <summary>Draws a match with boxes for fighters, and the effects of what happens in it.</summary>
 public sealed partial class BoxArena : Node2D
 {
-    /// <summary>Pixels per unit, which leaves a small margin above and below the boundary.</summary>
-    private const float Zoom = 0.5f;
-
     private const float FloorThickness = 20;
-    private const int TagFontSize = 12;
-    private const int TagLineHeight = 15;
+    private const int TagFontSize = 15;
+    private const int TagLineHeight = 18;
 
-    private static readonly Vector2 ScreenCentre = new(640, 360);
+    /// <summary>Damage at which hits look their strongest.</summary>
+    private const float FullStrengthDamage = 130;
+
+    /// <summary>What the player at this PC has no part in shakes their view less.</summary>
+    private const float OthersShake = 0.35f;
+
+    private const int FlashTicks = 4;
+    private const int StretchTicks = 8;
+    private const int TagPopTicks = 14;
+
     private static readonly Color Outside = new("171c1f");
     private static readonly Color Inside = new("1c2225");
     private static readonly Color AttackFill = new("e0202b8c");
@@ -25,15 +32,62 @@ public sealed partial class BoxArena : Node2D
         new("9b5de0"), new("f08bc0"), new("27b7b7"), new("e9e4d4"),
     ];
 
+    private readonly ArenaCamera _camera = new();
+    private readonly ImpactEffects _effects = new();
+    private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
     private MatchState? _state;
     private IReadOnlyList<string> _names = [];
 
-    /// <summary>Draws the state from now on. It is only read, and has to be shown again after it changes.</summary>
-    public void Show(MatchState state, IReadOnlyList<string> names)
+    /// <summary>Whether to draw exactly where attacks hit.</summary>
+    public bool ShowsHitAreas { get; set; }
+
+    /// <summary>Draws the state from now on. It is only read. Call this once per tick.</summary>
+    public void Show(
+        MatchState state, IReadOnlyList<string> names, IReadOnlyList<MatchEvent> events, int localPlayer)
     {
         _state = state;
         _names = names;
+        _effects.Advance();
+        foreach (var matchEvent in events)
+            React(matchEvent, state, localPlayer);
+
+        for (var player = 0; player < state.PlayerCount; player++)
+        {
+            ref readonly var fighter = ref state.Fighters[player];
+            _lastFeet[player] = ToUnits(fighter.Pos);
+            if (fighter is { Active: true, HitstunTicks: > 0, FreezeTicks: 0 } && state.Tick % 2 == 0)
+                _effects.AddDust(Middle(_lastFeet[player]), Vector2.Zero, 16);
+        }
+
+        _camera.Follow(state);
         QueueRedraw();
+    }
+
+    private void React(MatchEvent matchEvent, MatchState state, int localPlayer)
+    {
+        ref readonly var fighter = ref state.Fighters[matchEvent.Player];
+        var feet = ToUnits(fighter.Pos);
+        var share = matchEvent.Player == localPlayer || matchEvent.By == localPlayer ? 1 : OthersShake;
+        switch (matchEvent.Kind)
+        {
+            case MatchEventKind.Hit:
+                var strength = Math.Min(1, fighter.Damage / FullStrengthDamage);
+                var direction = ToUnits(fighter.Vel);
+                _effects.AddHit(Middle(feet), direction, strength, PlayerColors[matchEvent.By]);
+                _camera.Shake((3 + 12 * strength) * share, direction);
+                break;
+            case MatchEventKind.Fall:
+                // By now the fighter is back at the start, so this needs where they were before.
+                var from = _lastFeet[matchEvent.Player];
+                var centre = new Vector2(0, (BoxRules.BoundaryTop + BoxRules.BoundaryBottom) / 2f);
+                _effects.AddKnockout(from, centre - from, PlayerColors[matchEvent.Player]);
+                _camera.Shake(20 * share, from - centre);
+                break;
+            case MatchEventKind.Jump or MatchEventKind.Land:
+                _effects.AddDust(feet, new Vector2(-4, 0.5f));
+                _effects.AddDust(feet, new Vector2(4, 0.5f));
+                break;
+        }
     }
 
     public override void _Draw()
@@ -41,7 +95,7 @@ public sealed partial class BoxArena : Node2D
         if (_state is null)
             return;
 
-        DrawRect(new Rect2(Vector2.Zero, 2 * ScreenCentre), Outside);
+        DrawRect(new Rect2(0, 0, 1280, 720), Outside);
         DrawRect(
             Area(-BoxRules.BoundaryX, BoxRules.BoundaryBottom, 2 * BoxRules.BoundaryX,
                 BoxRules.BoundaryTop - BoxRules.BoundaryBottom),
@@ -50,11 +104,12 @@ public sealed partial class BoxArena : Node2D
             Area(-BoxRules.FloorHalfWidth, -FloorThickness, 2 * BoxRules.FloorHalfWidth, FloorThickness),
             Look.Cream);
 
-        // Tags go over every box, and player 0 goes over the others.
+        // Tags go over everything, and player 0 goes over the others.
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawBox(_state.Fighters[player], PlayerColors[player]);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawAttack(_state.Fighters[player]);
+        _effects.Draw(this, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawTag(_state.Fighters[player], _names[player], PlayerColors[player]);
     }
@@ -65,13 +120,30 @@ public sealed partial class BoxArena : Node2D
             return;
 
         var feet = ToUnits(fighter.Pos);
-        DrawRect(Area(feet.X - BoxRules.BoxWidth / 2f, feet.Y, BoxRules.BoxWidth, BoxRules.BoxHeight), color);
+        if (WasHitWithin(fighter, FlashTicks))
+            color = Colors.White;
+        if (fighter.FreezeTicks > 0 && fighter.HitstunTicks > 0)
+            feet.X += fighter.FreezeTicks % 2 == 0 ? 4 : -4; // Whoever was hit rattles in place.
+
+        var height = BoxRules.BoxHeight * Stretch(fighter);
+        var width = BoxRules.BoxWidth * BoxRules.BoxHeight / height;
+        DrawRect(Area(feet.X - width / 2, feet.Y, width, height), color);
     }
 
-    /// <summary>The area in which the attack hits, while it can.</summary>
+    /// <summary>How tall to draw a fighter: taller after a jump, flatter after a landing.</summary>
+    private float Stretch(in BoxFighter fighter)
+    {
+        float After(int tick) => tick == BoxRules.Never ? 0 : Math.Max(0, 1 - (_state!.Tick - tick) / (float)StretchTicks);
+        return 1 + 0.25f * After(fighter.JumpTick) - 0.25f * After(fighter.LandTick);
+    }
+
     private void DrawAttack(in BoxFighter fighter)
     {
-        if (!fighter.Active
+        if (!fighter.Active || fighter.AttackTicks == 0)
+            return;
+
+        DrawSlash(fighter);
+        if (!ShowsHitAreas
             || fighter.AttackTicks is < BoxRules.AttackFirstActiveTick or > BoxRules.AttackLastActiveTick)
             return;
 
@@ -84,39 +156,68 @@ public sealed partial class BoxArena : Node2D
         DrawRect(area.Grow(-1), AttackEdge, filled: false, width: 2);
     }
 
+    /// <summary>A crescent that sweeps down in front of the fighter and thins out behind its tip.</summary>
+    private void DrawSlash(in BoxFighter fighter)
+    {
+        const int pieces = 10;
+        const float from = 1.25f;
+        const float to = -0.95f;
+        var tip = Mathf.Clamp((fighter.AttackTicks - 1) / 5f, 0, 1);
+        var tail = Mathf.Clamp((fighter.AttackTicks - 5) / 7f, 0, 1);
+        if (tip - tail < 0.05f)
+            return;
+
+        var centre = ToUnits(fighter.Pos) + new Vector2(fighter.Facing * 8, BoxRules.BoxHeight / 2f);
+        var shape = new Vector2[2 * pieces + 1];
+        for (var i = 0; i <= pieces; i++)
+        {
+            var part = i / (float)pieces;
+            var direction = Vector2.FromAngle(Mathf.Lerp(from, to, Mathf.Lerp(tail, tip, part)));
+            direction.X *= fighter.Facing;
+            shape[i] = _camera.ToScreen(centre + direction * 64);
+            if (i > 0)
+                shape[2 * pieces + 1 - i] = _camera.ToScreen(centre + direction * (64 - 26 * part));
+        }
+
+        DrawColoredPolygon(shape, new Color(Colors.White, 0.9f - 0.5f * tail));
+    }
+
     /// <summary>Name and damage, with a small arrow down to the box.</summary>
     private void DrawTag(in BoxFighter fighter, string name, Color color)
     {
         if (!fighter.Active)
             return;
 
-        var feet = ToUnits(fighter.Pos);
-        var head = ToScreen(feet.X, feet.Y + BoxRules.BoxHeight);
-        DrawColoredPolygon([head, head + new Vector2(-5, -6), head + new Vector2(5, -6)], color);
-        DrawTagLine(name, head + new Vector2(0, -10 - TagLineHeight));
-        DrawTagLine($"{fighter.Damage}%", head + new Vector2(0, -10));
+        var head = _camera.ToScreen(ToUnits(fighter.Pos) + new Vector2(0, BoxRules.BoxHeight * 1.1f));
+        DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
+
+        // The number jumps up in size when it changes.
+        var pop = WasHitWithin(fighter, TagPopTicks) ? 1 - (_state!.Tick - fighter.HitTick) / (float)TagPopTicks : 0;
+        var heat = Math.Min(1, fighter.Damage / 150f);
+        DrawTagLine(
+            $"{fighter.Damage}%", head + new Vector2(0, -12), TagFontSize + (int)(12 * pop),
+            Colors.White.Lerp(new Color("ff4a36"), heat));
+        DrawTagLine(name, head + new Vector2(0, -12 - TagLineHeight - 10 * pop), TagFontSize, Colors.White);
     }
 
-    private void DrawTagLine(string text, Vector2 baselineCentre)
+    private void DrawTagLine(string text, Vector2 baselineCentre, int size, Color color)
     {
-        var width = Look.PlainBold.GetStringSize(text, fontSize: TagFontSize).X;
+        var width = Look.PlainBold.GetStringSize(text, fontSize: size).X;
         var start = baselineCentre - new Vector2(width / 2, 0);
-        DrawStringOutline(Look.PlainBold, start, text, fontSize: TagFontSize, size: 4, modulate: Look.Soot);
-        DrawString(Look.PlainBold, start, text, fontSize: TagFontSize);
+        DrawStringOutline(Look.PlainBold, start, text, fontSize: size, size: 5, modulate: Look.Soot);
+        DrawString(Look.PlainBold, start, text, fontSize: size, modulate: color);
     }
+
+    private bool WasHitWithin(in BoxFighter fighter, int ticks) =>
+        fighter.HitTick != BoxRules.Never && _state!.Tick - fighter.HitTick <= ticks;
+
+    private static Vector2 Middle(Vector2 feet) => feet + new Vector2(0, BoxRules.BoxHeight / 2f);
 
     /// <summary>The place on screen of a rectangle given by its bottom left corner and size in units.</summary>
-    private static Rect2 Area(float left, float bottom, float width, float height) =>
-        new(ToScreen(left, bottom + height), new Vector2(width, height) * Zoom);
+    private Rect2 Area(float left, float bottom, float width, float height) =>
+        new(_camera.ToScreen(new Vector2(left, bottom + height)), new Vector2(width, height) * _camera.Zoom);
 
-    /// <summary>In the rules Y points up, but on screen it points down.</summary>
-    private static Vector2 ToScreen(float x, float y)
-    {
-        const float centreY = (BoxRules.BoundaryTop + BoxRules.BoundaryBottom) / 2f;
-        return ScreenCentre + new Vector2(x, centreY - y) * Zoom;
-    }
-
-    private static Vector2 ToUnits(FixVec2 value)
+    internal static Vector2 ToUnits(FixVec2 value)
     {
         float one = Fix.FromInt(1).Raw;
         return new Vector2(value.X.Raw / one, value.Y.Raw / one);
