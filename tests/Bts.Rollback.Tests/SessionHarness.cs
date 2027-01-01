@@ -17,7 +17,7 @@ internal sealed class SessionHarness
 
     /// <summary>Different characters, so that every test also covers what sets them apart.</summary>
     private static readonly FighterKind[] Kinds =
-        [.. Enumerable.Range(0, BoxRules.MaxPlayers).Select(i => i % 2 == 0 ? FighterKind.John : FighterKind.Meatball)];
+        [.. Enumerable.Range(0, BoxRules.MaxPlayers).Select(i => (FighterKind)(i % Enum.GetValues<FighterKind>().Length))];
 
     private readonly Peer[] _peers;
     private readonly MatchRules _rules;

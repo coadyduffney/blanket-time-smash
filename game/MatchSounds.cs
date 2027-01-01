@@ -22,6 +22,7 @@ internal static class MatchSounds
                 Sounds.Play(state.Fighters[matchEvent.Player].Move switch
                 {
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null => "rush",
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Rest is not null => "ledge",
                     MoveId.SideSpecial or MoveId.UpSpecial => "rush",
                     MoveId.NeutralSpecial or MoveId.DownSpecial => "toss",
                     _ => "swing",
@@ -63,6 +64,9 @@ internal static class MatchSounds
                 break;
             case MatchEventKind.Grab:
                 Sounds.Play("grab", volume);
+                break;
+            case MatchEventKind.Burst when Shots.HasPuddle(state, matchEvent.Player):
+                Sounds.Play("splash", volume);
                 break;
             case MatchEventKind.Burst:
                 Sounds.Play("alarm", volume / 2);

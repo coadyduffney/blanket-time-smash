@@ -63,6 +63,9 @@ internal static class FighterAnimation
                 : ("hurt", sinceHit);
         }
 
+        // These wait at one tick of the move for as long as they have to, so they have pictures of their own.
+        if (Combat.IsCharging(fighter) || Combat.IsResting(fighter))
+            return (Moves.NameOf(fighter.Move) + "Hold", fighter.MotionTicks);
         if (fighter.AttackTicks > 0)
             return (Moves.NameOf(fighter.Move), fighter.AttackTicks);
 

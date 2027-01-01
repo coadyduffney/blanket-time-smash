@@ -42,6 +42,7 @@ public static class Combat
         MoveId move = isVertical ? (y > 0 ? MoveId.UpSpecial : MoveId.DownSpecial)
             : isSideways ? MoveId.SideSpecial : MoveId.NeutralSpecial;
         Move data = Moves.Get(move, fighter.Kind);
+        if (!fighter.Grounded && data.Rest is not null) return;
         if (!fighter.Grounded && data.Rushes.Length > 0)
         {
             byte bit = BitOf(move);
@@ -74,12 +75,31 @@ public static class Combat
     internal static bool IsSlamming(in BoxFighter fighter) =>
         !fighter.Grounded && Moves.Of(fighter).Slam is { } slam && fighter.AttackTicks == slam.From;
 
-    /// <summary>Moves the attack on by a tick, unless it is being charged or waits for the ground.</summary>
+    /// <summary>Whether the fighter is in a run that only a hit or an edge can end.</summary>
+    public static bool IsCharging(in BoxFighter fighter) =>
+        fighter.Grounded && fighter.HitMask == 0 && Moves.Of(fighter).Charge is { } charge
+        && fighter.AttackTicks == charge.From;
+
+    /// <summary>Whether the fighter sits and heals.</summary>
+    public static bool IsResting(in BoxFighter fighter) =>
+        fighter.Grounded && fighter.SpecialHeld && Moves.Of(fighter).Rest is { } rest && fighter.AttackTicks == rest.From;
+
+    /// <summary>Moves the attack on by a tick, unless it is being charged or waits for something.</summary>
     internal static void Advance(ref BoxFighter fighter)
     {
-        if (fighter.AttackTicks == 0 || IsSlamming(fighter)) return;
+        if (fighter.AttackTicks == 0 || IsSlamming(fighter) || IsCharging(fighter)) return;
 
         Move move = Moves.Of(fighter);
+        if (IsResting(fighter))
+        {
+            if (++fighter.ChargeTicks % move.Rest!.Every == 0) fighter.Damage = Math.Max(0, fighter.Damage - 1);
+            return;
+        }
+        if (move.Charge is { } charge && fighter.AttackTicks == charge.From && fighter.HitMask != 0)
+        {
+            fighter.AttackTicks = charge.Stop;
+            return;
+        }
         if (fighter.AttackTicks == move.ChargeAt
             && fighter.ChargeTicks < BoxRules.MaxChargeTicks
             && (fighter.AttackHeld || fighter.SmashHeld))
@@ -219,6 +239,9 @@ public static class Combat
 
             int owner = Shots.OwnerOf(i);
             ShotData data = Moves.Of(shot);
+            (int damage, int angle, int knockback, int growth) = shot.Spilled && data.Puddle is { } puddle
+                ? (puddle.Damage, 90, puddle.Hop, 0)
+                : (data.Damage, data.Angle, data.Knockback, data.Growth);
             bool isBursting = Shots.IsBursting(shot);
             bool isTouched = false;
             for (int t = 0; t < state.PlayerCount; t++)
@@ -232,11 +255,11 @@ public static class Combat
 
                 shot.HitMask |= (byte)(1 << t);
                 int side = Shots.SideOf(shot, target);
-                if (isBlocked) tallies[t].AddBlock(ref target, data.Damage, owner, -side, state.Tick);
-                else tallies[t].AddHit(data.Damage, owner, data.Angle, side, data.Knockback, data.Growth, target.Damage);
+                if (isBlocked) tallies[t].AddBlock(ref target, damage, owner, -side, state.Tick);
+                else tallies[t].AddHit(damage, owner, angle, side, knockback, growth, target.Damage);
             }
 
-            if (!isTouched || isBursting) continue;
+            if (!isTouched || isBursting || shot.Spilled) continue;
             if (data.Burst is null) shot = default;
             else if (shot.Ticks >= Shots.ArmTicks) shot.Ticks = data.Life;
         }

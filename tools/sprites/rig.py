@@ -28,7 +28,7 @@ UPRIGHT = {"hips", "chest", "head"}
 
 
 def create_armature(changes=None):
-    """A model with another shape can move bones: the changes are like BONES, without the parent."""
+    """A model with another shape can move bones, and add some of its own: the changes are like BONES, without the parent."""
     armature = bpy.data.objects.new("Skeleton", bpy.data.armatures.new("Skeleton"))
     bpy.context.collection.objects.link(armature)
     bpy.context.view_layer.objects.active = armature
@@ -39,6 +39,9 @@ def create_armature(changes=None):
         bone.head, bone.tail = start, end
         if parent:
             bone.parent = armature.data.edit_bones[parent]
+    for name in set(changes or {}) - set(BONES):
+        bone = armature.data.edit_bones.new(name)
+        bone.head, bone.tail = changes[name]
     bpy.ops.object.mode_set(mode="OBJECT")
     return armature
 
@@ -74,8 +77,11 @@ def lowest_foot(armature):
     return min(soles)
 
 
-def add_part(armature, name, bone, material, outline, shape):
-    """Adds a mesh that follows one bone. The shape function fills a bmesh, in rest pose coordinates."""
+def add_part(armature, name, bone, material, outline, shape, prop=None):
+    """Adds a mesh that follows one bone. The shape function fills a bmesh, in rest pose coordinates.
+
+    A part of a prop is only there in the animations that name the prop.
+    """
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     shape(bm)
@@ -88,6 +94,8 @@ def add_part(armature, name, bone, material, outline, shape):
     bpy.context.collection.objects.link(part)
     mesh.materials.append(material)
     part.parent = armature
+    if prop:
+        part["prop"] = prop
     group = part.vertex_groups.new(name=bone)
     group.add(range(len(mesh.vertices)), 1, "REPLACE")
     part.modifiers.new("Skeleton", "ARMATURE").object = armature
@@ -139,6 +147,16 @@ def ellipsoid(centre, radii):
         bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=16, radius=1)
         for vert in bm.verts:
             vert.co = Vector(centre) + Vector(a * b for a, b in zip(vert.co, radii))
+    return fill
+
+
+def box(centre, half, corner):
+    """A box with rounded edges. Half is half of its size along each axis."""
+    def fill(bm):
+        bmesh.ops.create_cube(bm, size=2)
+        for vert in bm.verts:
+            vert.co = Vector(centre) + Vector(a * b for a, b in zip(vert.co, half))
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=corner, segments=3, profile=0.5, affect="EDGES", clamp_overlap=True)
     return fill
 
 

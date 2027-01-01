@@ -612,7 +612,7 @@ public static class Movement
             if (Fix.FromInt(surface.Y) != old.Y || !surface.IsUnder(old.X)) continue;
             if (surface.IsUnder(fighter.Pos.X)) return;
 
-            bool stops = fighter.HitstunTicks == 0
+            bool stops = fighter.HitstunTicks == 0 && !Combat.IsCharging(fighter)
                 && fighter.Motion is Motion.Stand or Motion.Crouch or Motion.Skid or Motion.JumpSquat
                     or Motion.Shield or Motion.ShieldDrop or Motion.Roll or Motion.SpotDodge or Motion.Broken
                     or Motion.Hold or Motion.Release;

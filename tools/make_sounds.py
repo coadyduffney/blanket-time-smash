@@ -187,6 +187,16 @@ def alarm(rng, v):
     return finish(out, 2.6, 0.85)
 
 
+def splash(rng, v):
+    out = silence(0.6)
+    add_noise(out, rng, 500, 4500, 2.0, fade(0.05), 250, 1500)
+    for i in range(6):
+        pitch = rng.uniform(350, 900)
+        add_sweep(out, pitch, pitch * 1.7, 0.03, 0.45, 0.03, at=rng.uniform(0.01, 0.2))
+    add_noise(out, rng, 3500, 11000, 0.8, fade(0.22), at=0.05)
+    return finish(out, 1.6, 0.6)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -213,7 +223,7 @@ def menu_choose(rng, v):
 
 SOUNDS = {
     swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, alarm: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
+    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, alarm: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
 }
 
 

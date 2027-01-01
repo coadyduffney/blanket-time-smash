@@ -5,6 +5,7 @@ public enum FighterKind : byte
 {
     John,
     Meatball,
+    Anne,
 }
 
 /// <summary>
@@ -62,6 +63,21 @@ public static class Bodies
             FastFallSpeed = 20,
             AirSpeed = 5,
             AirAcceleration = Fix.Ratio(2, 5),
+        },
+        new()
+        {
+            Width = 36,
+            Height = 54,
+            CrouchHeight = 36,
+            Weight = 80,
+            HoldDistance = 30,
+            WalkSpeed = Fix.Ratio(5, 2),
+            DashSpeed = 6,
+            RunSpeed = Fix.FromInt(5),
+            Gravity = Fix.Ratio(7, 10),
+            FallSpeed = 10,
+            FastFallSpeed = 16,
+            AirSpeed = 5,
         },
     ];
 

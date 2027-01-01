@@ -184,6 +184,7 @@ public sealed class MatchState
             Add(ref hash, shot.Ticks);
             Add(ref hash, shot.HitMask);
             Add(ref hash, (byte)shot.Kind);
+            Add(ref hash, shot.Spilled ? 1 : 0);
         }
         return hash;
     }

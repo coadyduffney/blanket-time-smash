@@ -55,6 +55,13 @@ public class FighterAnimationTests
             Assert.Equal(Moves.NameOf(id), FighterAnimation.Choose(fighter, 10).Name);
 
             var move = Moves.Get(id, kind);
+            if ((move.Charge?.From ?? move.Rest?.From) is { } waits)
+            {
+                fighter = fighter with { Kind = kind, AttackTicks = waits, Grounded = true, SpecialHeld = true };
+                Assert.Contains(FighterAnimation.Choose(fighter, 10).Name, Load(character).Keys);
+                Assert.EndsWith("Hold", FighterAnimation.Choose(fighter, 10).Name);
+            }
+
             var rendered = document.RootElement.GetProperty("animations").GetProperty(Moves.NameOf(id));
             var times = rendered.GetProperty("hits").EnumerateArray().Select(hit => (hit[0].GetInt32(), hit[1].GetInt32()));
             var isCurrent = rendered.GetProperty("length").GetInt32() == move.Ticks

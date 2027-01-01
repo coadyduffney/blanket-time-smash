@@ -30,6 +30,8 @@ public sealed partial class BoxArena : Node2D
     private static readonly Color FloorSide = new("4a4a41");
     private static readonly Color AttackFill = new("e0202b8c");
     private static readonly Color AttackEdge = new("ff5b52");
+    private static readonly Color Coffee = new("5b3219");
+    private static readonly Color CoffeeFoam = new("a9713f");
 
     private readonly ArenaCamera _camera = new();
     private readonly ImpactEffects _effects = new();
@@ -83,6 +85,16 @@ public sealed partial class BoxArena : Node2D
                 _effects.AddDust(_lastFeet[player], new Vector2(0, 1));
         }
 
+        foreach (ref readonly var shot in state.Shots.AsSpan())
+        {
+            if (shot.Spilled && state.Tick % 9 == 0)
+            {
+                // Steam rises from one place after another.
+                var across = (state.Tick / 9 * 5 % 8 / 7f - 0.5f) * Moves.Of(shot).Puddle!.Width * 0.8f;
+                _effects.AddSmoke(ToUnits(shot.Pos) + new Vector2(across, 2));
+            }
+        }
+
         _camera.Follow(state);
         QueueRedraw();
         _fighters.QueueRedraw();
@@ -125,6 +137,14 @@ public sealed partial class BoxArena : Node2D
                 break;
             case MatchEventKind.Grab:
                 _effects.AddPuff(Middle(feet) + new Vector2(fighter.Facing * 20, 0));
+                break;
+            case MatchEventKind.Burst when Shots.HasPuddle(state, matchEvent.Player):
+                foreach (ref readonly var shot in state.Shots.AsSpan(matchEvent.Player * Shots.PerPlayer, Shots.PerPlayer))
+                {
+                    if (shot.Spilled)
+                        _effects.AddSplash(ToUnits(shot.Pos), Coffee);
+                }
+
                 break;
             case MatchEventKind.Burst:
                 _camera.Shake(7 * share, Vector2.Up);
@@ -179,6 +199,8 @@ public sealed partial class BoxArena : Node2D
             DrawStars(_state.Fighters[player]);
         }
 
+        for (var player = 0; player < _state.PlayerCount; player++)
+            DrawGeyser(_state.Fighters[player]);
         for (var i = 0; i < _state.PlayerCount * Shots.PerPlayer; i++)
             DrawShot(_state.Shots[i], ColorOf(Shots.OwnerOf(i)));
 
@@ -300,7 +322,8 @@ public sealed partial class BoxArena : Node2D
         var move = Moves.Of(fighter);
         foreach (var hit in move.Hits)
         {
-            DrawSwoosh(fighter, hit);
+            if (!IsOnGeyser(fighter))
+                DrawSwoosh(fighter, hit);
             DrawHitArea(fighter, hit);
         }
 
@@ -316,7 +339,17 @@ public sealed partial class BoxArena : Node2D
         var data = Moves.Of(shot);
         var at = ToUnits(shot.Pos) + new Vector2(0, data.Height / 2f);
         var size = new Vector2(data.Width, data.Height);
-        if (shot.Kind == FighterKind.Meatball)
+        if (shot.Spilled)
+        {
+            size = new Vector2(data.Puddle!.Width, Shots.PuddleHeight);
+            at = ToUnits(shot.Pos) + new Vector2(0, size.Y / 2);
+            DrawPuddle(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
+        }
+        else if (data.Puddle is not null)
+        {
+            DrawCup(at, size, shot.Ticks * -0.13f * shot.Facing, color);
+        }
+        else if (shot.Kind == FighterKind.Meatball)
         {
             DrawMeatball(at, size, shot.Ticks * -0.16f * shot.Facing);
         }
@@ -338,6 +371,72 @@ public sealed partial class BoxArena : Node2D
 
         if (ShowsHitAreas)
             _overlay.DrawRect(Area(at.X - size.X / 2, at.Y - size.Y / 2, size.X, size.Y), AttackEdge, false, 2);
+    }
+
+    /// <summary>Flat on the ground. It spreads out quickly, and shrinks before it is gone.</summary>
+    private void DrawPuddle(Vector2 at, float width, int ticks, int life, Color color)
+    {
+        width *= Math.Min(1, 0.4f + ticks / 10f) * Math.Min(1, (life - ticks + 8) / 40f);
+        var wobble = 1 + 0.08f * Mathf.Sin(ticks * 0.2f);
+        DrawBlob(at + new Vector2(0, 1), new Vector2(width + 7, 15), 0, 2.4f, Look.Paper);
+        DrawBlob(at + new Vector2(0, 1), new Vector2(width + 3, 11), 0, 2.4f, color.Darkened(0.25f));
+        DrawBlob(at + new Vector2(0, 1), new Vector2(width - 1, 8), 0, 2.4f, Coffee);
+        DrawBlob(at + new Vector2(-width * 0.17f, 2.4f), new Vector2(width * 0.34f * wobble, 2.6f), 0, 2, CoffeeFoam);
+        DrawBlob(at + new Vector2(width * 0.22f, 2), new Vector2(width * 0.12f / wobble, 2), 0, 2, CoffeeFoam);
+    }
+
+    /// <summary>A paper cup with a lid, and a band in the colour of whoever threw it.</summary>
+    private void DrawCup(Vector2 at, Vector2 size, float turn, Color color)
+    {
+        void Part(float bottom, float top, float bottomWidth, float topWidth, Color part)
+        {
+            Vector2[] corners =
+            [
+                new(-bottomWidth / 2, bottom), new(bottomWidth / 2, bottom), new(topWidth / 2, top), new(-topWidth / 2, top),
+            ];
+            _overlay.DrawColoredPolygon(
+                [.. corners.Select(corner => _camera.ToScreen(at + (corner * size).Rotated(turn)))], part);
+        }
+
+        Part(-0.72f, 0.8f, 0.98f, 1.42f, Look.Paper);
+        Part(-0.64f, 0.72f, 0.84f, 1.26f, Look.Soot);
+        Part(-0.54f, 0.42f, 0.66f, 0.94f, new Color("f6eeda"));
+        Part(-0.3f, 0.2f, 0.72f, 0.88f, color);
+        Part(0.42f, 0.62f, 1.08f, 1.0f, new Color("6b3f22"));
+    }
+
+    private static bool IsOnGeyser(in BoxFighter fighter) =>
+        fighter is { Kind: FighterKind.Anne, Move: MoveId.UpSpecial, AttackTicks: > 0 };
+
+    /// <summary>The jet of coffee under someone who rides it. Its lower end catches up once they stop rising.</summary>
+    private void DrawGeyser(in BoxFighter fighter)
+    {
+        if (!fighter.Active || !IsOnGeyser(fighter))
+            return;
+
+        const int fadeTicks = 8;
+        const int pieces = 12;
+        var hits = Moves.Of(fighter).Hits;
+        var age = fighter.AttackTicks - hits[0].From;
+        var left = Math.Min(1, (hits[^1].To + fadeTicks - fighter.AttackTicks) / (float)fadeTicks);
+        if (age < 0 || left <= 0)
+            return;
+
+        var feet = ToUnits(fighter.Pos) + new Vector2(0, 8);
+        var length = Math.Min(-hits[^1].Y, 20 + age * 15) * left;
+        foreach (var (width, color) in new[] { (21f, Look.Paper), (18f, Coffee), (8f, CoffeeFoam) })
+        {
+            var shape = new Vector2[2 * pieces + 2];
+            for (var i = 0; i <= pieces; i++)
+            {
+                var part = i / (float)pieces;
+                var half = width * (0.55f + 0.45f * part) * (1 + 0.16f * Mathf.Sin(part * 11 - _state!.Tick * 1.3f));
+                shape[i] = _camera.ToScreen(feet + new Vector2(half, -part * length));
+                shape[^(i + 1)] = _camera.ToScreen(feet + new Vector2(-half, -part * length));
+            }
+
+            _overlay.DrawColoredPolygon(shape, new Color(color, 0.92f));
+        }
     }
 
     /// <summary>A small meatball that rolls, with an edge like a sticker.</summary>

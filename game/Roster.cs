@@ -14,5 +14,6 @@ public static class Roster
     [
         new("base", "John Blanket Time", FighterKind.John),
         new("meatball", "Meatball with Glasses", FighterKind.Meatball),
+        new("anne", "Anne", FighterKind.Anne),
     ];
 }

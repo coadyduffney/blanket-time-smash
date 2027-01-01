@@ -81,18 +81,18 @@ public class PerfectBotTests(ITestOutputHelper output)
     }
 
     /// <summary>Two equally good players, so that neither character is hopeless against the other.</summary>
-    [Fact]
-    public void MeatballAndJohnAreAMatchForEachOther()
+    [Theory, InlineData(FighterKind.Meatball), InlineData(FighterKind.Anne)]
+    public void EveryoneIsAMatchForJohn(FighterKind kind)
     {
         var results = new Result[6];
         Parallel.For(0, results.Length, seed => results[seed] = Play(
-            Minute, [FighterKind.John, FighterKind.Meatball], [Perfect(0, seed + 50), Perfect(1, seed + 150)]));
+            Minute, [FighterKind.John, kind], [Perfect(0, seed + 50), Perfect(1, seed + 150)]));
 
         foreach (var result in results)
-            Report("John-Meatball", result);
-        int john = results.Sum(r => r.Falls[0]), meatball = results.Sum(r => r.Falls[1]);
-        Assert.True(john >= 2 && meatball >= 2, $"John fell {john} times and Meatball {meatball} times.");
-        Assert.True(results.Sum(r => r.OwnFaults[1]) <= 1, "Meatball falls off by himself.");
+            Report($"John-{kind}", result);
+        int john = results.Sum(r => r.Falls[0]), theirs = results.Sum(r => r.Falls[1]);
+        Assert.True(john >= 2 && theirs >= 2, $"John fell {john} times and {kind} {theirs} times.");
+        Assert.True(results.Sum(r => r.OwnFaults[1]) <= 1, $"{kind} falls off without being hit.");
     }
 
     [Fact]

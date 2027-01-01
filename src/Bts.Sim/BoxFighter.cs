@@ -61,7 +61,7 @@ public struct BoxFighter
     /// <summary>The current tick of the attack, counting from 1. Zero when not attacking.</summary>
     public int AttackTicks;
 
-    /// <summary>How long the attack has been charged.</summary>
+    /// <summary>How long the attack has been charged, or how long the fighter has rested.</summary>
     public int ChargeTicks;
 
     /// <summary>How long the current landing from an attack takes.</summary>
@@ -121,7 +121,7 @@ public struct BoxFighter
 
     public int BreakTick;
 
-    /// <summary>When something this fighter dropped last went off.</summary>
+    /// <summary>When something this fighter threw or dropped last went off or spilled.</summary>
     public int BurstTick;
 
     /// <summary>When this fighter last caught someone.</summary>

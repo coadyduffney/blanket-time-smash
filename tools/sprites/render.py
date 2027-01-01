@@ -66,6 +66,10 @@ def apply(armature, p, grounded, rolling):
     rig.pose(armature, angles, dict(zip(("forearm.R", "forearm.L"), p.get("stretch", (0, 0)))))
     bpy.context.view_layer.update()
     lift = p["up"] - (rig.lowest_foot(armature) if grounded else 0)
+    if "prop" in armature.pose.bones:
+        # What stands on the ground stays there, however far the body goes up or down.
+        bone = armature.pose.bones["prop"]
+        bone.matrix_basis = Matrix.Translation(bone.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, -lift)))
     armature.matrix_world = (
         Matrix.Translation((p["along"], 0, 0)) @ squashed(p.get("squash", 0)) @ Matrix.Translation((0, 0, lift))
         @ Matrix.Rotation(math.radians(BODY_TURN - p["turn"]), 4, "Z")
@@ -81,11 +85,26 @@ def squashed(part):
     return Matrix.Diagonal((1 + part * 0.6, 1 + part * 0.6, 1 - part, 1))
 
 
-def smoke_place(armature, model):
+def show_props(names):
+    """Hides the parts of every prop but these."""
+    for item in bpy.context.scene.objects:
+        if "prop" in item:
+            item.hide_render = item["prop"] not in names
+
+
+def props_at(animation, tick):
+    """An animation names its props, or says from which to which tick each of them is there."""
+    return [prop if isinstance(prop, str) else prop[0] for prop in animation.get("props", [])
+            if isinstance(prop, str) or prop[1] <= tick <= prop[2]]
+
+
+def smoke_place(armature, model, props):
     """Where smoke rises from in the current pose, in pixels from the feet. Nothing for who does not smoke."""
     if not hasattr(model, "SMOKE"):
         return []
-    name, place = model.SMOKE
+    name, place, *only_with = model.SMOKE
+    if only_with and only_with[0] not in props:
+        return []
     bone = armature.pose.bones[name]
     bpy.context.view_layer.update()
     place = armature.matrix_world @ bone.matrix @ bone.bone.matrix_local.inverted() @ Vector(place)
@@ -96,7 +115,7 @@ def lowest_point():
     lowest = math.inf
     graph = bpy.context.evaluated_depsgraph_get()
     for item in bpy.context.scene.objects:
-        if item.type == "MESH":
+        if item.type == "MESH" and not item.hide_render:
             posed = item.evaluated_get(graph)
             lowest = min(lowest, min((posed.matrix_world @ vert.co).z for vert in posed.data.vertices))
     return lowest
@@ -132,6 +151,8 @@ def active_ticks(move):
         return [[hit["from"], hit["to"]] for hit in move.get("hits", [])] + shot
     if "grab" in move:
         return [[move["grab"]["from"], move["grab"]["to"]]]
+    if "pummel" not in move and "throw" not in move:
+        return []
     at = (move.get("pummel") or move["throw"])["at"]
     return [[at, at]]
 
@@ -265,6 +286,8 @@ def main():
         for name, animation in animations.items():
             frames[name] = {"length": animation["length"], "loop": animation["loop"], "frames": []}
             for tick in animation["ticks"]:
+                props = props_at(animation, tick)
+                show_props(props)
                 apply(armature, pose_at(animation["keys"], tick), name in module.GROUNDED, name in module.ROLLING)
                 bpy.ops.render.render(write_still=True)
                 image, x, y = trim(add_sticker_edge(read_pixels(path)))
@@ -272,7 +295,7 @@ def main():
                     continue  # Held poses need only one picture, which stays until the next one.
                 frames[name]["frames"].append([tick, len(images)])
                 images.append(image)
-                smoke.append(smoke_place(armature, model))
+                smoke.append(smoke_place(armature, model, props))
                 offsets.append((int(x + VIEW[0] * PIXELS_PER_UNIT), int(y - VIEW[3] * PIXELS_PER_UNIT)))
             print(f"rendered {name}: {len(animation['ticks'])} frames", flush=True)
 
@@ -282,7 +305,7 @@ def main():
     sheet, places = pack(images)
 
     # Each frame: tick, place in the sheet, size, and where its top left corner goes as seen from the feet.
-    # For someone who smokes, where the smoke rises from follows.
+    # Where the smoke rises from follows, for someone who is smoking.
     for name, animation in frames.items():
         if name in moves:
             # Lets a test notice that a move was retuned without a new render.
@@ -296,8 +319,10 @@ def main():
     save(sheet, target / "sheet.png")
     (target / "frames.json").write_text(
         json.dumps({"pixelsPerUnit": PIXELS_PER_UNIT, "animations": frames}, separators=(",", ":")), "utf-8", newline="\n")
+    show_props([])
     render_picture(armature, scene, module.PORTRAIT, module.PORTRAIT_VIEW, 256, target / "portrait.png")
     winner = target / "winner.png"
+    show_props(getattr(module, "WINNER_PROPS", []))
     render_picture(armature, scene, module.WINNER, module.WINNER_VIEW, 720, winner)
     save(trim(add_sticker_edge(read_pixels(winner), 7))[0], winner)
 

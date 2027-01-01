@@ -31,6 +31,18 @@ internal sealed class ImpactEffects
     public void AddDust(Vector2 at, Vector2 velocity, float size = 9) =>
         _sparks.Add(new Spark(at, velocity, size, 14, new Color("d2c9ad80")));
 
+    /// <summary>Drops that fly up from where something spilled.</summary>
+    public void AddSplash(Vector2 at, Color color)
+    {
+        for (var i = 0; i < 14; i++)
+        {
+            var angle = Mathf.Pi * (0.12f + 0.76f * _random.NextSingle());
+            _sparks.Add(new Spark(
+                at, Vector2.FromAngle(angle) * (3 + 6 * _random.NextSingle()), 5 + 4 * _random.NextSingle(),
+                12 + _random.Next(8), color));
+        }
+    }
+
     /// <summary>A wisp of smoke that curls upwards and thins out.</summary>
     public void AddSmoke(Vector2 at) => _wisps.Add(new Wisp(at, _random.NextSingle() * 0.5f));
 

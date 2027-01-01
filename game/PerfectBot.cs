@@ -24,6 +24,9 @@ internal sealed class PerfectBot
     /// <summary>A clock on the stage goes off only after a plan has ended, so it needs a worth of its own.</summary>
     private const float ClockWorth = 10;
 
+    /// <summary>For each percent healed. Too little to sit down with the other close by.</summary>
+    private const float HealWorth = 8;
+
     private static readonly InputFrame[][] Plans = CreatePlans();
 
     private readonly int _self;
@@ -95,6 +98,7 @@ internal sealed class PerfectBot
         var otherHit = other.HitTick;
         var selfCatch = self.GrabTick;
         var otherCatch = other.GrabTick;
+        var selfDamage = self.Damage;
         var carriedOn = CarryOn(other);
         float score = 0;
 
@@ -113,6 +117,9 @@ internal sealed class PerfectBot
                 score += CatchWorth * soon;
             if (other.GrabTick != otherCatch)
                 score -= CatchWorth * soon;
+            if (self.Falls == selfFalls && self.Damage < selfDamage)
+                score += HealWorth * (selfDamage - self.Damage);
+            selfDamage = self.Damage;
             selfCatch = self.GrabTick;
             otherCatch = other.GrabTick;
             otherHit = other.HitTick;
@@ -292,6 +299,8 @@ internal sealed class PerfectBot
 
         foreach (var y in new[] { -Full, 0, Full })
             Add((1, 0, y, special), (1, 0, 0, none));
+
+        Add((60, 0, -Full, special), (1, 0, 0, none)); // For a move that goes on while the button is held.
 
         Add((1, 0, Full, shield), (1, 0, 0, none));
         Add((1, 0, -Full, shield), (1, 0, 0, none));

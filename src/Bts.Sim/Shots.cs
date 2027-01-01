@@ -13,10 +13,15 @@ public struct Shot
     public FixVec2 Pos;
     public FixVec2 Vel;
     public sbyte Facing;
+
+    /// <summary>Since it was let go, or since it spilled.</summary>
     public int Ticks;
 
     /// <summary>Whom it has hit, one bit per player.</summary>
     public byte HitMask;
+
+    /// <summary>Whether it is a puddle by now.</summary>
+    public bool Spilled;
 }
 
 /// <summary>Everything that flies or lies around during a match.</summary>
@@ -27,7 +32,20 @@ public static class Shots
     /// <summary>A dropped object cannot be set off by a touch before this, so that it is never a close attack.</summary>
     public const int ArmTicks = 25;
 
+    /// <summary>How high above the ground a puddle still burns.</summary>
+    public const int PuddleHeight = 10;
+
     public static int OwnerOf(int slot) => slot / PerPlayer;
+
+    /// <summary>Whether something that the player threw has spilled and not dried up yet.</summary>
+    public static bool HasPuddle(MatchState state, int player)
+    {
+        for (int i = player * PerPlayer; i < (player + 1) * PerPlayer; i++)
+        {
+            if (state.Shots[i].Spilled) return true;
+        }
+        return false;
+    }
 
     /// <summary>Whether it is going off right now.</summary>
     public static bool IsBursting(in Shot shot) =>
@@ -54,6 +72,13 @@ public static class Shots
     {
         ShotData data = Moves.Of(shot);
         shot.Ticks++;
+        if (shot.Spilled)
+        {
+            Puddle puddle = data.Puddle!;
+            if (shot.Ticks > puddle.Life) shot = default;
+            else if (shot.Ticks % puddle.Every == 0) shot.HitMask = 0;
+            return;
+        }
         if (data.Burst is { } burst && shot.Ticks > data.Life)
         {
             if (shot.Ticks == data.Life + 1) state.Fighters[OwnerOf(slot)].BurstTick = state.Tick;
@@ -73,13 +98,16 @@ public static class Shots
 
         bool found = false;
         Fix highest = default;
-        // What bursts or bounces uses every surface. Anything else flies past platforms and ends at the floor.
-        bool usesAll = data.Burst is not null || data.Bounce > 0;
+        // What bursts, bounces or spills uses every surface. Anything else flies past platforms and ends at the floor.
+        bool usesAll = data.Burst is not null || data.Bounce > 0 || data.Puddle is not null;
+        Surface ground = default;
         foreach (ref readonly Surface surface in Stage.Surfaces.AsSpan(0, usesAll ? Stage.Surfaces.Length : 1))
         {
             Fix height = Fix.FromInt(surface.Y);
             if (old.Y < height || shot.Pos.Y > height || !surface.IsUnder(shot.Pos.X)) continue;
-            if (!found || height > highest) highest = height;
+            if (found && height <= highest) continue;
+            highest = height;
+            ground = surface;
             found = true;
         }
         if (!found) return;
@@ -88,6 +116,17 @@ public static class Shots
         {
             shot.Pos = shot.Pos with { Y = highest };
             shot.Vel = shot.Vel with { Y = Fix.FromInt(data.Bounce) };
+            return;
+        }
+        if (data.Puddle is { } spill)
+        {
+            // All of it lies on the surface, however close to the edge it landed.
+            Fix middle = Fix.FromInt(ground.X), room = Fix.FromInt(ground.HalfWidth) - Fix.Ratio(spill.Width, 2);
+            shot.Pos = new FixVec2(Fix.Clamp(shot.Pos.X, middle - room, middle + room), highest);
+            shot.Vel = default;
+            shot.Ticks = 0;
+            shot.Spilled = true;
+            state.Fighters[OwnerOf(slot)].BurstTick = state.Tick;
             return;
         }
         if (data.Burst is null)
@@ -99,13 +138,16 @@ public static class Shots
         shot.Vel = default;
     }
 
-    /// <summary>Each fighter can have one of each kind. Until it is gone, the move does nothing.</summary>
+    /// <summary>
+    /// Each fighter can have one of each kind. Until it is gone, the move does nothing, but a puddle makes way.
+    /// </summary>
     private static void Add(MatchState state, int player, ShotData data)
     {
         ref readonly BoxFighter fighter = ref state.Fighters[player];
         int free = -1;
         for (int i = player * PerPlayer; i < (player + 1) * PerPlayer; i++)
         {
+            if (state.Shots[i].Spilled && state.Shots[i].Move == fighter.Move) state.Shots[i] = default;
             if (state.Shots[i].Move == fighter.Move) return;
             if (state.Shots[i].Move == MoveId.None) free = i;
         }
@@ -127,6 +169,13 @@ public static class Shots
         ShotData data = Moves.Of(shot);
         int width = data.Width, height = data.Height;
         Fix bottom = shot.Pos.Y;
+        if (shot.Spilled)
+        {
+            isBlocked = false;
+            if (!target.Grounded) return false;
+            width = data.Puddle!.Width;
+            height = PuddleHeight;
+        }
         if (data.Burst is { } burst && shot.Ticks > data.Life)
         {
             bottom -= Fix.FromInt((burst.Height - height) / 2);
