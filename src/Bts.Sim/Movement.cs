@@ -61,6 +61,7 @@ public enum Motion : byte
     /// <summary>Getting up from the floor, on the spot or with a roll.</summary>
     GetUp,
     GetUpRoll,
+    GetUpAttack,
 }
 
 /// <summary>How fighters get around. Everything here treats left and right as exact mirrors.</summary>
@@ -171,8 +172,9 @@ public static class Movement
             case Motion.Tumble:
                 Knockdown.Tumble(ref fighter, x, y, tick);
                 break;
-            case Motion.Down or Motion.Tech or Motion.TechRoll or Motion.GetUp or Motion.GetUpRoll:
-                Knockdown.Control(ref fighter, x, y);
+            case Motion.Down or Motion.Tech or Motion.TechRoll or Motion.GetUp or Motion.GetUpRoll
+                or Motion.GetUpAttack:
+                Knockdown.Control(ref fighter, x, y, tick);
                 break;
             case Motion.AirDodge:
                 Glide(ref fighter);

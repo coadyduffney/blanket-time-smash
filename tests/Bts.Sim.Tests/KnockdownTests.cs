@@ -447,4 +447,51 @@ public class KnockdownTests
         }
         Assert.Equal(F(side * edge), fighter.Pos.X);
     }
+
+    [Theory, InlineData(Buttons.Attack), InlineData(Buttons.Smash), InlineData(Buttons.Special)]
+    public void AttackSmashOrSpecialGetsUpSwinging(Buttons button)
+    {
+        var state = Lying(25);
+        state.Fighters[1].Pos = new FixVec2(F(-300), default); // Out of reach, or the hit would stop both for a moment.
+        Play(state, 1, Stick(0, 0, button));
+        ref BoxFighter fighter = ref state.Fighters[0];
+        Assert.Equal((Motion.GetUpAttack, MoveId.GetUpAttack), (fighter.Motion, fighter.Move));
+        Play(state, Moves.Get(MoveId.GetUpAttack).Ticks - 1, Idle);
+        Assert.Equal(Motion.GetUpAttack, fighter.Motion);
+        Play(state, 1, Idle);
+        Assert.Equal((Motion.Stand, 0, default(Fix)), (fighter.Motion, fighter.AttackTicks, fighter.Pos.X));
+    }
+
+    [Theory, InlineData(1), InlineData(-1)]
+    public void TheGetUpAttackHitsBothSides(int facing)
+    {
+        var state = MatchState.Create(3, 1);
+        for (int i = 0; i < 3; i++) state.Fighters[i].Pos = new FixVec2(F(i == 1 ? -40 : i == 2 ? 40 : 0), default);
+        state.Fighters[0].Facing = (sbyte)facing;
+        state.Fighters[0].Motion = Motion.Down;
+        state.Fighters[0].MotionTicks = 25;
+        Simulation.Step(state, [Stick(0, 0, Buttons.Attack), Idle, Idle]);
+        for (int i = 0; i < 45; i++) Simulation.Step(state, [Idle, Idle, Idle]);
+        Assert.Equal((6, 6), (state.Fighters[1].Damage, state.Fighters[2].Damage));
+        Assert.True(state.Fighters[1].Pos.X < F(-60) && state.Fighters[2].Pos.X > F(60));
+    }
+
+    [Fact]
+    public void TheGetUpAttackIsSafeUntilTick16()
+    {
+        Assert.False(IsHit(Motion.GetUpAttack, 16));
+        Assert.True(IsHit(Motion.GetUpAttack, 17));
+    }
+
+    [Fact]
+    public void AfterAWeakHitTheyCannotGetUpSwinging()
+    {
+        var state = Lying(40);
+        Hit(state, 4);
+        for (int i = 0; i < 40; i++)
+        {
+            Play(state, 1, i % 2 == 0 ? Stick(0, 0, Buttons.Attack) : Idle);
+            Assert.NotEqual(Motion.GetUpAttack, state.Fighters[0].Motion);
+        }
+    }
 }

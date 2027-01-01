@@ -106,11 +106,12 @@ internal static class FighterAnimation
             Motion.LedgeRoll => ("roll", ticks),
             Motion.LedgeAttack => ("ledgeAttack", ticks),
             Motion.Tumble => ("tumble", Math.Max(0, tick - fighter.HitTick - HurtTicks)),
-            Motion.Down => ("crouch", ticks),
-            Motion.Tech => ("spotDodge", ticks),
-            Motion.TechRoll => ("dodgeRoll", ticks),
-            Motion.GetUp => ("land", ticks),
-            Motion.GetUpRoll => ("dodgeRoll", ticks),
+            Motion.Down => ("down", ticks),
+            Motion.Tech => ("tech", ticks),
+            Motion.TechRoll => ("techRoll", ticks),
+            Motion.GetUp => ("getUp", ticks),
+            Motion.GetUpRoll => ("getUpRoll", ticks),
+            Motion.GetUpAttack => ("getUpAttack", ticks),
             _ => InAir(fighter, tick),
         };
     }

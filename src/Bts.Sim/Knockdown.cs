@@ -28,6 +28,7 @@ public static class Knockdown
     public const int GetUpSafeTo = 22;
     public const int GetUpRollTicks = 35;
     public const int GetUpRollSafeTo = 20;
+    public const int GetUpAttackSafeTo = 16;
     public const int GetUpRollMoveFrom = 3;
     public const int GetUpRollMoveTo = 28;
 
@@ -42,12 +43,14 @@ public static class Knockdown
             Motion.Tech or Motion.TechRoll => fighter.MotionTicks <= TechSafeTo,
             Motion.GetUp => fighter.MotionTicks <= GetUpSafeTo,
             Motion.GetUpRoll => fighter.MotionTicks <= GetUpRollSafeTo,
+            Motion.GetUpAttack => fighter.MotionTicks <= GetUpAttackSafeTo,
             _ => false,
         };
 
     /// <summary>Whether the fighter is on the ground after tumbling, and not back in control yet.</summary>
     internal static bool IsRecovering(in BoxFighter fighter) =>
-        fighter.Motion is Motion.Down or Motion.Tech or Motion.TechRoll or Motion.GetUp or Motion.GetUpRoll;
+        fighter.Motion is Motion.Down or Motion.Tech or Motion.TechRoll
+            or Motion.GetUp or Motion.GetUpRoll or Motion.GetUpAttack;
 
     /// <summary>How tall someone who lies down is.</summary>
     public static int LyingHeight(FighterKind kind) => Bodies.Get(kind).CrouchHeight * 2 / 3;
@@ -113,12 +116,12 @@ public static class Knockdown
     }
 
     /// <summary>For someone who is on the ground after tumbling.</summary>
-    internal static void Control(ref BoxFighter fighter, int x, int y)
+    internal static void Control(ref BoxFighter fighter, int x, int y, int tick)
     {
         if (fighter.Motion == Motion.Down)
         {
             Movement.Slow(ref fighter, MovementRules.Friction);
-            ChooseHowToGetUp(ref fighter, x, y);
+            ChooseHowToGetUp(ref fighter, x, y, tick);
             return;
         }
 
@@ -127,6 +130,7 @@ public static class Knockdown
             Motion.Tech => (TechTicks, 0, -1),
             Motion.TechRoll => (TechRollTicks, 1, TechRollMoveTo),
             Motion.GetUpRoll => (GetUpRollTicks, GetUpRollMoveFrom, GetUpRollMoveTo),
+            Motion.GetUpAttack => (Moves.Get(MoveId.GetUpAttack, fighter.Kind).Ticks, 0, -1),
             _ => (GetUpTicks, 0, -1),
         };
         bool isRoll = to > 0;
@@ -136,7 +140,7 @@ public static class Knockdown
         if (fighter.MotionTicks >= length) Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
-    private static void ChooseHowToGetUp(ref BoxFighter fighter, int x, int y)
+    private static void ChooseHowToGetUp(ref BoxFighter fighter, int x, int y, int tick)
     {
         if (fighter.MustGetUp)
         {
@@ -145,7 +149,13 @@ public static class Knockdown
         }
         if (fighter.MotionTicks < ThudTicks) return;
 
-        if (Math.Abs(x) >= MovementRules.FullZone && Math.Abs(x) >= Math.Abs(y))
+        if (fighter.AttackBuffer > 0 || fighter.SmashBuffer > 0 || fighter.SpecialBuffer > 0)
+        {
+            fighter.AttackBuffer = fighter.SmashBuffer = fighter.SpecialBuffer = 0;
+            Movement.SetMotion(ref fighter, Motion.GetUpAttack);
+            Combat.Start(ref fighter, MoveId.GetUpAttack, tick);
+        }
+        else if (Math.Abs(x) >= MovementRules.FullZone && Math.Abs(x) >= Math.Abs(y))
             StartRoll(ref fighter, Motion.GetUpRoll);
         else if (y >= MovementRules.FullZone || fighter.JumpBuffer > 0 || fighter.ShieldBuffer > 0
             || fighter.MotionTicks >= ThudTicks + LieTicks)

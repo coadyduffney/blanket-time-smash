@@ -555,10 +555,11 @@ public class MovementTests
             }
             if (tick < 400) inputs[7] = Shield; // Random play never holds a shield for long enough to break it.
             // Whoever presses shield all the time never techs, so these only do it while they tumble down.
+            for (int i = 4; i < 8; i++) // Hurt enough to be knocked down often.
+                state.Fighters[i].Damage = Math.Max(state.Fighters[i].Damage, 80);
             for (int i = 4; i < 7; i++)
             {
                 ref BoxFighter fighter = ref state.Fighters[i];
-                fighter.Damage = Math.Max(fighter.Damage, 80); // Hurt enough to be knocked down often.
                 bool techs = fighter.Motion == Motion.Tumble && fighter.Pos.Y < F(80) && fighter.Vel.Y < F(0);
                 if (techs) inputs[i] = inputs[i] with { StickX = (sbyte)(50 * (i - 5)) }; // One on the spot, the others roll.
                 inputs[i] = inputs[i] with
