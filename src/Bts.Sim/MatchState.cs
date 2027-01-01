@@ -75,6 +75,7 @@ public sealed class MatchState
         fighter.ShieldStun = 0;
         fighter.Partner = Grabs.None;
         fighter.HeldTicks = 0;
+        fighter.RepackTicks = 0;
         Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
@@ -172,6 +173,7 @@ public sealed class MatchState
             Add(ref hash, fighter.AirSpecials);
             Add(ref hash, fighter.BurstTick);
             Add(ref hash, (byte)fighter.Kind);
+            Add(ref hash, fighter.RepackTicks);
         }
         foreach (ref readonly Shot shot in Shots.AsSpan())
         {

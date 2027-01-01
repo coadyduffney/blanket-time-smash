@@ -10,6 +10,7 @@ internal sealed class ImpactEffects
     private readonly Random _random = new();
     private readonly List<Spark> _sparks = [];
     private readonly List<Ring> _rings = [];
+    private readonly List<Cloud> _clouds = [];
     private readonly List<Wisp> _wisps = [];
     private readonly List<Blast> _blasts = [];
 
@@ -43,6 +44,19 @@ internal sealed class ImpactEffects
         }
     }
 
+    /// <summary>A cloud that bursts out to both sides and hangs around for a moment.</summary>
+    public void AddCloud(Vector2 at)
+    {
+        for (var i = 0; i < 22; i++)
+        {
+            var side = i % 2 == 0 ? 1 : -1;
+            _clouds.Add(new Cloud(
+                at + new Vector2(side * 8, _random.NextSingle() * 16 - 8),
+                new Vector2(side * (1 + 6 * _random.NextSingle()), 2.4f * _random.NextSingle() - 0.6f),
+                9 + 7 * _random.NextSingle(), 26 + _random.Next(22)));
+        }
+    }
+
     /// <summary>A wisp of smoke that curls upwards and thins out.</summary>
     public void AddSmoke(Vector2 at) => _wisps.Add(new Wisp(at, _random.NextSingle() * 0.5f));
 
@@ -60,6 +74,7 @@ internal sealed class ImpactEffects
     /// <summary>Moves everything on by one tick.</summary>
     public void Advance()
     {
+        Update(_clouds, c => c with { At = c.At + c.Velocity, Velocity = c.Velocity * 0.9f, Age = c.Age + 1 }, c => c.Age >= c.Life);
         Update(_sparks, s => s with { At = s.At + s.Velocity, Velocity = s.Velocity * SparkSlowdown, Age = s.Age + 1 },
             s => s.Age >= s.Life);
         Update(_wisps, w => w with { Age = w.Age + 1 }, w => w.Age >= Wisp.Life);
@@ -69,6 +84,14 @@ internal sealed class ImpactEffects
 
     public void Draw(CanvasItem canvas, ArenaCamera camera)
     {
+        foreach (var cloud in _clouds)
+        {
+            var age = cloud.Age / (float)cloud.Life;
+            canvas.DrawCircle(
+                camera.ToScreen(cloud.At), cloud.Size * (0.7f + age) * camera.Zoom, new Color(new Color("dfe6d2"), 0.5f * (1 - age)),
+                antialiased: true);
+        }
+
         foreach (var blast in _blasts)
         {
             var left = blast.Left / (float)Blast.FullLife;
@@ -121,6 +144,8 @@ internal sealed class ImpactEffects
     }
 
     private readonly record struct Spark(Vector2 At, Vector2 Velocity, float Size, int Life, Color Color, int Age = 0);
+
+    private readonly record struct Cloud(Vector2 At, Vector2 Velocity, float Size, int Life, int Age = 0);
 
     private readonly record struct Wisp(Vector2 At, float Turn, int Age = 0)
     {

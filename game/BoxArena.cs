@@ -32,6 +32,8 @@ public sealed partial class BoxArena : Node2D
     private static readonly Color AttackEdge = new("ff5b52");
     private static readonly Color Coffee = new("5b3219");
     private static readonly Color CoffeeFoam = new("a9713f");
+    private static readonly Color Moss = new("6d9a4e");
+    private static readonly Color DarkMoss = new("466b36");
 
     private readonly ArenaCamera _camera = new();
     private readonly ImpactEffects _effects = new();
@@ -74,10 +76,13 @@ public sealed partial class BoxArena : Node2D
                 && ToUnits(fighter.Vel).Length() < SmokeSpeed
                 && FighterSprites.For(seats[player].Character).SmokeOf(fighter, state.Tick) is { } smoke)
                 _effects.AddSmoke(_lastFeet[player] + smoke);
+            if (fighter is { Active: true, FreezeTicks: 0 } && Moves.Of(fighter) is { Smack: not null } rip
+                && fighter.AttackTicks == rip.Hits[0].From)
+                _effects.AddCloud(_lastFeet[player] + new Vector2(0, 42));
             if (!fighter.Active || state.Tick % 2 != 0)
                 continue;
 
-            if (fighter.AttackTicks > 0 && fighter.Move is MoveId.SideSpecial or MoveId.UpSpecial)
+            if (fighter.AttackTicks > 0 && fighter.Move is MoveId.SideSpecial or MoveId.UpSpecial && Moves.Of(fighter).Vine is null)
                 _effects.AddDust(Middle(_lastFeet[player]), -ToUnits(fighter.Vel) * 0.2f, 14);
             else if (fighter is { HitstunTicks: > 0, FreezeTicks: 0 } or { Motion: Motion.AirDodge })
                 _effects.AddDust(Middle(_lastFeet[player]), Vector2.Zero, 16);
@@ -87,7 +92,7 @@ public sealed partial class BoxArena : Node2D
 
         foreach (ref readonly var shot in state.Shots.AsSpan())
         {
-            if (shot.Spilled && state.Tick % 9 == 0)
+            if (shot.Spilled && Moves.Of(shot).Puddle!.Damage > 0 && state.Tick % 9 == 0)
             {
                 // Steam rises from one place after another.
                 var across = (state.Tick / 9 * 5 % 8 / 7f - 0.5f) * Moves.Of(shot).Puddle!.Width * 0.8f;
@@ -142,7 +147,7 @@ public sealed partial class BoxArena : Node2D
                 foreach (ref readonly var shot in state.Shots.AsSpan(matchEvent.Player * Shots.PerPlayer, Shots.PerPlayer))
                 {
                     if (shot.Spilled)
-                        _effects.AddSplash(ToUnits(shot.Pos), Coffee);
+                        _effects.AddSplash(ToUnits(shot.Pos), Moves.Of(shot).Puddle!.Damage > 0 ? Coffee : Moss);
                 }
 
                 break;
@@ -200,7 +205,11 @@ public sealed partial class BoxArena : Node2D
         }
 
         for (var player = 0; player < _state.PlayerCount; player++)
+        {
             DrawGeyser(_state.Fighters[player]);
+            DrawVine(_state.Fighters[player]);
+        }
+
         for (var i = 0; i < _state.PlayerCount * Shots.PerPlayer; i++)
             DrawShot(_state.Shots[i], ColorOf(Shots.OwnerOf(i)));
 
@@ -322,7 +331,7 @@ public sealed partial class BoxArena : Node2D
         var move = Moves.Of(fighter);
         foreach (var hit in move.Hits)
         {
-            if (!IsOnGeyser(fighter))
+            if (!IsOnGeyser(fighter) && move.Vine is null && move.Smack is null)
                 DrawSwoosh(fighter, hit);
             DrawHitArea(fighter, hit);
         }
@@ -343,7 +352,14 @@ public sealed partial class BoxArena : Node2D
         {
             size = new Vector2(data.Puddle!.Width, Shots.PuddleHeight);
             at = ToUnits(shot.Pos) + new Vector2(0, size.Y / 2);
-            DrawPuddle(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
+            if (data.Puddle.Damage > 0)
+                DrawPuddle(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
+            else
+                DrawMoss(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
+        }
+        else if (shot.Kind == FighterKind.Moss)
+        {
+            DrawClump(at, size, shot.Ticks * -0.1f * shot.Facing, color);
         }
         else if (data.Puddle is not null)
         {
@@ -383,6 +399,126 @@ public sealed partial class BoxArena : Node2D
         DrawBlob(at + new Vector2(0, 1), new Vector2(width - 1, 8), 0, 2.4f, Coffee);
         DrawBlob(at + new Vector2(-width * 0.17f, 2.4f), new Vector2(width * 0.34f * wobble, 2.6f), 0, 2, CoffeeFoam);
         DrawBlob(at + new Vector2(width * 0.22f, 2), new Vector2(width * 0.12f / wobble, 2), 0, 2, CoffeeFoam);
+    }
+
+    /// <summary>A flying clump of moss with a flower in the colour of whoever threw it.</summary>
+    private void DrawClump(Vector2 at, Vector2 size, float turn, Color color)
+    {
+        foreach (var (grow, part) in new[] { (8f, Look.Paper), (4f, Look.Soot), (0f, Moss) })
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                var offset = Vector2.FromAngle(turn + i * Mathf.Tau / 5) * size * 0.27f;
+                DrawBlob(at + offset, size * 0.55f + new Vector2(grow, grow), 0, 2, part);
+            }
+        }
+
+        DrawBlob(at, size * 0.5f, 0, 2, DarkMoss);
+        DrawBlob(at, new Vector2(7, 7), 0, 2, color);
+        DrawBlob(at, new Vector2(3, 3), 0, 2, Look.Paper);
+    }
+
+    /// <summary>A bumpy carpet that grows quickly and withers at the end, with flowers that tell whose it is.</summary>
+    private void DrawMoss(Vector2 at, float width, int ticks, int life, Color color)
+    {
+        const int bumps = 9;
+        width *= Math.Min(1, 0.25f + ticks / 14f);
+        var height = Math.Min(1, ticks / 10f) * Math.Min(1, (life - ticks + 4) / 40f);
+        foreach (var (grow, part) in new[] { (7f, Look.Paper), (3.5f, Look.Soot), (0f, Moss) })
+        {
+            for (var i = 0; i < bumps; i++)
+            {
+                var x = (i / (bumps - 1f) - 0.5f) * (width - 16);
+                var bump = (9 + 4 * ((i * 5) % 3)) * height;
+                DrawBlob(at + new Vector2(x, 1), new Vector2(21 + grow, bump + grow), 0, 2.2f, part);
+            }
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            var x = (i / 3f - 0.5f) * (width - 30);
+            DrawBlob(at + new Vector2(x + 5, 1.5f), new Vector2(9, 4 * height), 0, 2, DarkMoss);
+            if (i == 1)
+                continue;
+            var sway = Mathf.Sin(ticks * 0.06f + i) * 1.2f;
+            var top = at + new Vector2(x + sway, 11 * height);
+            _overlay.DrawLine(_camera.ToScreen(at + new Vector2(x, 2)), _camera.ToScreen(top), DarkMoss, 2 * _camera.Zoom);
+            DrawBlob(top, new Vector2(8, 8) * height, 0, 2, Look.Soot);
+            DrawBlob(top, new Vector2(6, 6) * height, 0, 2, color);
+        }
+    }
+
+    /// <summary>The vine shoots out, and then goes back or holds on to the ledge.</summary>
+    private void DrawVine(in BoxFighter fighter)
+    {
+        if (!fighter.Active || fighter.AttackTicks == 0 || Moves.Of(fighter) is not { Vine: { } vine } move)
+            return;
+
+        var feet = ToUnits(fighter.Pos);
+        var hand = feet + new Vector2(fighter.Facing * 22, 57);
+        Vector2 tip;
+        if (Combat.IsReeling(fighter))
+        {
+            tip = new Vector2(Math.Sign(feet.X) * BoxRules.FloorHalfWidth, -2);
+        }
+        else
+        {
+            const int growTicks = 3;
+            const int backTicks = 6;
+            var furthest = move.Hits[^1];
+            var part = Math.Min(
+                (fighter.AttackTicks - vine.From + 1) / (float)growTicks, 1 - (fighter.AttackTicks - vine.To) / (float)backTicks);
+            if (part <= 0)
+                return;
+            var end = feet + new Vector2(
+                fighter.Facing * (furthest.X + furthest.Width * 0.85f), furthest.Y + furthest.Height * 0.85f);
+            tip = hand.Lerp(end, Math.Min(1, part));
+        }
+
+        const int pieces = 16;
+        var side = (tip - hand).Normalized().Orthogonal();
+        var line = new Vector2[pieces + 1];
+        for (var i = 0; i <= pieces; i++)
+        {
+            var along = i / (float)pieces;
+            var wave = Mathf.Sin(along * 9 + _state!.Tick * 0.5f) * 5 * Mathf.Sin(along * Mathf.Pi);
+            line[i] = hand.Lerp(tip, along) + side * wave;
+        }
+
+        Vector2[] shown = [.. line.Select(_camera.ToScreen)];
+        _overlay.DrawPolyline(shown, Look.Paper, 10 * _camera.Zoom, true);
+        _overlay.DrawPolyline(shown, Look.Soot, 7.5f * _camera.Zoom, true);
+        _overlay.DrawPolyline(shown, DarkMoss, 5 * _camera.Zoom, true);
+        for (var i = 2; i < pieces; i += 3)
+        {
+            var leaf = line[i] + side * (i % 2 == 0 ? 5 : -5);
+            DrawBlob(leaf, new Vector2(13, 8), side.Angle(), 2, Look.Soot);
+            DrawBlob(leaf, new Vector2(10, 5.5f), side.Angle(), 2, Moss);
+        }
+
+        DrawBlob(tip, new Vector2(13, 13), 0, 2, Look.Soot);
+        DrawBlob(tip, new Vector2(10, 10), 0, 2, Moss);
+    }
+
+    /// <summary>What a smack just healed, and then how far the bowl is from being ready again.</summary>
+    private void DrawRepacking(in BoxFighter fighter, Vector2 at)
+    {
+        const int shownTicks = 50;
+        if (fighter.RepackTicks == 0 || Moves.Get(MoveId.DownSpecial, fighter.Kind).Smack is not { } smack)
+            return;
+
+        var since = smack.Cooldown - fighter.RepackTicks;
+        if (since < shownTicks)
+        {
+            var green = new Color(new Color("9be36b"), Math.Min(1, (shownTicks - since) / 15f));
+            DrawTagLine($"-{smack.Heal}%", at + new Vector2(0, -32 - since * 0.5f), TagFontSize + 6, green);
+            return;
+        }
+
+        var middle = at + new Vector2(0, -37);
+        _overlay.DrawCircle(middle, 6.5f, Look.Soot, antialiased: true);
+        _overlay.DrawArc(
+            middle, 4.5f, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * since / smack.Cooldown, 20, new Color("9be36b"), 2.5f, true);
     }
 
     /// <summary>A paper cup with a lid, and a band in the colour of whoever threw it.</summary>
@@ -573,6 +709,7 @@ public sealed partial class BoxArena : Node2D
         _overlay.DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
 
         DrawTagLine(name, head + new Vector2(0, -12), TagFontSize, Colors.White);
+        DrawRepacking(fighter, head);
     }
 
     private void DrawTagLine(string text, Vector2 baselineCentre, int size, Color color)

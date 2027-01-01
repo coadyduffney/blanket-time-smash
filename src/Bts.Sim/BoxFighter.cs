@@ -88,6 +88,9 @@ public struct BoxFighter
     /// <summary>When this fighter lost their last life or left.</summary>
     public int OutTick;
 
+    /// <summary>Ticks until a <see cref="Smack"/> can heal again.</summary>
+    public int RepackTicks;
+
     /// <summary>Ticks during which nothing can hit this fighter, after coming back.</summary>
     public int SafeTicks;
 

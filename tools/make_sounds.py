@@ -197,6 +197,20 @@ def splash(rng, v):
     return finish(out, 1.6, 0.6)
 
 
+def bong(rng, v):
+    """Bubbles, and then a cough at the tick at which the move pushes people away."""
+    out = silence(1.35)
+    at = 0.2
+    while at < 0.58:
+        pitch = rng.uniform(130, 260)
+        add_sweep(out, pitch, pitch * 2.1, 0.022, 0.9, 0.03, at=at, attack=0.004)
+        at += rng.uniform(0.022, 0.045)
+    for at, strength in ((0.76, 1), (0.97, 0.7), (1.13, 0.45)):
+        add_noise(out, rng, 350, 2200, 3.2 * strength, lambda t: min(1, t / 0.01) * math.exp(-t / 0.05), at=at)
+        add_sweep(out, 210, 110, 0.05, 1.1 * strength, 0.05, at=at, attack=0.008)
+    return finish(out, 1.8, 0.6)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -223,7 +237,7 @@ def menu_choose(rng, v):
 
 SOUNDS = {
     swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, alarm: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
+    land: 2, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1, finish_bell: 1, menu_move: 1, menu_choose: 1,
 }
 
 

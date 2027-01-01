@@ -109,6 +109,7 @@ public static class Movement
 
         fighter.MotionTicks++;
         if (fighter.SafeTicks > 0) fighter.SafeTicks--;
+        if (fighter.RepackTicks > 0) fighter.RepackTicks--;
         if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
         Combat.Advance(ref fighter);
         if (fighter.Motion is not (Motion.Shield or Motion.Broken))
@@ -277,12 +278,51 @@ public static class Movement
             fighter.Vel = new FixVec2(default, Fix.FromInt(-Moves.Of(fighter).Slam!.Speed));
             return true;
         }
+        if (Combat.IsReeling(fighter))
+        {
+            Reel(ref fighter);
+            return true;
+        }
         if (RushOf(fighter) is not { } rush) return false;
 
         fighter.Vel = new FixVec2(Fix.FromInt(fighter.Facing * rush.X), Fix.FromInt(rush.Y));
         fighter.FastFalling = false;
         if (fighter.Grounded && rush.Y > 0) LeaveGround(ref fighter);
         return true;
+    }
+
+    /// <summary>Whether the vine of a fighter in the air outside the stage can take hold of the edge right now.</summary>
+    internal static bool IsLedgeWithin(in BoxFighter fighter, Vine vine)
+    {
+        Fix beside = Fix.Abs(fighter.Pos.X) - FloorEdge;
+        return !fighter.Grounded && fighter.AttackTicks >= vine.From && fighter.AttackTicks <= vine.To
+            && fighter.Facing == -Side(fighter)
+            && beside > default(Fix) && beside <= Fix.FromInt(vine.Reach)
+            && fighter.Pos.Y <= default(Fix) && fighter.Pos.Y >= Fix.FromInt(-vine.Up);
+    }
+
+    /// <summary>Pulls a fighter straight to where they can grab the ledge. They let go of the vine there.</summary>
+    private static void Reel(ref BoxFighter fighter)
+    {
+        int speed = Moves.Of(fighter).Vine!.Speed;
+        Fix x = FloorEdge + HalfWidth(fighter);
+        var goal = new FixVec2(Side(fighter) < 0 ? -x : x, Fix.FromInt(-MovementRules.HangDepth));
+        Fix across = goal.X - fighter.Pos.X, up = goal.Y - fighter.Pos.Y;
+        int wholeAcross = across.ToIntFloor(), wholeUp = up.ToIntFloor();
+        int length = SquareRoot(wholeAcross * wholeAcross + wholeUp * wholeUp);
+        fighter.FastFalling = false;
+        if (length > speed)
+        {
+            fighter.Vel = new FixVec2(
+                across * Fix.Ratio(speed, length), up * Fix.Ratio(speed, length));
+            return;
+        }
+
+        Combat.Stop(ref fighter);
+        fighter.Pos = goal;
+        fighter.Vel = default;
+        fighter.LedgeCooldown = 0;
+        SetMotion(ref fighter, Motion.Helpless);
     }
 
     private static Rush? RushOf(in BoxFighter fighter)
@@ -579,7 +619,7 @@ public static class Movement
     private static void Move(MatchState state, int slot)
     {
         ref BoxFighter fighter = ref state.Fighters[slot];
-        bool isGliding = fighter.HitstunTicks == 0 && (RushOf(fighter) is not null || Combat.IsSlamming(fighter))
+        bool isGliding = fighter.HitstunTicks == 0 && (RushOf(fighter) is not null || Combat.IsSlamming(fighter) || Combat.IsReeling(fighter))
             || fighter.Motion == Motion.AirDodge && fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks;
         if (!fighter.Grounded && !isGliding)
         {
@@ -593,7 +633,10 @@ public static class Movement
         }
 
         FixVec2 old = fighter.Pos;
-        fighter.Pos += fighter.Vel;
+        FixVec2 way = fighter.Vel;
+        if (fighter.Grounded && fighter.HitstunTicks == 0)
+            way = way with { X = way.X * Fix.Ratio(100 - Shots.SlowFor(state, slot), 100) };
+        fighter.Pos += way;
         if (fighter.Grounded)
         {
             StayOnSurface(ref fighter, old);

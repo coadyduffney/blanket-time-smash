@@ -71,11 +71,13 @@ public sealed record ShotData(
 public sealed record Burst(int Ticks, int Width, int Height);
 
 /// <summary>
-/// What is left on the ground where something spills. It burns everyone who stands in it, apart from its owner.
+/// What is left on the ground where something spills. It burns or slows everyone who stands in it, apart from its owner.
 /// </summary>
 /// <param name="Every">Ticks until it can burn the same fighter again.</param>
+/// <param name="Damage">Of each burn, or 0 if it does not burn.</param>
 /// <param name="Hop">The speed at which a burn makes them jump.</param>
-public sealed record Puddle(int Life, int Width, int Every, int Damage, int Hop);
+/// <param name="Slow">How much of their speed on the ground it takes away, in percent.</param>
+public sealed record Puddle(int Life, int Width, int Every, int Damage, int Hop, int Slow);
 
 /// <summary>
 /// A run that cannot be stopped. On the ground, the move waits at the tick From until it hits someone, and then goes
@@ -85,6 +87,18 @@ public sealed record Charge(int From, int Stop);
 
 /// <summary>The move waits at the tick From while the button is held, and heals 1% every so many ticks.</summary>
 public sealed record Rest(int From, int Every);
+
+/// <summary>Heals at a tick of the move, unless it did so too recently.</summary>
+public sealed record Smack(int At, int Heal, int Cooldown);
+
+/// <summary>
+/// Takes hold of the ledge ahead if it is within reach during some ticks of the move, and pulls a fighter who is in
+/// the air outside the stage to it.
+/// </summary>
+/// <param name="Reach">How far beside the edge they can be.</param>
+/// <param name="Up">How far below it they can be.</param>
+/// <param name="Pull">The tick at which the move waits while it pulls them.</param>
+public sealed record Vine(int From, int To, int Reach, int Up, int Speed, int Pull);
 
 /// <summary>
 /// A drop that lasts as long as it has to. The move waits at the tick From, falling, and goes on at the tick Land
@@ -107,6 +121,8 @@ public sealed record Move(
 
     /// <summary>A move with this only works on the ground.</summary>
     public Rest? Rest { get; init; }
+    public Smack? Smack { get; init; }
+    public Vine? Vine { get; init; }
 
     /// <summary>Whoever is in the air at the end can do nothing but drift until they land.</summary>
     public bool IsHelpless { get; init; }
@@ -121,7 +137,7 @@ public static class Moves
     public static readonly Move[] Base = Load("base-moves.json", null);
 
     /// <summary>The moves of every character, in the order of <see cref="FighterKind"/>.</summary>
-    private static readonly Move[][] All = [Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base)];
+    private static readonly Move[][] All = [Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base), Load("moss-moves.json", Base)];
 
     public static Move Get(MoveId id, FighterKind kind = FighterKind.John) => All[(int)kind][(int)id];
 
@@ -234,7 +250,7 @@ public static class Moves
     /// <summary>A special is made of any of the pieces that a <see cref="Move"/> can have, apart from grabs.</summary>
     private static Move ReadSpecial(JsonElement data, string place)
     {
-        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest"]);
+        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
         HitArea[] hits = data.TryGetProperty("hits", out _) ? ReadList(data, place, "hits", ticks, ReadHit) : [];
@@ -254,6 +270,10 @@ public static class Moves
                 ? ReadCharge(chargeData, $"{place}: charge", ticks)
                 : null,
             Rest = rest,
+            Smack = data.TryGetProperty("smack", out JsonElement smackData)
+                ? ReadSmack(smackData, $"{place}: smack", ticks)
+                : null,
+            Vine = data.TryGetProperty("vine", out JsonElement vineData) ? ReadVine(vineData, $"{place}: vine", ticks) : null,
             IsHelpless = data.TryGetProperty("helpless", out _) && Number(data, place, "helpless", 0, 1) == 1,
         };
     }
@@ -298,6 +318,39 @@ public static class Moves
         return new Rest(Number(data, place, "from", 1, ticks), Number(data, place, "every", 1, MaxLength));
     }
 
+    private static Smack ReadSmack(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["at", "heal", "cooldown"], []);
+        return new Smack(
+            Number(data, place, "at", 1, ticks), Number(data, place, "heal", 1, 100),
+            Number(data, place, "cooldown", 0, 3600));
+    }
+
+    private static Vine ReadVine(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["from", "to", "reach", "up", "speed", "pull"], []);
+        int from = Number(data, place, "from", 1, ticks);
+        return new Vine(
+            from, Number(data, place, "to", from, ticks), Number(data, place, "reach", 1, MaxLength),
+            Number(data, place, "up", 1, MaxLength), Number(data, place, "speed", 1, 50),
+            Number(data, place, "pull", 1, ticks));
+    }
+
+    private static Puddle ReadPuddle(JsonElement data, string place)
+    {
+        CheckNames(data, place, ["life", "width"], ["every", "damage", "hop", "slow"]);
+        bool burns = data.TryGetProperty("damage", out _);
+        if (burns) CheckNames(data, place, ["life", "width", "every", "damage", "hop"], ["slow"]);
+        else CheckNames(data, place, ["life", "width", "slow"], []);
+        return new Puddle(
+            Number(data, place, "life", 1, MaxLength),
+            Number(data, place, "width", 1, 2 * Stage.Surfaces.Min(surface => surface.HalfWidth)),
+            burns ? Number(data, place, "every", 1, MaxLength) : 1,
+            burns ? Number(data, place, "damage", 1, 100) : 0,
+            burns ? Number(data, place, "hop", 1, 50) : 0,
+            data.TryGetProperty("slow", out _) ? Number(data, place, "slow", 1, 99) : 0);
+    }
+
     private static ShotData ReadShot(JsonElement data, string place, int ticks)
     {
         CheckNames(
@@ -320,13 +373,7 @@ public static class Moves
         {
             if (bounce > 0 || burst is not null)
                 throw new FormatException($"{place}: what spills cannot bounce or burst.");
-            string puddlePlace = $"{place}: puddle";
-            CheckNames(puddleData, puddlePlace, ["life", "width", "every", "damage", "hop"], []);
-            puddle = new Puddle(
-                Number(puddleData, puddlePlace, "life", 1, MaxLength),
-                Number(puddleData, puddlePlace, "width", 1, 2 * Stage.Surfaces.Min(surface => surface.HalfWidth)),
-                Number(puddleData, puddlePlace, "every", 1, MaxLength),
-                Number(puddleData, puddlePlace, "damage", 1, 100), Number(puddleData, puddlePlace, "hop", 1, 50));
+            puddle = ReadPuddle(puddleData, $"{place}: puddle");
         }
         return new ShotData(
             Number(data, place, "at", 1, ticks),

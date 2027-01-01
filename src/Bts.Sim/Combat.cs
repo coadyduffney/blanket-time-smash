@@ -80,6 +80,11 @@ public static class Combat
         fighter.Grounded && fighter.HitMask == 0 && Moves.Of(fighter).Charge is { } charge
         && fighter.AttackTicks == charge.From;
 
+    /// <summary>Whether a vine is pulling the fighter to a ledge.</summary>
+    public static bool IsReeling(in BoxFighter fighter) =>
+        fighter.ChargeTicks > 0 && !fighter.Grounded && Moves.Of(fighter).Vine is { } vine
+        && fighter.AttackTicks == vine.Pull;
+
     /// <summary>Whether the fighter sits and heals.</summary>
     public static bool IsResting(in BoxFighter fighter) =>
         fighter.Grounded && fighter.SpecialHeld && Moves.Of(fighter).Rest is { } rest && fighter.AttackTicks == rest.From;
@@ -87,7 +92,7 @@ public static class Combat
     /// <summary>Moves the attack on by a tick, unless it is being charged or waits for something.</summary>
     internal static void Advance(ref BoxFighter fighter)
     {
-        if (fighter.AttackTicks == 0 || IsSlamming(fighter) || IsCharging(fighter)) return;
+        if (fighter.AttackTicks == 0 || IsSlamming(fighter) || IsCharging(fighter) || IsReeling(fighter)) return;
 
         Move move = Moves.Of(fighter);
         if (IsResting(fighter))
@@ -108,7 +113,20 @@ public static class Combat
             return;
         }
 
-        if (++fighter.AttackTicks <= move.Ticks) return;
+        if (move.Vine is { } vine && Movement.IsLedgeWithin(fighter, vine))
+        {
+            fighter.AttackTicks = vine.Pull;
+            fighter.ChargeTicks = 1;
+            return;
+        }
+
+        fighter.AttackTicks++;
+        if (move.Smack is { } smack && fighter.AttackTicks == smack.At && fighter.RepackTicks == 0)
+        {
+            fighter.Damage = Math.Max(0, fighter.Damage - smack.Heal);
+            fighter.RepackTicks = smack.Cooldown;
+        }
+        if (fighter.AttackTicks <= move.Ticks) return;
         Stop(ref fighter);
         if (move.IsHelpless && !fighter.Grounded) Movement.SetMotion(ref fighter, Motion.Helpless);
     }
@@ -235,7 +253,7 @@ public static class Combat
         for (int i = 0; i < state.PlayerCount * Shots.PerPlayer; i++)
         {
             ref Shot shot = ref state.Shots[i];
-            if (shot.Move == MoveId.None) continue;
+            if (shot.Move == MoveId.None || shot.Spilled && Moves.Of(shot).Puddle!.Damage == 0) continue;
 
             int owner = Shots.OwnerOf(i);
             ShotData data = Moves.Of(shot);

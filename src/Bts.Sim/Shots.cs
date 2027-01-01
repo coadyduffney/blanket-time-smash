@@ -47,6 +47,20 @@ public static class Shots
         return false;
     }
 
+    /// <summary>How much the puddles of others slow a player on the ground, in percent. Only the worst one counts.</summary>
+    internal static int SlowFor(MatchState state, int player)
+    {
+        int slow = 0;
+        for (int i = 0; i < state.PlayerCount * PerPlayer; i++)
+        {
+            ref readonly Shot shot = ref state.Shots[i];
+            if (!shot.Spilled || OwnerOf(i) == player) continue;
+            int percent = Moves.Of(shot).Puddle!.Slow;
+            if (percent > slow && Touches(shot, state.Fighters[player], out _)) slow = percent;
+        }
+        return slow;
+    }
+
     /// <summary>Whether it is going off right now.</summary>
     public static bool IsBursting(in Shot shot) =>
         shot.Move != MoveId.None && Moves.Of(shot) is { Burst: not null } data && shot.Ticks > data.Life;

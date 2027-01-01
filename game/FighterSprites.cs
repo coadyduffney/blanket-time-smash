@@ -6,7 +6,10 @@ namespace Bts.Game;
 /// <summary>The rendered pictures of a fighter. tools/render_sprites.py makes them.</summary>
 internal sealed class FighterSprites
 {
-    /// <summary>Puts the player's colour where the picture is green. Alpha says how much white to leave out.</summary>
+    /// <summary>
+    /// Puts the player's colour where the picture is pure green, and leaves dull greens as they are. Alpha says how
+    /// much white to leave out.
+    /// </summary>
     private const string TintShader = """
         shader_type canvas_item;
         varying vec4 tint;
@@ -16,6 +19,7 @@ internal sealed class FighterSprites
         void fragment() {
             vec4 pixel = texture(TEXTURE, UV);
             float green = max(0.0, pixel.g - max(pixel.r, pixel.b));
+            green *= smoothstep(0.29, 0.42, green / max(pixel.g, 0.0001));
             vec3 tinted = vec3(pixel.r, pixel.g - green, pixel.b) + green * tint.rgb;
             COLOR = vec4(mix(vec3(1.0), tinted, tint.a), pixel.a);
         }

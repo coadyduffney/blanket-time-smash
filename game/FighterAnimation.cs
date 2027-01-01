@@ -30,6 +30,9 @@ internal static class FighterAnimation
 {
     private const int HurtTicks = 12;
 
+    /// <summary>Moss Guy lies down if he is left alone for this long.</summary>
+    private const int LoungeAfter = 480;
+
     /// <summary>Who is launched faster than this tumbles.</summary>
     private const int TumblePower = 14;
 
@@ -72,6 +75,9 @@ internal static class FighterAnimation
         var ticks = fighter.MotionTicks;
         return fighter.Motion switch
         {
+            Motion.Stand when fighter.Kind == FighterKind.Moss && ticks >= LoungeAfter => ticks < LoungeAfter + 20
+                ? ("lieDown", ticks - LoungeAfter)
+                : ("lounge", ticks - LoungeAfter - 20),
             Motion.Stand or Motion.Return => ("idle", ticks),
             Motion.Walk => ("walk", ticks),
             Motion.Dash => ("dash", ticks),

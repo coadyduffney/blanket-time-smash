@@ -252,7 +252,7 @@ public class SimulationTests
             (ref BoxFighter f) => f.SpecialBuffer++,
             (ref BoxFighter f) => f.AirSpecials++,
             (ref BoxFighter f) => f.BurstTick++,
-            (ref BoxFighter f) => f.Kind++,
+            (ref BoxFighter f) => f.Kind++, (ref BoxFighter f) => f.RepackTicks++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);

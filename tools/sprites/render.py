@@ -53,7 +53,8 @@ def pose_at(keys, tick):
 
 
 def apply(armature, p, grounded, rolling):
-    """A pose can also have squash, the part of the height to lose, and stretch, units to add to the R and L arm."""
+    """A pose can also have squash, the part of the height to lose, stretch, units to add to the R and L arm, and ears,
+    how far to raise them in degrees."""
     angles = {"hips": (p["hips"], 0, 0), "chest": (p["chest"], 0, p["twist"]),
               "head": (p["head"], 0, HEAD_TURN - p["twist"] * 0.8 + p["look"])}
     for side, arm, leg in zip("RL", p["arms"], p["legs"]):
@@ -63,6 +64,8 @@ def apply(armature, p, grounded, rolling):
         angles[f"thigh.{side}"] = (leg[0] + p["hips"], leg[2], 0)
         angles[f"shin.{side}"] = (-leg[1], 0, 0)
         angles[f"foot.{side}"] = (leg[1] - leg[0] + p["toes"], 0, 0)
+    for side in "RL":
+        angles[f"ear.{side}"] = (0, p.get("ears", 0), 0)
     rig.pose(armature, angles, dict(zip(("forearm.R", "forearm.L"), p.get("stretch", (0, 0)))))
     bpy.context.view_layer.update()
     lift = p["up"] - (rig.lowest_foot(armature) if grounded else 0)
@@ -157,9 +160,9 @@ def active_ticks(move):
     return [[at, at]]
 
 
-def render_picture(armature, scene, p, view, pixels, path):
+def render_picture(armature, scene, p, view, pixels, path, rolling=False):
     """A square picture of one pose. The view is its middle and its size, in units."""
-    apply(armature, p, True, False)
+    apply(armature, p, True, rolling)
     centre_x, centre_z, size = view
     scene.camera.location = (centre_x, -300, centre_z)
     scene.camera.data.ortho_scale = size
@@ -319,11 +322,11 @@ def main():
     save(sheet, target / "sheet.png")
     (target / "frames.json").write_text(
         json.dumps({"pixelsPerUnit": PIXELS_PER_UNIT, "animations": frames}, separators=(",", ":")), "utf-8", newline="\n")
-    show_props([])
+    show_props(getattr(module, "PORTRAIT_PROPS", []))
     render_picture(armature, scene, module.PORTRAIT, module.PORTRAIT_VIEW, 256, target / "portrait.png")
     winner = target / "winner.png"
     show_props(getattr(module, "WINNER_PROPS", []))
-    render_picture(armature, scene, module.WINNER, module.WINNER_VIEW, 720, winner)
+    render_picture(armature, scene, module.WINNER, module.WINNER_VIEW, 720, winner, getattr(module, "WINNER_ROLLING", False))
     save(trim(add_sticker_edge(read_pixels(winner), 7))[0], winner)
 
     # Only for looking at the model. The next render makes a new one.

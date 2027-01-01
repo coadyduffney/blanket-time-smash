@@ -28,7 +28,10 @@ UPRIGHT = {"hips", "chest", "head"}
 
 
 def create_armature(changes=None):
-    """A model with another shape can move bones, and add some of its own: the changes are like BONES, without the parent."""
+    """A model with another shape can move bones, and add some of its own.
+
+    The changes are like BONES, without the parent. A new bone can name one after its start and end.
+    """
     armature = bpy.data.objects.new("Skeleton", bpy.data.armatures.new("Skeleton"))
     bpy.context.collection.objects.link(armature)
     bpy.context.view_layer.objects.active = armature
@@ -41,7 +44,9 @@ def create_armature(changes=None):
             bone.parent = armature.data.edit_bones[parent]
     for name in set(changes or {}) - set(BONES):
         bone = armature.data.edit_bones.new(name)
-        bone.head, bone.tail = changes[name]
+        bone.head, bone.tail, *parent = changes[name]
+        if parent:
+            bone.parent = armature.data.edit_bones[parent[0]]
     bpy.ops.object.mode_set(mode="OBJECT")
     return armature
 

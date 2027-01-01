@@ -23,6 +23,7 @@ internal static class MatchSounds
                 {
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null => "rush",
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Rest is not null => "ledge",
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Smack is not null => "bong",
                     MoveId.SideSpecial or MoveId.UpSpecial => "rush",
                     MoveId.NeutralSpecial or MoveId.DownSpecial => "toss",
                     _ => "swing",
