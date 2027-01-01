@@ -135,7 +135,8 @@ public sealed partial class Main : Node
 
         // The library is with the code in a finished game, and in the repository while developing.
         return new SteamLobbyService(
-            BuildInfo.Compatibility, AppContext.BaseDirectory, ProjectSettings.GlobalizePath("res://../lib/steam"));
+            BuildInfo.Compatibility, AppContext.BaseDirectory,
+            ProjectSettings.GlobalizePath($"res://../lib/steam/{(OperatingSystem.IsWindows() ? "windows" : "linux")}"));
     }
 
     private void UpdateOnline(long nowMs)

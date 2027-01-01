@@ -1,0 +1,34 @@
+BLANKET TIME SMASH - test version
+
+START
+  1. Open Steam and sign in.
+  2. Unpack this whole folder somewhere. Don't start the game from inside the zip.
+  3. Windows: open BlanketTimeSmash.exe.
+     Windows may say it doesn't know this program, because it isn't signed.
+     Choose "More info", then "Run anyway".
+     Linux: run ./BlanketTimeSmash.x86_64
+     On Linux, Steam must be the normal version. The Flatpak and Snap versions of Steam
+     are shut off from other programs, so the game can't reach them.
+
+PLAY TOGETHER
+  One of you chooses Host and sends the others the 5-character code.
+  The others type it in next to Join.
+  Pick a fighter, press Ready, and the host starts the match.
+  Everyone needs the same version of the game. Windows and Linux can play together.
+  Steam will show that you're playing "Spacewar". That's normal for a test game.
+
+CONTROLS
+                    Keyboard           Controller (Xbox names)
+  Move              WASD or arrows     Left stick
+  Walk              hold Ctrl          tilt the stick gently
+  Jump              Space              A or Y
+  Attack            J                  X
+  Smash             K                  Right stick
+  Special           U                  B
+  Shield, dodge     L or Shift         Triggers or left bumper
+  Grab              H                  Right bumper
+  Leave             Esc
+  Connection info   F3
+
+IF SOMETHING GOES WRONG
+  Press F3 in the match and send the host a screenshot, with what you were doing.

@@ -6,15 +6,27 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <ImplicitUsings>enable</ImplicitUsings>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- Packaging would otherwise fetch the runtimes for web servers and for Windows forms too. -->
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\src\Bts.Lobby\Bts.Lobby.csproj" />
   </ItemGroup>
 
+  <!-- Godot says what it exports for. Without an export, it is for this PC. -->
+  <PropertyGroup>
+    <SteamFolder>..\lib\steam\windows\</SteamFolder>
+    <SteamLibrary>steam_api64.dll</SteamLibrary>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'linuxbsd' Or ('$(GodotTargetPlatform)' == '' And '$(OS)' != 'Windows_NT')">
+    <SteamFolder>..\lib\steam\linux\</SteamFolder>
+    <SteamLibrary>libsteam_api.so</SteamLibrary>
+  </PropertyGroup>
+
   <ItemGroup>
-    <Reference Include="Steamworks.NET" HintPath="..\lib\steam\Steamworks.NET.dll" />
-    <None Include="..\lib\steam\steam_api64.dll" Link="steam_api64.dll" Visible="false" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="Steamworks.NET" HintPath="$(SteamFolder)Steamworks.NET.dll" />
+    <None Include="$(SteamFolder)$(SteamLibrary)" Link="$(SteamLibrary)" Visible="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

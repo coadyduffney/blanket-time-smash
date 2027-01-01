@@ -287,10 +287,10 @@ internal sealed class SteamLobbyService(string version, params string[] libraryF
     private bool TryStart()
     {
         // Instead of a steam_appid.txt, which would have to be in whatever folder the game is started from.
-        Environment.SetEnvironmentVariable("SteamAppId", AppId);
+        SetAppId();
         if (!_hasResolver)
         {
-            // Godot keeps no note of which folder the game's code came from, so Windows would not look there.
+            // Godot keeps no note of which folder the game's code came from, so the system would not look there.
             NativeLibrary.SetDllImportResolver(typeof(SteamAPI).Assembly, FindLibrary);
             _hasResolver = true;
         }
@@ -318,11 +318,24 @@ internal sealed class SteamLobbyService(string version, params string[] libraryF
         return true;
     }
 
+    private static void SetAppId()
+    {
+        const string name = "SteamAppId";
+        if (OperatingSystem.IsWindows())
+            Environment.SetEnvironmentVariable(name, AppId);
+        else
+            SetNativeVariable(name, AppId, overwrite: 1); // .NET would keep it to itself there.
+    }
+
+    [DllImport("libc", EntryPoint = "setenv")]
+    private static extern int SetNativeVariable(string name, string value, int overwrite);
+
     private IntPtr FindLibrary(string name, Assembly assembly, DllImportSearchPath? searchPath)
     {
+        var file = OperatingSystem.IsWindows() ? $"{name}.dll" : $"lib{name}.so";
         foreach (var folder in libraryFolders)
         {
-            if (NativeLibrary.TryLoad(Path.Combine(folder, name + ".dll"), out var library))
+            if (NativeLibrary.TryLoad(Path.Combine(folder, file), out var library))
                 return library;
         }
 
