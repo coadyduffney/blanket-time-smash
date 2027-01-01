@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1880" height="1160" viewBox="193.5 91.5 893 551">
+<style>@font-face{font-family:Bevan;src:url(../../../game/branding/Bevan-Regular.ttf)}</style>
+<defs>
+<radialGradient id="tube">
+<stop offset="0" stop-color="#eaf6ff" stop-opacity="0.5"/>
+<stop offset="1" stop-color="#eaf6ff" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="cord" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="330">
+<stop offset="0" stop-color="#9aa6b0" stop-opacity="0"/>
+<stop offset="1" stop-color="#9aa6b0"/>
+</linearGradient>
+</defs>
+<rect x="304.5" y="530" width="96" height="100" fill="#8b98a3" stroke="#101416" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" rx="12"/>
+<rect x="314.5" y="540" width="10" height="80" fill="#b9c4cc" rx="5"/>
+<path d="M304.5 563h96M304.5 597h96" fill="none" stroke="#5d6973" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="879.5" y="530" width="96" height="100" fill="#8b98a3" stroke="#101416" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" rx="12"/>
+<rect x="889.5" y="540" width="10" height="80" fill="#b9c4cc" rx="5"/>
+<path d="M879.5 563h96M879.5 597h96" fill="none" stroke="#5d6973" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="592" y="530" width="96" height="100" fill="#8b98a3" stroke="#101416" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" rx="12"/>
+<rect x="602" y="540" width="10" height="80" fill="#b9c4cc" rx="5"/>
+<path d="M592 563h96M592 597h96" fill="none" stroke="#5d6973" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="250.5" y="500" width="779" height="42" fill="#a8713c" stroke="#101416" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" rx="6"/>
+<path d="M258.5 525h763" fill="none" stroke="#7d4f27" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M320.5 512v26" fill="none" stroke="#7d4f27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="334.5" cy="518" r="2.6" fill="#4b3018" />
+<path d="M448.5 512v26" fill="none" stroke="#7d4f27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="462.5" cy="518" r="2.6" fill="#4b3018" />
+<path d="M576.5 512v26" fill="none" stroke="#7d4f27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="590.5" cy="518" r="2.6" fill="#4b3018" />
+<path d="M704.5 512v26" fill="none" stroke="#7d4f27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="718.5" cy="518" r="2.6" fill="#4b3018" />
+<path d="M832.5 512v26" fill="none" stroke="#7d4f27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="846.5" cy="518" r="2.6" fill="#4b3018" />
+<path d="M960.5 512v26" fill="none" stroke="#7d4f27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="974.5" cy="518" r="2.6" fill="#4b3018" />
+<path d="M250.5 501h779" fill="none" stroke="#f4dfae" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="484.2" cy="533" rx="17" ry="3.5" fill="none" stroke="#d9a869" stroke-width="2.5"/>
+<ellipse cx="811.4" cy="533" rx="17" ry="3.5" fill="none" stroke="#d9a869" stroke-width="2.5"/>
+<g opacity=".72">
+<rect x="320.3" y="449.8" width="136" height="46.3" fill="#3f6f86" rx="4"/>
+<rect x="358.3" y="463.6" width="59.8" height="19.4" fill="#f3ecd8" rx="3"/>
+<rect x="320.3" y="449.8" width="136" height="5" fill="#2c4f60" />
+</g>
+<rect x="315.3" y="412.8" width="146" height="38" fill="#c04a2e" stroke="#101416" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" rx="5"/>
+<rect x="353.3" y="423.8" width="69.9" height="19" fill="#f3ecd8" rx="3"/>
+<text x="388.3" y="439.8" text-anchor="middle" font-family="Bevan, serif" font-size="16" fill="#a8341c">24</text>
+<path d="M312.25 410.75h152" fill="none" stroke="#ffe9bd" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="706.5" cy="379.5" rx="176.7" ry="120" fill="url(#tube)" />
+<path d="M594 319.5V60M819 319.5V60" fill="none" stroke="url(#cord)" stroke-width="6" stroke-dasharray="9 5"/>
+<path d="M564 319.5h285l14 24H550z" fill="#5c7a63" stroke="#101416" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="570" y="343.5" width="273" height="10" fill="#f4fbff" rx="5" stroke="#101416" stroke-width="3"/>
+<path d="M564 320.5h285" fill="none" stroke="#e9f3dc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

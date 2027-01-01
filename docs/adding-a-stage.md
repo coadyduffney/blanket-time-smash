@@ -10,7 +10,7 @@ A stage is a floor and some platforms in the rules, and two drawings. Nothing on
    | `background.svg` | 2880 x 1650 | Everything behind the fight. The floor of the stage is 960 pixels from the top, in the middle. |
    | `stage.svg` | 2 per unit, and 60 units wider than the floor at each end | The floor and the platforms. The bottom edge is 150 units below the top of the floor. |
 
-   Keep the background paler than the stage, so that fighters and platforms stand out. The camera shows its edges when fighters are far apart, so draw it to the edges, but keep what matters near the middle.
+   Keep the background paler than the stage, so that fighters and platforms stand out. The camera shows its edges when fighters are far apart, so draw it to the edges, but keep what matters near the middle. Letters need a font that the PC has: The Drive-Thru uses Segoe Script, which comes with Windows.
 3. **Render and import.**
 
    ```powershell

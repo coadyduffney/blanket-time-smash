@@ -6,7 +6,7 @@
 
 A friendslop Super Smash Bros. Melee-style platform fighter.
 
-**Status:** playable test version, 0.1.0, for Windows and Linux. It has four fighters, six stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
+**Status:** playable test version, 0.1.0, for Windows and Linux. It has four fighters, eight stages, practice against bots, and online matches through Steam. A match between two homes has not been tested yet, and neither has Steam on Linux.
 
 ## Play
 
@@ -52,6 +52,8 @@ Whoever hosts picks the stage in the lobby. In practice you pick it yourself.
 | **Sunday Sauce** | One wide lasagna in the middle |
 | **3 AM** | None, just a quilt in the sky |
 | **The Charging Lot** | Five solar roofs over the widest floor, made for 8 players |
+| **The Garage** | A stack of beer cases, and a long shop light hanging above it to the right |
+| **The Pow Shed** | A hay bale and a hanging loft board straight above it, over the smallest floor |
 
 ## Goals
 
@@ -102,7 +104,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, four fighters, six stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, four fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

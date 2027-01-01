@@ -15,6 +15,8 @@ public enum StageId : byte
     Sauce,
     ThreeAm,
     Lot,
+    Garage,
+    PowShed,
 }
 
 /// <summary>
@@ -42,6 +44,8 @@ public sealed class Stage
         {
             ReturnHeight = 425, BoundaryTop = 800,
         },
+        new(410, [new(-265, 95, 80), new(70, 190, 150)]),
+        new(350, [new(0, 100, 70), new(0, 205, 115)]),
     ];
 
     private Stage(int floorHalfWidth, Surface[] platforms)

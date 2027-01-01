@@ -16,7 +16,7 @@ Warnings count as errors. Commit messages start with what kind of change it is: 
 
 - Sounds from downloaded packs, or anything else whose licence forbids sharing it. This repository is public.
 - Photos of people, passwords or keys.
-- Names, characters, art or sounds of Nintendo or other companies. The style is the reference, the content is ours.
+- Names, characters, art or sounds of Nintendo or other companies. The style is the reference, the content is ours. One deliberate exception: the "Tim's" cup on The Drive-Thru.
 
 ## Keep the docs up to date
 

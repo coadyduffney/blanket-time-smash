@@ -32,6 +32,8 @@ internal sealed class StagePictures
         (StageId.Sauce, "sauce", "Sunday Sauce"),
         (StageId.ThreeAm, "three-am", "3 AM"),
         (StageId.Lot, "lot", "The Charging Lot"),
+        (StageId.Garage, "garage", "The Garage"),
+        (StageId.PowShed, "pow-shed", "The Pow Shed"),
     ];
 
     private readonly Stage _stage;

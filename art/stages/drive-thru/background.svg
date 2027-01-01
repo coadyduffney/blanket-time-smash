@@ -167,7 +167,7 @@
 <path d="M597 150h86l-5 46h-76z" fill="#f3ecd8" />
 <path d="M584 94h112v20H584z" fill="#6a3b2c" />
 <path d="M596 82h88l6 14H590z" fill="#7d4936" />
-<text x="640" y="181" text-anchor="middle" font-family="Bevan, serif" font-size="19" fill="#a33224">OPEN</text>
+<text x="640" y="182" text-anchor="middle" font-family="'Segoe Script', cursive" font-weight="700" font-size="24" fill="#c8102e">Tim's</text>
 </g>
 <g transform="translate(110 440)">
 <path d="M0 40q-2-20 18-22l20-20q6-6 16-6h40q10 0 16 7l16 18 18 4q12 3 10 19z" fill="#5f8ca8" />
