@@ -14,9 +14,9 @@ internal sealed partial class ResultsScreen : Control
     private const float LargestRow = 84;
 
     private readonly MatchState _state;
-    private readonly IReadOnlyList<string> _names;
-    private readonly FighterSprites _sprites;
+    private readonly IReadOnlyList<Seat> _seats;
     private readonly bool _canRematch;
+    private readonly string _leaveText;
     private readonly Node2D _pictures = new();
 
     private readonly int[] _winners;
@@ -25,18 +25,18 @@ internal sealed partial class ResultsScreen : Control
     private readonly int[] _listed;
 
     /// <param name="state">The match after its end. It is only read.</param>
-    public ResultsScreen(MatchState state, IReadOnlyList<string> names, FighterSprites sprites, bool canRematch)
+    public ResultsScreen(MatchState state, IReadOnlyList<Seat> seats, bool canRematch, string leaveText)
     {
         _state = state;
-        _names = names;
-        _sprites = sprites;
+        _seats = seats;
         _canRematch = canRematch;
+        _leaveText = leaveText;
         int[] order = [.. Enumerable.Range(0, state.PlayerCount).OrderBy(player => Standings.PlaceOf(state, player))];
         _winners = [.. order.Where(player => Standings.PlaceOf(state, player) == 1)];
         _listed = _winners.Length == 1 ? order[1..] : order;
 
         SetAnchorsPreset(LayoutPreset.FullRect);
-        _pictures.Material = sprites.Material;
+        _pictures.Material = FighterSprites.Material;
         _pictures.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         _pictures.Draw += DrawPictures;
         AddChild(_pictures);
@@ -66,7 +66,7 @@ internal sealed partial class ResultsScreen : Control
 
     private void DrawTitle()
     {
-        var name = _names[_winners[0]];
+        var name = _seats[_winners[0]].Name;
         var title = _winners.Length > 1 ? "It's a draw" : name == "You" ? "You win!" : $"{name} wins!";
         const float room = 600;
         var size = 76;
@@ -82,7 +82,7 @@ internal sealed partial class ResultsScreen : Control
         if (!isDraw)
         {
             DrawString(
-                Look.Plain, new Vector2(-room / 2, 62), HowItWent(_winners[0]), HorizontalAlignment.Center, room, 20,
+                Look.Plain, new Vector2(-room / 2, 62), $"{_seats[_winners[0]].Character.Name} · {HowItWent(_winners[0])}", HorizontalAlignment.Center, room, 20,
                 Look.Cream);
         }
 
@@ -104,14 +104,14 @@ internal sealed partial class ResultsScreen : Control
         var nameSize = height >= 60 ? 21 : 17;
         if (height >= 60)
         {
-            DrawString(Look.PlainBold, new Vector2(left, picture.GetCenter().Y - 4), _names[player], fontSize: nameSize, modulate: Look.Soot);
-            DrawString(Look.Plain, new Vector2(left, picture.GetCenter().Y + 21), HowItWent(player), fontSize: 17, modulate: Look.Soot);
+            DrawString(Look.PlainBold, new Vector2(left, picture.GetCenter().Y - 4), _seats[player].Name, fontSize: nameSize, modulate: Look.Soot);
+            DrawString(Look.Plain, new Vector2(left, picture.GetCenter().Y + 21), $"{_seats[player].Character.Name} · {HowItWent(player)}", fontSize: 17, modulate: Look.Soot);
             return;
         }
 
         // Low rows have space for one line only.
         var baseline = picture.GetCenter().Y + nameSize * 0.36f;
-        DrawString(Look.PlainBold, new Vector2(left, baseline), _names[player], HorizontalAlignment.Left, 200, nameSize, Look.Soot);
+        DrawString(Look.PlainBold, new Vector2(left, baseline), _seats[player].Name, HorizontalAlignment.Left, 200, nameSize, Look.Soot);
         DrawString(Look.Plain, new Vector2(left + 215, baseline), HowItWent(player), fontSize: 16, modulate: Look.Soot);
     }
 
@@ -119,7 +119,7 @@ internal sealed partial class ResultsScreen : Control
     private void DrawPictures()
     {
         for (var row = 0; row < _listed.Length; row++)
-            _pictures.DrawTextureRect(_sprites.Portrait, PictureOf(row), tile: false, Look.PlayerColors[_listed[row]]);
+            DrawPortrait(row, _seats[_listed[row]]);
 
         if (_winners.Length == 1)
         {
@@ -131,12 +131,17 @@ internal sealed partial class ResultsScreen : Control
         DrawWinner(_winners[0], new Vector2(190, 655), 460, facing: 1);
     }
 
+    private void DrawPortrait(int row, Seat seat) =>
+        _pictures.DrawTextureRect(
+            FighterSprites.For(seat.Character).Portrait, PictureOf(row), tile: false, Look.ColorOf(seat.Color));
+
     private void DrawWinner(int player, Vector2 feet, float height, int facing)
     {
-        var size = new Vector2(height * _sprites.Winner.GetWidth() / _sprites.Winner.GetHeight(), height);
+        var picture = FighterSprites.For(_seats[player].Character).Winner;
+        var size = new Vector2(height * picture.GetWidth() / picture.GetHeight(), height);
         _pictures.DrawSetTransform(feet, Mathf.DegToRad(-3 * facing), new Vector2(facing, 1));
         _pictures.DrawTextureRect(
-            _sprites.Winner, new Rect2(-size.X / 2, -size.Y, size), tile: false, Look.PlayerColors[player]);
+            picture, new Rect2(-size.X / 2, -size.Y, size), tile: false, Look.ColorOf(_seats[player].Color));
         _pictures.DrawSetTransform(Vector2.Zero);
     }
 
@@ -161,7 +166,7 @@ internal sealed partial class ResultsScreen : Control
     {
         var items = new HBoxContainer { Position = new Vector2(640, 636) };
         items.AddThemeConstantOverride("separation", 20);
-        var leave = InkButton.ForDark("Back to menu");
+        var leave = InkButton.ForDark(_leaveText);
         leave.Pressed += () => LeaveChosen?.Invoke();
         var first = leave;
         if (_canRematch)

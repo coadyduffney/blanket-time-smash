@@ -48,12 +48,12 @@ public sealed partial class InkButton : BaseButton
     }
 
     /// <summary>A large item for the orange menu.</summary>
-    public static InkButton ForMenu(string text) =>
-        new(text, 54, new Vector2(38, 9), "ink-dab.png", Look.Soot, Colors.White);
+    public static InkButton ForMenu(string text, int fontSize = 54) =>
+        new(text, fontSize, new Vector2(38, 9), "ink-dab.png", Look.Soot, Colors.White);
 
     /// <summary>A smaller item for dark screens.</summary>
-    public static InkButton ForDark(string text) =>
-        new(text, 32, new Vector2(26, 8), "ink-dab-orange.png", Look.Cream, Look.Soot);
+    public static InkButton ForDark(string text, int fontSize = 32) =>
+        new(text, fontSize, new Vector2(26, 8), "ink-dab-orange.png", Look.Cream, Look.Soot);
 
     public override void _Draw()
     {
@@ -71,6 +71,19 @@ public sealed partial class InkButton : BaseButton
         var baseline = _padding.Y + (_fontSize + ascent - descent) / 2;
         DrawString(Look.Shout, new Vector2(_padding.X, baseline), _text, fontSize: _fontSize, modulate: color);
     }
+
+    /// <summary>Lets left and right change something by one step while this is selected.</summary>
+    public void ChangesWith(Action<int> apply) =>
+        GuiInput += input =>
+        {
+            var change = input.IsActionPressed("ui_right", allowEcho: true) ? 1
+                : input.IsActionPressed("ui_left", allowEcho: true) ? -1 : 0;
+            if (change == 0)
+                return;
+
+            apply(change);
+            AcceptEvent();
+        };
 
     /// <summary>Selects this as a screen opens, which is not the player's doing and so makes no sound.</summary>
     public void SelectQuietly()

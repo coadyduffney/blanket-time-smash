@@ -9,12 +9,14 @@ internal static class Look
     public static readonly Color Cream = new("d2c9ad");
     public static readonly Color Paper = new("f3ecd8");
 
-    /// <summary>One for each player, in order.</summary>
-    public static readonly Color[] PlayerColors =
+    private static readonly Color[] PlayerColors =
     [
         new("e8352e"), new("2f7de1"), new("f2c230"), new("3daa5c"),
         new("9b5de0"), new("f08bc0"), new("27b7b7"), new("e9e4d4"),
     ];
+
+    /// <summary>What a player wears who chose this colour.</summary>
+    public static Color ColorOf(int color) => PlayerColors[color];
 
     /// <summary>The display font, for anything that should shout.</summary>
     public static Font Shout { get; } = Load<Font>("Bevan-Regular.ttf");

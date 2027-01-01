@@ -20,19 +20,19 @@ internal sealed class OfflineTest
     private int _steps;
 
     private OfflineTest(
-        uint seed, LoopbackNetwork network, IReadOnlyList<string> names,
+        uint seed, LoopbackNetwork network, IReadOnlyList<Seat> seats,
         Func<int, SessionConfig, Func<MatchState, InputFrame>> createBot)
     {
         _network = network;
-        Config = new SessionConfig(names.Count, You, MatchId: seed, Seed: seed)
+        Config = new SessionConfig(seats.Count, You, MatchId: seed, Seed: seed)
         {
-            Rules = MatchRules.Standard(names.Count),
+            Rules = MatchRules.Standard(seats.Count),
         };
         Transport = network.For(You);
-        Names = names;
+        Seats = seats;
         _bots =
         [
-            .. Enumerable.Range(1, names.Count - 1).Select(bot => (
+            .. Enumerable.Range(1, seats.Count - 1).Select(bot => (
                 new SessionRunner(new RollbackSession(Config with { LocalPlayer = bot }, network.For(bot))),
                 createBot(bot, Config))),
         ];
@@ -41,19 +41,19 @@ internal sealed class OfflineTest
     /// <summary>The place in the match that belongs to this PC.</summary>
     public SessionConfig Config { get; }
     public ITransport Transport { get; }
-    public IReadOnlyList<string> Names { get; }
+    public IReadOnlyList<Seat> Seats { get; }
 
     /// <summary>Plays for this PC until the person at it takes over. Null if they play from the start.</summary>
     public Func<MatchState, InputFrame>? Autopilot { get; private init; }
 
     /// <summary>You against bots that press buttons at random, over a bad connection.</summary>
-    public static OfflineTest WithRandomBots(int botCount, uint seed)
+    public static OfflineTest WithRandomBots(FighterChoice choice, uint seed)
     {
         var networkSeed = unchecked((int)seed);
         return new OfflineTest(
             seed,
-            new LoopbackNetwork(botCount + 1, networkSeed) { OneWayMs = 50, JitterMs = 10, LossPercent = 2 },
-            ["You", .. Enumerable.Range(1, botCount).Select(bot => $"Bot {bot}")],
+            new LoopbackNetwork(choice.BotCount + 1, networkSeed) { OneWayMs = 50, JitterMs = 10, LossPercent = 2 },
+            Seating.WithBots(choice, new Random(networkSeed)),
             (bot, _) =>
             {
                 var input = new BotInput(unchecked(networkSeed + bot));
@@ -66,7 +66,7 @@ internal sealed class OfflineTest
     {
         var botSeed = unchecked((int)seed);
         return new OfflineTest(
-            seed, new LoopbackNetwork(2, botSeed), ["Bot 1", "Bot 2"],
+            seed, new LoopbackNetwork(2, botSeed), [new Seat("Bot 1", Roster.All[0], 0), new Seat("Bot 2", Roster.All[0], 1)],
             (bot, config) => new PerfectBot(bot, config.InputDelay, botSeed).Next)
         {
             Autopilot = new PerfectBot(You, new SessionConfig(2, You, seed, seed).InputDelay, unchecked(botSeed + 1)).Next,

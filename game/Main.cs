@@ -4,16 +4,15 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Switches between the menu and a match, and keeps the match running.</summary>
+/// <summary>Switches between the menu, the select screen and a match, and keeps the match running.</summary>
 public sealed partial class Main : Node
 {
-    private MenuScreen? _menu;
-    private MatchScreen? _match;
+    /// <summary>The screen that is open. There is always exactly one.</summary>
+    private Node? _screen;
     private OfflineTest? _offlineTest;
 
-    /// <summary>Sets up the same kind of match again.</summary>
-    private Func<OfflineTest>? _createOfflineTest;
-    private int _botCount = OfflineTest.MaxBots;
+    /// <summary>Lasts until the game is closed, so that nobody has to choose again for every match.</summary>
+    private FighterChoice _choice = new(Roster.All[0], Color: 0, BotCount: 3);
 
     public override void _Ready()
     {
@@ -24,47 +23,51 @@ public sealed partial class Main : Node
     public override void _PhysicsProcess(double delta)
     {
         var nowMs = _offlineTest?.Update() ?? (long)Time.GetTicksMsec();
-        _match?.Advance(nowMs);
+        (_screen as MatchScreen)?.Advance(nowMs);
     }
 
-    /// <summary>Leaves the menu for a match in which the config's local player is at this PC.</summary>
-    /// <param name="autopilot">Plays for this PC until the person at it takes over, if given.</param>
-    public void StartMatch(
-        SessionConfig config, ITransport transport, IReadOnlyList<string> names,
-        Func<MatchState, InputFrame>? autopilot = null)
+    private void Open(Node screen)
     {
-        _menu?.QueueFree();
-        _menu = null;
-        _match?.QueueFree();
-        _match = new MatchScreen(config, transport, names, autopilot, canRematch: _createOfflineTest is not null);
-        _match.Left += ShowMenu;
-        _match.RematchChosen += () => StartOffline(_createOfflineTest!);
-        AddChild(_match);
-    }
-
-    private void StartOfflineTest(int botCount)
-    {
-        _botCount = botCount;
-        StartOffline(() => OfflineTest.WithRandomBots(botCount, GD.Randi()));
-    }
-
-    private void StartOffline(Func<OfflineTest> create)
-    {
-        _createOfflineTest = create;
-        var test = _offlineTest = create();
-        StartMatch(test.Config, test.Transport, test.Names, test.Autopilot);
+        _screen?.QueueFree();
+        _screen = screen;
+        AddChild(screen);
     }
 
     private void ShowMenu()
     {
-        _match?.QueueFree();
-        _match = null;
         _offlineTest = null;
-        _createOfflineTest = null;
-        _menu = new MenuScreen(_botCount);
-        _menu.OfflineTestChosen += StartOfflineTest;
-        _menu.TwentyXxChosen += () => StartOffline(() => OfflineTest.TwentyXx(GD.Randi()));
-        _menu.QuitChosen += () => GetTree().Quit();
-        AddChild(_menu);
+        var menu = new MenuScreen();
+        menu.OfflineTestChosen += ShowSelect;
+        menu.TwentyXxChosen += () => StartOffline(() => OfflineTest.TwentyXx(GD.Randi()), ShowMenu, "Back to menu");
+        menu.QuitChosen += () => GetTree().Quit();
+        Open(menu);
+    }
+
+    private void ShowSelect()
+    {
+        _offlineTest = null;
+        var select = new SelectScreen(_choice);
+        select.Left += choice =>
+        {
+            _choice = choice;
+            ShowMenu();
+        };
+        select.Chosen += choice =>
+        {
+            _choice = choice;
+            StartOffline(() => OfflineTest.WithRandomBots(choice, GD.Randi()), ShowSelect, "Change fighter");
+        };
+        Open(select);
+    }
+
+    /// <param name="create">Sets up the match, and the same kind of match again for a rematch.</param>
+    /// <param name="leave">Opens the screen that comes after the match.</param>
+    private void StartOffline(Func<OfflineTest> create, Action leave, string leaveText)
+    {
+        var test = _offlineTest = create();
+        var match = new MatchScreen(test.Config, test.Transport, test.Seats, test.Autopilot, canRematch: true, leaveText);
+        match.Left += leave;
+        match.RematchChosen += () => StartOffline(create, leave, leaveText);
+        Open(match);
     }
 }

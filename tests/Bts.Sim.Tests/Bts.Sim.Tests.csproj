@@ -24,6 +24,8 @@
     <!-- These need no engine, so they can be tested without one. -->
     <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
     <Compile Include="../../game/FighterAnimation.cs" Link="FighterAnimation.cs" />
+    <Compile Include="../../game/Roster.cs" Link="Roster.cs" />
+    <Compile Include="../../game/Seat.cs" Link="Seat.cs" />
     <None Include="../../game/fighters/base/frames.json" Link="frames.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

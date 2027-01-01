@@ -6,8 +6,6 @@ namespace Bts.Game;
 /// <summary>The rendered pictures of a fighter. tools/render_sprites.py makes them.</summary>
 internal sealed class FighterSprites
 {
-    private const string Folder = "res://fighters/base/";
-
     /// <summary>Puts the player's colour where the picture is green. Alpha says how much white to leave out.</summary>
     private const string TintShader = """
         shader_type canvas_item;
@@ -23,25 +21,38 @@ internal sealed class FighterSprites
         }
         """;
 
-    private readonly Texture2D _sheet = GD.Load<Texture2D>(Folder + "sheet.png");
+    private static readonly Dictionary<string, FighterSprites> Loaded = [];
+
+    private readonly Texture2D _sheet;
     private readonly Dictionary<string, SpriteAnimation> _animations;
     private readonly float _pixelsPerUnit;
 
-    public FighterSprites()
+    private FighterSprites(Character character)
     {
+        var folder = $"res://fighters/{character.Id}/";
+        _sheet = GD.Load<Texture2D>(folder + "sheet.png");
+        Portrait = GD.Load<Texture2D>(folder + "portrait.png");
+        Winner = GD.Load<Texture2D>(folder + "winner.png");
         _animations = FighterAnimation.Parse(
-            Godot.FileAccess.GetFileAsString(Folder + "frames.json"), out _pixelsPerUnit);
-        Material = new ShaderMaterial { Shader = new Shader { Code = TintShader } };
+            Godot.FileAccess.GetFileAsString(folder + "frames.json"), out _pixelsPerUnit);
     }
 
+    /// <summary>Whatever any fighter is drawn on has to use this.</summary>
+    public static ShaderMaterial Material { get; } = new() { Shader = new Shader { Code = TintShader } };
+
     /// <summary>A square picture of the head, for the panels. It needs the same material.</summary>
-    public Texture2D Portrait { get; } = GD.Load<Texture2D>(Folder + "portrait.png");
+    public Texture2D Portrait { get; }
 
-    /// <summary>The whole fighter, large and cheering, for the results. It needs the same material.</summary>
-    public Texture2D Winner { get; } = GD.Load<Texture2D>(Folder + "winner.png");
+    /// <summary>The whole fighter, large and cheering. It needs the same material.</summary>
+    public Texture2D Winner { get; }
 
-    /// <summary>Whatever the fighters are drawn on has to use this.</summary>
-    public ShaderMaterial Material { get; }
+    /// <summary>The pictures of a character, which are loaded only once.</summary>
+    public static FighterSprites For(Character character)
+    {
+        if (!Loaded.TryGetValue(character.Id, out var sprites))
+            Loaded[character.Id] = sprites = new FighterSprites(character);
+        return sprites;
+    }
 
     /// <param name="feet">In pixels on the screen.</param>
     /// <param name="scale">Screen pixels per unit. A negative X turns the fighter to the left.</param>

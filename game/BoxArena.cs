@@ -27,23 +27,20 @@ public sealed partial class BoxArena : Node2D
 
     private readonly ArenaCamera _camera = new();
     private readonly ImpactEffects _effects = new();
-    private readonly FighterSprites _sprites;
 
     /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _fighters = new();
     private readonly Node2D _overlay = new();
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
     private MatchState? _state;
-    private IReadOnlyList<string> _names = [];
+    private IReadOnlyList<Seat> _seats = [];
 
     /// <summary>Whether to draw exactly where attacks hit.</summary>
     public bool ShowsHitAreas { get; set; }
 
-    internal BoxArena(FighterSprites sprites) => _sprites = sprites;
-
     public override void _Ready()
     {
-        _fighters.Material = _sprites.Material;
+        _fighters.Material = FighterSprites.Material;
         _fighters.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         _fighters.Draw += DrawFighters;
         _overlay.Draw += DrawOverlay;
@@ -53,10 +50,10 @@ public sealed partial class BoxArena : Node2D
 
     /// <summary>Draws the state from now on. It is only read. Call this once per tick.</summary>
     public void Show(
-        MatchState state, IReadOnlyList<string> names, IReadOnlyList<MatchEvent> events, int localPlayer)
+        MatchState state, IReadOnlyList<Seat> seats, IReadOnlyList<MatchEvent> events, int localPlayer)
     {
         _state = state;
-        _names = names;
+        _seats = seats;
         _effects.Advance();
         foreach (var matchEvent in events)
             React(matchEvent, state, localPlayer);
@@ -92,14 +89,14 @@ public sealed partial class BoxArena : Node2D
             case MatchEventKind.Hit:
                 var strength = Math.Min(1, fighter.HitPower / FullStrengthPower);
                 var direction = ToUnits(fighter.Vel);
-                _effects.AddHit(Middle(feet), direction, strength, Look.PlayerColors[matchEvent.By]);
+                _effects.AddHit(Middle(feet), direction, strength, ColorOf(matchEvent.By));
                 _camera.Shake((3 + 12 * strength) * share, direction);
                 break;
             case MatchEventKind.Fall:
                 // By now the fighter is back at the start, so this needs where they were before.
                 var from = _lastFeet[matchEvent.Player];
                 var centre = new Vector2(0, (BoxRules.BoundaryTop + BoxRules.BoundaryBottom) / 2f);
-                _effects.AddKnockout(from, centre - from, Look.PlayerColors[matchEvent.Player]);
+                _effects.AddKnockout(from, centre - from, ColorOf(matchEvent.Player));
                 _camera.Shake(20 * share, from - centre);
                 break;
             case MatchEventKind.AirJump:
@@ -123,7 +120,7 @@ public sealed partial class BoxArena : Node2D
                 _camera.Shake(7 * share, Vector2.Up);
                 break;
             case MatchEventKind.Break:
-                _effects.AddHit(Middle(feet), Vector2.Up, 1, Look.PlayerColors[matchEvent.Player]);
+                _effects.AddHit(Middle(feet), Vector2.Up, 1, ColorOf(matchEvent.Player));
                 _camera.Shake(12 * share, Vector2.Up);
                 break;
             case MatchEventKind.Jump or MatchEventKind.Land:
@@ -145,14 +142,14 @@ public sealed partial class BoxArena : Node2D
             Inside);
         DrawStage();
         for (var player = 0; player < _state.PlayerCount; player++)
-            DrawReturnPlatform(_state.Fighters[player], Look.PlayerColors[player]);
+            DrawReturnPlatform(_state.Fighters[player], ColorOf(player));
     }
 
     private void DrawFighters()
     {
         // Player 0 goes over the others.
         for (var player = _state is null ? -1 : _state.PlayerCount - 1; player >= 0; player--)
-            DrawFighter(_state!.Fighters[player], Look.PlayerColors[player]);
+            DrawFighter(_state!.Fighters[player], FighterSprites.For(_seats[player].Character), ColorOf(player));
     }
 
     private void DrawOverlay()
@@ -163,16 +160,16 @@ public sealed partial class BoxArena : Node2D
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
         {
             DrawAttack(_state.Fighters[player]);
-            DrawShield(_state.Fighters[player], Look.PlayerColors[player]);
+            DrawShield(_state.Fighters[player], ColorOf(player));
             DrawStars(_state.Fighters[player]);
         }
 
-        for (var i = 0; i < _state.Shots.Length; i++)
-            DrawShot(_state.Shots[i], Look.PlayerColors[Shots.OwnerOf(i)]);
+        for (var i = 0; i < _state.PlayerCount * Shots.PerPlayer; i++)
+            DrawShot(_state.Shots[i], ColorOf(Shots.OwnerOf(i)));
 
         _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
-            DrawTag(_state.Fighters[player], _names[player], Look.PlayerColors[player]);
+            DrawTag(_state.Fighters[player], _seats[player].Name, ColorOf(player));
     }
 
     private void DrawStage()
@@ -190,7 +187,7 @@ public sealed partial class BoxArena : Node2D
         }
     }
 
-    private void DrawFighter(in BoxFighter fighter, Color color)
+    private void DrawFighter(in BoxFighter fighter, FighterSprites sprites, Color color)
     {
         if (!fighter.Active)
             return;
@@ -213,7 +210,7 @@ public sealed partial class BoxArena : Node2D
 
         var stretch = Stretch(fighter);
         var scale = new Vector2(fighter.Facing / stretch, stretch) * _camera.Zoom;
-        _sprites.Draw(_fighters, fighter, _state!.Tick, _camera.ToScreen(feet), scale, color, flash);
+        sprites.Draw(_fighters, fighter, _state!.Tick, _camera.ToScreen(feet), scale, color, flash);
     }
 
     /// <summary>How tall to draw a fighter: a little taller after a jump, and flatter after a landing.</summary>
@@ -452,6 +449,8 @@ public sealed partial class BoxArena : Node2D
         _overlay.DrawStringOutline(Look.PlainBold, start, text, fontSize: size, size: 5, modulate: Look.Soot);
         _overlay.DrawString(Look.PlainBold, start, text, fontSize: size, modulate: color);
     }
+
+    private Color ColorOf(int player) => Look.ColorOf(_seats[player].Color);
 
     private bool WasHitWithin(in BoxFighter fighter, int ticks) =>
         fighter.HitTick != BoxRules.Never && _state!.Tick - fighter.HitTick <= ticks;

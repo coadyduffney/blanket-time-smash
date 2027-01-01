@@ -11,13 +11,7 @@ public sealed partial class MenuScreen : Control
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
 
-    private readonly Label _botLabel = Look.Label("", Look.PlainBold, 20, Look.Soot);
-    private int _botCount;
-
-    public MenuScreen(int botCount) => _botCount = botCount;
-
-    /// <summary>Raised with the number of bots to play against.</summary>
-    public event Action<int>? OfflineTestChosen;
+    public event Action? OfflineTestChosen;
     public event Action? TwentyXxChosen;
     public event Action? QuitChosen;
 
@@ -37,8 +31,7 @@ public sealed partial class MenuScreen : Control
             button.FocusMode = FocusModeEnum.None;
         }
 
-        offlineTest.Pressed += () => OfflineTestChosen?.Invoke(_botCount);
-        offlineTest.GuiInput += input => ChangeWithKeys(offlineTest, input, ChangeBots);
+        offlineTest.Pressed += () => OfflineTestChosen?.Invoke();
         twentyXx.Pressed += () => TwentyXxChosen?.Invoke();
         quit.Pressed += () => QuitChosen?.Invoke();
 
@@ -49,12 +42,12 @@ public sealed partial class MenuScreen : Control
 
         var items = new VBoxContainer
         {
-            Position = new Vector2(800, 84),
+            Position = new Vector2(800, 108),
             RotationDegrees = -3,
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, offlineTest, CreateBotRow(), twentyXx, volume, CreateVolumeRow(volume), quit })
+        foreach (var row in new Control[] { host, joinRow, offlineTest, twentyXx, volume, CreateVolumeRow(volume), quit })
             items.AddChild(row);
         AddChild(items);
 
@@ -80,22 +73,6 @@ public sealed partial class MenuScreen : Control
         DrawTextureRect(_logo, new Rect2(-50, 6, 827, 827f * _logo.GetHeight() / _logo.GetWidth()), tile: false);
     }
 
-    /// <summary>The number of bots, between two arrows for the mouse.</summary>
-    private MarginContainer CreateBotRow()
-    {
-        _botLabel.CustomMinimumSize = new Vector2(88, 0);
-        _botLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        ShowBotCount();
-
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
-        row.AddChild(CreateArrow("<", -1));
-        row.AddChild(_botLabel);
-        row.AddChild(CreateArrow(">", 1));
-
-        return Indent(row);
-    }
-
     /// <summary>Lines a row up with the text of the item above it.</summary>
     private static MarginContainer Indent(Control row)
     {
@@ -105,20 +82,6 @@ public sealed partial class MenuScreen : Control
         indent.AddThemeConstantOverride("margin_bottom", 10);
         indent.AddChild(row);
         return indent;
-    }
-
-    private Button CreateArrow(string text, int change)
-    {
-        var arrow = new Button
-        {
-            Text = text,
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(34, 30),
-        };
-        arrow.AddThemeFontOverride("font", Look.PlainBold);
-        arrow.AddThemeFontSizeOverride("font_size", 18);
-        arrow.Pressed += () => ChangeBots(change);
-        return arrow;
     }
 
     /// <summary>The slider below the volume item. The arrow keys move it while the item is selected.</summary>
@@ -147,7 +110,7 @@ public sealed partial class MenuScreen : Control
             percent.Text = $"{Sounds.Volume}%";
             Sounds.Play("menu_choose"); // Loud enough to judge the new volume by.
         };
-        item.GuiInput += input => ChangeWithKeys(item, input, change => slider.Value += change * VolumeStep);
+        item.ChangesWith(change => slider.Value += change * VolumeStep);
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 10);
@@ -162,36 +125,6 @@ public sealed partial class MenuScreen : Control
         bar.SetCornerRadiusAll(5);
         return bar;
     }
-
-    private static void ChangeWithKeys(Control item, InputEvent input, Action<int> apply)
-    {
-        var change = input.IsActionPressed("ui_right", allowEcho: true) ? 1
-            : input.IsActionPressed("ui_left", allowEcho: true) ? -1 : 0;
-        if (change == 0)
-            return;
-
-        apply(change);
-        item.AcceptEvent();
-    }
-
-    private void ChangeBots(int change)
-    {
-        var count = Mathf.Clamp(_botCount + change, 0, OfflineTest.MaxBots);
-        if (count == _botCount)
-            return;
-
-        _botCount = count;
-        Sounds.Play("menu_move");
-        ShowBotCount();
-    }
-
-    private void ShowBotCount() =>
-        _botLabel.Text = _botCount switch
-        {
-            0 => "No bots",
-            1 => "1 bot",
-            _ => $"{_botCount} bots",
-        };
 
     private static LineEdit CreateCodeBox()
     {

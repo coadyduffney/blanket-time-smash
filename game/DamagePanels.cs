@@ -25,21 +25,19 @@ internal sealed partial class DamagePanels : Control
         Name: new(12, 109), NameSize: 13, Lives: new(64, 16), LifeSize: 18);
 
     private readonly Texture2D _ink = Look.Load<Texture2D>("ink-stroke.png");
-    private readonly FighterSprites _sprites;
 
     /// <summary>Portraits need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _portraits = new();
     private readonly Node2D _texts = new();
 
     private MatchState? _state;
-    private IReadOnlyList<string> _names = [];
+    private IReadOnlyList<Seat> _seats = [];
 
-    public DamagePanels(FighterSprites sprites)
+    public DamagePanels()
     {
-        _sprites = sprites;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        _portraits.Material = sprites.Material;
+        _portraits.Material = FighterSprites.Material;
         _portraits.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         _portraits.Draw += () => ForEachPanel(DrawPortrait);
         _texts.Draw += () => ForEachPanel(DrawTexts);
@@ -48,10 +46,10 @@ internal sealed partial class DamagePanels : Control
     }
 
     /// <summary>Draws the state from now on. It is only read.</summary>
-    public void Show(MatchState state, IReadOnlyList<string> names)
+    public void Show(MatchState state, IReadOnlyList<Seat> seats)
     {
         _state = state;
-        _names = names;
+        _seats = seats;
         QueueRedraw();
         _portraits.QueueRedraw();
         _texts.QueueRedraw();
@@ -77,18 +75,18 @@ internal sealed partial class DamagePanels : Control
     {
         var size = layout.PanelSize + new Vector2(30, -14);
         DrawTextureRect(_ink, new Rect2(corner + new Vector2(-14, 18), size), tile: false);
-        var color = _state!.Fighters[player].Active ? Look.PlayerColors[player].Darkened(0.35f) : new Color("3a3a38");
+        var color = _state!.Fighters[player].Active ? Look.ColorOf(_seats[player].Color).Darkened(0.35f) : new Color("3a3a38");
         DrawColoredPolygon(Slanted(layout, corner), color);
     }
 
     private void DrawPortrait(int player, Layout layout, Vector2 corner)
     {
-        var color = _state!.Fighters[player].Active ? Look.PlayerColors[player] : new Color("6a6a66");
+        var color = _state!.Fighters[player].Active ? Look.ColorOf(_seats[player].Color) : new Color("6a6a66");
         var shape = Slanted(layout, corner);
         var face = new Rect2(corner + layout.Face.Position, layout.Face.Size);
         var places = Array.ConvertAll(shape, point => (point - face.Position) / face.Size);
         Color[] colors = [color, color, color, color];
-        _portraits.DrawPolygon(shape, colors, places, _sprites.Portrait);
+        _portraits.DrawPolygon(shape, colors, places, FighterSprites.For(_seats[player].Character).Portrait);
     }
 
     private void DrawTexts(int player, Layout layout, Vector2 corner)
@@ -121,7 +119,7 @@ internal sealed partial class DamagePanels : Control
         }
 
         DrawOutlined(
-            Look.PlainBold, Shorten(_names[player], layout), corner + layout.Name, layout.NameSize, 4,
+            Look.PlainBold, Shorten(_seats[player].Name, layout), corner + layout.Name, layout.NameSize, 4,
             fighter.Active ? Colors.White : Faded);
     }
 

@@ -16,7 +16,7 @@ public sealed partial class MatchScreen : Control
     /// </summary>
     private const int FinishTicks = 130;
 
-    private readonly string[] _names;
+    private readonly Seat[] _seats;
     private readonly int _localPlayer;
     private readonly SessionRunner _runner;
     private readonly EventFeed _events = new();
@@ -24,7 +24,6 @@ public sealed partial class MatchScreen : Control
 
     private readonly BoxArena _arena;
     private readonly DamagePanels _panels;
-    private readonly FighterSprites _sprites = new();
     private readonly MatchClock _clock = new();
     private readonly Control _outNotice = CreateOutNotice();
     private readonly Control _keyHints = CreateKeyHints();
@@ -41,6 +40,7 @@ public sealed partial class MatchScreen : Control
     /// <summary>Updates since the match was surely over.</summary>
     private int _finishTicks;
     private readonly bool _canRematch;
+    private readonly string _leaveText;
     private ResultsScreen? _results;
 
     private Func<MatchState, InputFrame>? _autopilot;
@@ -49,17 +49,18 @@ public sealed partial class MatchScreen : Control
     private bool _hasLetGo;
 
     public MatchScreen(
-        SessionConfig config, ITransport transport, IReadOnlyList<string> names,
-        Func<MatchState, InputFrame>? autopilot, bool canRematch)
+        SessionConfig config, ITransport transport, IReadOnlyList<Seat> seats,
+        Func<MatchState, InputFrame>? autopilot, bool canRematch, string leaveText)
     {
         _canRematch = canRematch;
-        _names = [.. names];
+        _leaveText = leaveText;
+        _seats = [.. seats];
         _autopilot = autopilot;
         _localPlayer = config.LocalPlayer;
         _runner = new SessionRunner(new RollbackSession(config, transport));
         SetAnchorsPreset(LayoutPreset.FullRect);
-        AddChild(_arena = new BoxArena(_sprites));
-        AddChild(_panels = new DamagePanels(_sprites));
+        AddChild(_arena = new BoxArena());
+        AddChild(_panels = new DamagePanels());
         AddChild(_clock);
         AddChild(_outNotice);
         AddChild(_keyHints);
@@ -72,7 +73,7 @@ public sealed partial class MatchScreen : Control
         AddChild(_overlay);
     }
 
-    /// <summary>The player wants to go back to the menu.</summary>
+    /// <summary>The player wants to leave the match.</summary>
     public event Action? Left;
 
     /// <summary>The player wants the same match again.</summary>
@@ -122,7 +123,7 @@ public sealed partial class MatchScreen : Control
             return _autopilot(Session.Current);
 
         _autopilot = null;
-        _names[_localPlayer] = "You";
+        _seats[_localPlayer] = _seats[_localPlayer] with { Name = "You" };
         _watchHint.Hide();
         return input;
     }
@@ -139,6 +140,7 @@ public sealed partial class MatchScreen : Control
         }
         else if (key.Keycode == Key.Escape)
         {
+            GetViewport().SetInputAsHandled(); // Or the same press would also leave the screen that opens next.
             Sounds.Play("menu_choose");
             Leave();
         }
@@ -149,13 +151,13 @@ public sealed partial class MatchScreen : Control
         var events = _events.Read(Session.Current);
         foreach (var matchEvent in events)
             MatchSounds.Play(matchEvent, Session.Current, _localPlayer);
-        _arena.Show(Session.Current, _names, events, _localPlayer);
-        _panels.Show(Session.Current, _names);
+        _arena.Show(Session.Current, _seats, events, _localPlayer);
+        _panels.Show(Session.Current, _seats);
         _clock.Show(Session.Current);
         _outNotice.Visible = !Session.Current.HasEnded && !Session.Current.Fighters[_localPlayer].Active;
         _overlay.Show(Session, _waitingTicks);
         _waitingNotice.Show(
-            _waitingStreak > TicksBeforeNotice && !Session.Current.HasEnded && Session.WaitingFor is { } player ? _names[player] : null);
+            _waitingStreak > TicksBeforeNotice && !Session.Current.HasEnded && Session.WaitingFor is { } player ? _seats[player].Name : null);
     }
 
     /// <summary>Lets the last moment sink in, and then shows the results.</summary>
@@ -173,7 +175,7 @@ public sealed partial class MatchScreen : Control
 
         foreach (var child in GetChildren())
             child.QueueFree();
-        _results = new ResultsScreen(Session.Current, _names, _sprites, _canRematch);
+        _results = new ResultsScreen(Session.Current, _seats, _canRematch, _leaveText);
         _results.RematchChosen += () =>
         {
             Session.Leave();
@@ -221,7 +223,7 @@ public sealed partial class MatchScreen : Control
         message.Size = new Vector2(1280, 71);
         AddChild(message);
 
-        var back = InkButton.ForDark("Back to menu");
+        var back = InkButton.ForDark(_leaveText);
         back.Position = new Vector2((1280 - back.CustomMinimumSize.X) / 2, 295);
         back.Pressed += Leave;
         AddChild(back);
