@@ -82,6 +82,41 @@ public class PerfectBotTests(ITestOutputHelper output)
             move => Assert.Contains(results, r => r.Moves.ContainsKey(move)));
     }
 
+    /// <summary>Nobody can tech right after pressing shield for something else, so that does not count as a miss.</summary>
+    [Fact]
+    public void TheyNeverMissATechOrACancel()
+    {
+        int techs = 0, cancels = 0;
+        var missed = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.For(0, 4, seed =>
+        {
+            var state = MatchState.Create(2, 1, stage: StageId.ThreeAm);
+            for (var i = 0; i < 2; i++) state.Fighters[i].Damage = 60; // So that they get knocked down from the start.
+            Func<MatchState, InputFrame>[] players = [Perfect(0, seed), Perfect(1, seed + 100)];
+            var delayed = new Queue<InputFrame[]>([new InputFrame[2], new InputFrame[2]]);
+            var lockedUntil = new int[2];
+            for (var tick = 0; tick < Minute; tick++)
+            {
+                delayed.Enqueue([players[0](state), players[1](state)]);
+                Simulation.Step(state, delayed.Dequeue());
+                for (var i = 0; i < 2; i++)
+                {
+                    ref var fighter = ref state.Fighters[i];
+                    // The bot can only react once what it chose before has happened.
+                    if (fighter.HitTick >= tick - InputDelay) lockedUntil[i] = tick + Math.Max(fighter.TechLockout, InputDelay) + 2;
+                    if (fighter.TechTick == tick) Interlocked.Increment(ref techs);
+                    if (fighter.DownTick == tick && tick > lockedUntil[i]) missed.Add($"{seed}: tech at {tick}");
+                    if (fighter.LandTick != tick || fighter.Motion != Motion.AttackLanding) continue;
+                    if (fighter.CancelTick == tick) Interlocked.Increment(ref cancels);
+                    else if (fighter.LandingLag != Moves.Get(MoveId.UpSpecial).Landing) missed.Add($"{seed}: cancel at {tick}");
+                }
+            }
+        });
+        output.WriteLine($"{techs} techs, {cancels} cancels, missed {string.Join(", ", missed)}");
+        Assert.Empty(missed);
+        Assert.True(techs > 0 && cancels > 0);
+    }
+
     /// <summary>Two equally good players, so that neither character is hopeless against the other.</summary>
     [Theory, InlineData(FighterKind.Meatball), InlineData(FighterKind.Anne), InlineData(FighterKind.Moss), InlineData(FighterKind.Drill)]
     public void EveryoneIsAMatchForJohn(FighterKind kind)

@@ -14,9 +14,26 @@ internal sealed class BotInput(int seed)
     private readonly Random _random = new(seed);
     private InputFrame _held;
     private int _ticksLeft;
+    private bool _wasTumbling;
+    private bool _techs;
 
     /// <param name="self">The bot's own box, as its session sees it.</param>
     public InputFrame Next(in BoxFighter self, Stage stage)
+    {
+        var input = Choose(self, stage);
+        var isTumbling = self.Motion == Motion.Tumble;
+        if (isTumbling && !_wasTumbling)
+            _techs = _random.Next(3) == 0;
+        _wasTumbling = isTumbling;
+        if (!isTumbling)
+            return input;
+
+        // Whoever presses shield at random would never get a tech.
+        var presses = _techs && Landing.TicksUntil(self, stage, Knockdown.TechWindow / 2) > 0;
+        return input with { Buttons = input.Buttons & ~Buttons.Shield | (presses ? Buttons.Shield : Buttons.None) };
+    }
+
+    private InputFrame Choose(in BoxFighter self, Stage stage)
     {
         if (_ticksLeft == 0)
         {

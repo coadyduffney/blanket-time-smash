@@ -494,4 +494,19 @@ public class KnockdownTests
             Assert.NotEqual(Motion.GetUpAttack, state.Fighters[0].Motion);
         }
     }
+
+    [Fact]
+    public void PracticeBotsTechAboutOneTimeInThree()
+    {
+        int techs = 0;
+        for (int seed = 0; seed < 300; seed++)
+        {
+            var state = Tumbling(250, stun: 100);
+            var bot = new Bts.Game.BotInput(seed);
+            ref BoxFighter fighter = ref state.Fighters[0];
+            while (!fighter.Grounded) Simulation.Step(state, [bot.Next(fighter, state.Stage)]);
+            if (fighter.Motion is Motion.Tech or Motion.TechRoll) techs++;
+        }
+        Assert.InRange(techs, 75, 125);
+    }
 }
