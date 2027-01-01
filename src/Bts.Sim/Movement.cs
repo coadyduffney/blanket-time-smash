@@ -47,6 +47,16 @@ public enum Motion : byte
     LedgeClimb,
     LedgeRoll,
     LedgeAttack,
+
+    /// <summary>Flying after a strong hit, and then falling until they do something or land.</summary>
+    Tumble,
+
+    /// <summary>Lying on the floor after landing from a tumble.</summary>
+    Down,
+
+    /// <summary>Springing up at once, because shield was pressed just before landing.</summary>
+    Tech,
+    TechRoll,
 }
 
 /// <summary>How fighters get around. Everything here treats left and right as exact mirrors.</summary>
@@ -66,7 +76,7 @@ public static class Movement
         // Only the first grab since touching the ground, so that nobody can stay safe by grabbing again and again.
         Motion.LedgeHang => fighter.LedgeGrabs == 1 && fighter.MotionTicks <= MovementRules.HangSafeTicks,
         Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack => true,
-        _ => false,
+        _ => Knockdown.IsSafe(fighter),
     };
 
     public static int HeightOf(in BoxFighter fighter) =>
@@ -81,6 +91,7 @@ public static class Movement
         ReadButton(input, Buttons.Shield, ref fighter.ShieldHeld, ref fighter.ShieldBuffer);
         fighter.ShieldAge = fighter.ShieldHeld && !heldShield
             ? 0 : Math.Min(fighter.ShieldAge + 1, MovementRules.ShieldAgeMax);
+        Knockdown.ReadShield(ref fighter);
         ReadButton(input, Buttons.Smash, ref fighter.SmashHeld, ref fighter.SmashBuffer);
         ReadButton(input, Buttons.Grab, ref fighter.GrabHeld, ref fighter.GrabBuffer);
         ReadButton(input, Buttons.Special, ref fighter.SpecialHeld, ref fighter.SpecialBuffer);
@@ -148,6 +159,12 @@ public static class Movement
                 break;
             case Motion.Air or Motion.Helpless:
                 ControlInAir(ref fighter, x, y, tick);
+                break;
+            case Motion.Tumble:
+                Knockdown.Tumble(ref fighter, x, y, tick);
+                break;
+            case Motion.Down or Motion.Tech or Motion.TechRoll:
+                Knockdown.Control(ref fighter);
                 break;
             case Motion.AirDodge:
                 Glide(ref fighter);
@@ -512,7 +529,7 @@ public static class Movement
         if (Take(ref fighter.ShieldBuffer)) StartAirDodge(ref fighter, x, y, tick);
     }
 
-    private static void ControlInAir(ref BoxFighter fighter, int x, int y, int tick)
+    internal static void ControlInAir(ref BoxFighter fighter, int x, int y, int tick)
     {
         // During an attack, shield is for the landing. It must not turn into a dodge once the attack is over.
         if (fighter.AttackTicks > 0) fighter.ShieldBuffer = 0;
@@ -739,8 +756,13 @@ public static class Movement
         fighter.Pos = fighter.Pos with { Y = highest };
         fighter.Vel = fighter.Vel with { Y = default };
         fighter.Grounded = true;
-        fighter.LandTick = tick;
         ResetAir(ref fighter);
+        if (fighter.Motion == Motion.Tumble)
+        {
+            Knockdown.Land(ref fighter, tick);
+            return true;
+        }
+        fighter.LandTick = tick;
         if (fighter.Motion == Motion.Broken) return true;
 
         Move move = Moves.Of(fighter);
@@ -807,7 +829,7 @@ public static class Movement
         Stage stage = state.Stage;
         int side = Side(fighter);
         Fix beside = Fix.Abs(fighter.Pos.X) - stage.FloorEdge;
-        if (fighter.Motion is not (Motion.Air or Motion.Helpless)
+        if (fighter.Motion is not (Motion.Air or Motion.Helpless or Motion.Tumble)
             || fighter.HitstunTicks > 0
             || fighter.AttackTicks > 0
             || fighter.LedgeCooldown > 0
@@ -870,7 +892,7 @@ public static class Movement
     /// <summary>The half of the stage that the fighter is on: 1 for right, -1 for left.</summary>
     private static int Side(in BoxFighter fighter) => fighter.Pos.X > default(Fix) ? 1 : -1;
 
-    private static bool IsFlicked(int tilt, int stick) =>
+    internal static bool IsFlicked(int tilt, int stick) =>
         Math.Abs(stick) >= MovementRules.FullZone && Math.Abs(tilt) <= MovementRules.FlickTicks;
 
     /// <summary>Uses up a button press, if there is one.</summary>
@@ -886,7 +908,7 @@ public static class Movement
         if (ticks > 0) ticks--;
     }
 
-    private static void Slow(ref BoxFighter fighter, Fix friction) => Approach(ref fighter, default, friction);
+    internal static void Slow(ref BoxFighter fighter, Fix friction) => Approach(ref fighter, default, friction);
 
     private static void Approach(ref BoxFighter fighter, Fix wanted, Fix step)
     {

@@ -201,6 +201,7 @@ public static class Grabs
             target.Facing = (sbyte)-holder.Facing;
             target.Vel = default;
             target.ShieldStun = 0;
+            target.TechTicks = target.TechLockout = 0;
             target.HeldTicks = HoldTicks + target.Damage;
             ClearBuffers(ref target);
         }

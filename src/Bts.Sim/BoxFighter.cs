@@ -38,6 +38,12 @@ public struct BoxFighter
     /// <summary>Ticks since the latest new press of shield. It stops counting at <see cref="MovementRules.ShieldAgeMax"/>.</summary>
     public int ShieldAge;
 
+    /// <summary>Ticks for which landing from a tumble is a tech.</summary>
+    public int TechTicks;
+
+    /// <summary>Ticks during which another press of shield is no tech.</summary>
+    public int TechLockout;
+
     /// <summary>Specials that rushed through the air since the last landing or hit, one bit for each.</summary>
     public byte AirSpecials;
 
@@ -128,6 +134,12 @@ public struct BoxFighter
 
     /// <summary>When shield last cut the landing from an attack short.</summary>
     public int CancelTick;
+
+    /// <summary>When this fighter last teched a landing.</summary>
+    public int TechTick;
+
+    /// <summary>When this fighter was last knocked down.</summary>
+    public int DownTick;
     public int FallTick;
     public int BlockTick;
 

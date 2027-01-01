@@ -44,7 +44,7 @@ public sealed class MatchState
         foreach (ref BoxFighter slot in state.Fighters.AsSpan())
         {
             slot.SwingTick = slot.HitTick = slot.JumpTick = slot.LandTick = slot.FallTick = BoxRules.Never;
-            slot.CancelTick = BoxRules.Never;
+            slot.CancelTick = slot.TechTick = slot.DownTick = BoxRules.Never;
             slot.AirJumpTick = slot.DashTick = slot.DodgeTick = slot.LedgeTick = BoxRules.Never;
             slot.BlockTick = slot.BreakTick = slot.GrabTick = slot.OutTick = slot.BurstTick = BoxRules.Never;
             slot.Partner = Grabs.None;
@@ -84,6 +84,8 @@ public sealed class MatchState
         fighter.RepackTicks = 0;
         fighter.Bonus = 0;
         fighter.ShieldAge = MovementRules.ShieldAgeMax;
+        fighter.TechTicks = 0;
+        fighter.TechLockout = 0;
         Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
@@ -189,6 +191,10 @@ public sealed class MatchState
             Add(ref hash, fighter.VineAt.Y.Raw);
             Add(ref hash, fighter.ShieldAge);
             Add(ref hash, fighter.CancelTick);
+            Add(ref hash, fighter.TechTicks);
+            Add(ref hash, fighter.TechLockout);
+            Add(ref hash, fighter.TechTick);
+            Add(ref hash, fighter.DownTick);
         }
         foreach (ref readonly Shot shot in Shots.AsSpan())
         {

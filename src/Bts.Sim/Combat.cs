@@ -308,6 +308,7 @@ public static class Combat
         target.ShieldStun = 0;
         target.AirSpecials = 0;
         Movement.LeaveGround(ref target);
+        if (target.HitPower >= Knockdown.TumblePower) Movement.SetMotion(ref target, Motion.Tumble);
         Stop(ref target);
         target.Bonus = 0;
         target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
