@@ -139,6 +139,7 @@ internal sealed partial class SelectScreen : Control
         _pictures.QueueRedraw();
         _texts.QueueRedraw();
         _swatches.ForEach(swatch => swatch.QueueRedraw());
+        _tiles.ForEach(tile => tile.Show(tile.Character == choice.Character, Look.ColorOf(choice.Color)));
         QueueRedraw();
     }
 
@@ -174,7 +175,7 @@ internal sealed partial class SelectScreen : Control
         foreach (var tile in _tiles)
         {
             _pictures.DrawTextureRect(
-                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(13, 4), 112, 112),
+                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(13, 2), 112, 112),
                 tile: false, Look.ColorOf(_choice.Color));
         }
 
@@ -199,6 +200,8 @@ internal sealed partial class SelectScreen : Control
             Look.Shout, new Vector2(-room / 2, fontSize * 0.34f), name, HorizontalAlignment.Center, room, fontSize);
         _texts.DrawSetTransform(Vector2.Zero);
 
+        DrawCheck(_tiles.Find(tile => tile.Character == _choice.Character)!);
+
         var cards = Cards();
         for (var i = 0; i < cards.Length; i++)
         {
@@ -214,6 +217,17 @@ internal sealed partial class SelectScreen : Control
                 Look.PlainBold, new Vector2(picture.Position.X - 12, picture.End.Y + 21), cards[i].Name,
                 HorizontalAlignment.Center, CardFace + 24, 15, cards[i].IsYou ? Colors.White : Look.Cream);
         }
+    }
+
+    /// <summary>A tick on the corner of the chosen fighter's tile.</summary>
+    private void DrawCheck(FighterTile tile)
+    {
+        var middle = tile.Position + new Vector2(TileSize - 4, 4);
+        _texts.DrawCircle(middle, 21, Look.Paper, antialiased: true);
+        _texts.DrawCircle(middle, 17, new Color("2f9e4f"), antialiased: true);
+        _texts.DrawPolyline(
+            [middle + new Vector2(-8, 0), middle + new Vector2(-2, 7), middle + new Vector2(9, -6)], Colors.White, 5,
+            antialiased: true);
     }
 
     private static Rect2 CardPicture(int card) => new(48 + card * CardWidth, CardTop, CardFace, CardFace);

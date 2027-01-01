@@ -37,7 +37,7 @@ public sealed partial class Main : Node
     {
         _offlineTest = null;
         var menu = new MenuScreen();
-        menu.OfflineTestChosen += ShowSelect;
+        menu.PracticeChosen += ShowSelect;
         menu.TwentyXxChosen += () => StartOffline(() => OfflineTest.TwentyXx(GD.Randi()), ShowMenu, "Back to menu");
         menu.QuitChosen += () => GetTree().Quit();
         Open(menu);

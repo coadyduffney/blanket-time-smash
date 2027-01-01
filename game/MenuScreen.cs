@@ -11,7 +11,7 @@ public sealed partial class MenuScreen : Control
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
 
-    public event Action? OfflineTestChosen;
+    public event Action? PracticeChosen;
     public event Action? TwentyXxChosen;
     public event Action? QuitChosen;
 
@@ -19,7 +19,7 @@ public sealed partial class MenuScreen : Control
     {
         var host = InkButton.ForMenu("Host");
         var join = InkButton.ForMenu("Join");
-        var offlineTest = InkButton.ForMenu("Offline test");
+        var practice = InkButton.ForMenu("Practice");
         var twentyXx = InkButton.ForMenu("20XX");
         var volume = InkButton.ForMenu("Volume");
         var quit = InkButton.ForMenu("Quit");
@@ -31,7 +31,7 @@ public sealed partial class MenuScreen : Control
             button.FocusMode = FocusModeEnum.None;
         }
 
-        offlineTest.Pressed += () => OfflineTestChosen?.Invoke();
+        practice.Pressed += () => PracticeChosen?.Invoke();
         twentyXx.Pressed += () => TwentyXxChosen?.Invoke();
         quit.Pressed += () => QuitChosen?.Invoke();
 
@@ -47,7 +47,7 @@ public sealed partial class MenuScreen : Control
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, offlineTest, twentyXx, volume, CreateVolumeRow(volume), quit })
+        foreach (var row in new Control[] { host, joinRow, practice, twentyXx, volume, CreateVolumeRow(volume), quit })
             items.AddChild(row);
         AddChild(items);
 
@@ -58,9 +58,9 @@ public sealed partial class MenuScreen : Control
         version.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(version);
 
-        offlineTest.FocusNeighborTop = offlineTest.GetPathTo(quit);
-        quit.FocusNeighborBottom = quit.GetPathTo(offlineTest);
-        offlineTest.SelectQuietly();
+        practice.FocusNeighborTop = practice.GetPathTo(quit);
+        quit.FocusNeighborBottom = quit.GetPathTo(practice);
+        practice.SelectQuietly();
     }
 
     public override void _Draw()
