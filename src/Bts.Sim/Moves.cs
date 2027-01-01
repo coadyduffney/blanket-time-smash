@@ -30,6 +30,7 @@ public enum MoveId : byte
     SideSpecial,
     UpSpecial,
     DownSpecial,
+    LedgeAttack,
 }
 
 /// <summary>

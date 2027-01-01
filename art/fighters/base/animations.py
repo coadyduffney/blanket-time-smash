@@ -110,6 +110,8 @@ def create(moves):
     drop = moves["downSpecial"]["shot"]["at"]
     bash = moves["sideSpecial"]["hits"][0]
     leap = moves["upSpecial"]["rush"][1]
+    ledge_attack = moves["ledgeAttack"]
+    ledge_hit = ledge_attack["hits"][0]
     charge = pose(38, 22, -42, ((76, 124, 12), (64, 120, 14)), ((-58, 14, 4), (62, 78, 4)), twist=36)
     soar = pose(-4, -8, -14, ((176, 6, 8), (30, 40, 34)), ((-10, 10, 4), (46, 92, 4)), toes=-45)
     snatch = pose(14, 14, -14, ((40, 70, 24), (40, 70, 24)), ((-20, 20, 8), (34, 34, 8)))
@@ -261,6 +263,19 @@ def create(moves):
             (drop * 0.5, pose(12, 14, -14, both(70, 70, 4), ((20, 50, 10), (36, 54, 10)))),
             (drop, pose(40, 34, -36, both(62, 8, 4), ((44, 92, 10), (60, 98, 10)))),
             (drop + 6, pose(40, 34, -36, both(56, 14, 12), ((44, 92, 10), (60, 98, 10))))),
+        "ledgeAttack": dict(
+            length=ledge_attack["ticks"], loop=False,
+            ticks=[*range(0, ledge_hit["to"] + 2), *range(ledge_hit["to"] + 2, ledge_attack["ticks"], 3)],
+            keys=[
+                (0, HANG),
+                (5, pose(18, 14, -10, both(60, 20, 10), ((50, 96, 6), (-6, 40, 6)))),
+                (ledge_hit["from"] - 3, pose(22, 20, -18, ((-50, 80, 16), (55, 80, 14)), ((44, 86, 8), (62, 92, 8)), twist=-34)),
+                (ledge_hit["from"], pose(24, 20, -24, ((96, 4, 0), (-40, 60, 20)), ((-38, 12, 8), (48, 52, 8)), twist=46, along=5)),
+                (ledge_hit["to"], pose(28, 24, -28, ((88, 6, 0), (-46, 60, 20)), ((-40, 12, 8), (50, 56, 8)), twist=50, along=5)),
+                (ledge_hit["to"] + (ledge_attack["ticks"] - ledge_hit["to"]) * 0.35,
+                 pose(20, 18, -20, ((72, 24, 6), (-30, 60, 18)), ((-28, 16, 8), (38, 42, 8)), twist=32, along=2)),
+                (ledge_attack["ticks"] - 1, STAND),
+            ]),
     }
 
 

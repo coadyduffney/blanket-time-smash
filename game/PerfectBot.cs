@@ -145,7 +145,11 @@ internal sealed class PerfectBot
             score += HoldWorth;
         if (self.Motion == Motion.Held)
             score -= HoldWorth;
-        return IsOffStage(self) && !GetsBack() ? score - 1500 : score - Danger(self);
+        var needsCheck = IsOffStage(self)
+            || (!self.Grounded && (self.AttackTicks > 0 || self.Motion is Motion.AirDodge or Motion.Helpless)
+                && Math.Abs(Units(self.Pos.X)) > BoxRules.FloorHalfWidth - 100
+                && Math.Sign(self.Pos.X.Raw) == Math.Sign(self.Vel.X.Raw));
+        return needsCheck && !GetsBack() ? score - 1500 : score - Danger(self);
     }
 
     private int Clocks(int owner)
@@ -167,7 +171,7 @@ internal sealed class PerfectBot
         var y = Units(fighter.Pos.Y);
         if (x <= BoxRules.FloorHalfWidth && y >= 0)
             return x * 0.02f + (fighter.Motion == Motion.Helpless ? 15 : 0);
-        if (fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll)
+        if (fighter.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack)
             return 14;
 
         return 25
@@ -212,7 +216,9 @@ internal sealed class PerfectBot
         ref var self = ref _trial.Fighters[_self];
         for (var tick = 0; tick < 120; tick++)
         {
-            if (!IsOffStage(self))
+            if (self.Grounded || self.Motion is Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack)
+                return true;
+            if (!IsOffStage(self) && self.AttackTicks == 0 && self.Motion == Motion.Air)
                 return true;
             if (self.Pos.Y < Fix.FromInt(-250))
                 return false;
@@ -227,7 +233,7 @@ internal sealed class PerfectBot
 
     private static bool IsOffStage(in BoxFighter fighter) =>
         !fighter.Grounded
-        && fighter.Motion is not (Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll)
+        && fighter.Motion is not (Motion.LedgeHang or Motion.LedgeClimb or Motion.LedgeRoll or Motion.LedgeAttack)
         && (Math.Abs(Units(fighter.Pos.X)) > BoxRules.FloorHalfWidth || fighter.Pos.Y < default(Fix));
 
     /// <summary>Drifts home, and saves the jump and then the leap for when they are needed.</summary>
