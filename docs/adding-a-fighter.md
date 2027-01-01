@@ -13,7 +13,7 @@ Every fighter starts out with all of John's moves. A new one needs a body, a loo
    python tools/render_sprites.py <name>
    ```
 
-6. **Select screen.** Add a line to `game/Roster.cs`. The ID is the folder's name.
+6. **Select screen and move sets.** Add a line to `game/Roster.cs` (the ID is the folder's name) and describe its specials in `game/FighterGuide.cs`.
 7. **Effects and sounds.** If a special needs its own, see `game/BoxArena.cs`, `game/ImpactEffects.cs` and `game/MatchSounds.cs`.
 8. **Import, build and test.** Run Godot's `--import`, so that the `.import` files exist, and commit them with the pictures. Add tests like `tests/Bts.Sim.Tests/MossTests.cs`.
 9. **Docs.** Add the fighter to the table in the [README](../README.md#fighters).

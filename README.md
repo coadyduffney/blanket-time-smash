@@ -28,6 +28,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Special | U | B |
 | Shield, dodge | L or Shift | Triggers or left bumper |
 | Grab | H | Right bumper |
+| Move sets / How to play | F1 | |
 | Leave | Esc | |
 | Connection info | F3 | |
 

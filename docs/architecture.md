@@ -53,6 +53,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Lives, time and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
 | Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |
 | Switching between screens | `game/Main.cs` |
+| How to play and move sets | `game/HowToPlayScreen.cs`, `game/FighterGuide.cs` |
 | The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs`, `game/ArenaCamera.cs` |
 | Which sound plays when | `game/MatchSounds.cs` |
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |

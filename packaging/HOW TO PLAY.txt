@@ -27,6 +27,7 @@ CONTROLS
   Special           U                  B
   Shield, dodge     L or Shift         Triggers or left bumper
   Grab              H                  Right bumper
+  Move sets         F1
   Leave             Esc
   Connection info   F3
 
