@@ -137,6 +137,24 @@ def land(rng, v):
     return finish(out, 1.5, 0.4)
 
 
+def block(rng, v):
+    out = silence(0.2)
+    add_noise(out, rng, 900, 5000, 1.6, fade(0.014))
+    add_sweep(out, 620 + 40 * v, 430 + 30 * v, 0.06, 0.8, 0.02)
+    add_sweep(out, 170, 90, 0.05, 1, 0.02)
+    return finish(out, 1.8, 0.6)
+
+
+def shield_break(rng, v):
+    out = silence(0.9)
+    add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
+    for i in range(14):
+        pitch = rng.uniform(1600, 4800)
+        add_sweep(out, pitch, pitch * 0.96, rng.uniform(0.04, 0.14), 0.35, at=rng.uniform(0, 0.3))
+    add_sweep(out, 700, 90, 0.3, 1.1, 0.2)
+    return finish(out, 2.2, 0.85)
+
+
 def menu_move(rng, v):
     out = silence(0.07)
     add_noise(out, rng, 700, 3500, 1, fade(0.012))
@@ -153,7 +171,7 @@ def menu_choose(rng, v):
 
 SOUNDS = {
     swing: 3, hit: 4, heavy_hit: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
-    land: 2, menu_move: 1, menu_choose: 1,
+    land: 2, block: 3, shield_break: 1, menu_move: 1, menu_choose: 1,
 }
 
 

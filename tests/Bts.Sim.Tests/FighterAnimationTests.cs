@@ -17,6 +17,7 @@ public class FighterAnimationTests
             fighter.Motion = motion;
             foreach (var ticks in new[] { 0, 5, 500 })
             {
+                fighter.Grounded = ticks != 5;
                 fighter.MotionTicks = ticks;
                 var (name, tick) = FighterAnimation.Choose(fighter, 1000);
                 Assert.True(Animations.ContainsKey(name), name);

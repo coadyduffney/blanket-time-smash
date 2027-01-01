@@ -42,4 +42,18 @@ public static class BoxRules
     /// <summary>A hit stops both sides for a moment, longer for a stronger hit.</summary>
     public const int FreezeBase = 3;
     public const int FreezeMax = 13;
+
+    /// <summary>A full shield. Blocking a hit costs this much per point of damage, and holding it costs some too.</summary>
+    public const int ShieldMax = 6000;
+    public const int ShieldCostPerDamage = 110;
+    public const int ShieldDrain = 20;
+    public const int ShieldRegrowth = 8;
+
+    /// <summary>The bubble shrinks with what is left. Once it is smaller than the fighter, hits can get past it.</summary>
+    public const int ShieldRadiusFull = 44;
+    public const int ShieldRadiusEmpty = 16;
+
+    /// <summary>A broken shield throws its owner up and leaves them dizzy.</summary>
+    public const int BreakSpeed = 12;
+    public const int BrokenTicks = 240;
 }

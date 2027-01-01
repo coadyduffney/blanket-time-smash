@@ -31,6 +31,8 @@ FALL = pose(4, 4, 8, ((70, 30, 55), (70, 30, 55)), ((-8, 32, 10), (26, 48, 10)),
 LIMP = pose(14, 22, 26, ((20, 8, 30), (20, 8, 30)), ((4, 26, 12), (14, 30, 12)), toes=-40)
 HURT = pose(-14, -24, -18, ((62, 18, 40), (70, 18, 40)), ((34, 26, 12), (52, 22, 12)), toes=20)
 TUCK = pose(40, 42, 24, ((60, 100, 10), (60, 100, 10)), ((92, 118, 6), (98, 122, 6)))
+GUARD = pose(16, 20, -14, ((72, 118, -6), (78, 112, -6)), ((-14, 52, 12), (44, 58, 12)), twist=-6)
+DIZZY = pose(6, 12, 20, ((6, 14, 16), (6, 14, 16)), ((-8, 20, 12), (18, 26, 12)))
 HANG = pose(-4, -4, -14, ((158, 14, 2), (166, 10, 2)), ((-10, 30, 4), (8, 42, 4)), toes=-35, along=9)
 
 
@@ -105,6 +107,15 @@ def create(moves):
         "hang": loop(48, 6, (0, HANG), (24, {**HANG, "legs": ((6, 36, 4), (-8, 30, 4))})),
         "climb": once(20, 2, (0, HANG), (6, pose(18, 14, -10, both(60, 20, 10), ((50, 96, 6), (-6, 40, 6)))), (12, CROUCH), (20, STAND)),
         "roll": once(30, 2, (0, HANG), (9, TUCK), (10, {**TUCK, "flip": 20}), (25, {**TUCK, "flip": 360}), (30, {**STAND, "flip": 360})),
+        "shield": loop(40, 5, (0, GUARD), (20, {**GUARD, "chest": 24, "head": -18})),
+        "shieldDrop": once(7, 2, (0, GUARD), (7, STAND)),
+        "dodgeRoll": once(30, 1, (0, GUARD), (4, TUCK), (23, {**TUCK, "flip": -360}), (30, {**STAND, "flip": -360})),
+        "spotDodge": once(24, 2, (0, GUARD),
+                          (5, pose(-16, -14, 8, ((-30, 60, 30), (40, 70, 30)), ((20, 40, 8), (-8, 30, 8)), turn=75)),
+                          (16, pose(-20, -16, 8, ((-36, 60, 34), (46, 70, 34)), ((24, 44, 8), (-10, 34, 8)), turn=85)),
+                          (24, STAND)),
+        "dizzy": loop(64, 4, (0, {**DIZZY, "hips": -6, "twist": -14}), (16, {**DIZZY, "head": 30}),
+                      (32, {**DIZZY, "hips": 14, "twist": 14}), (48, {**DIZZY, "head": 6, "chest": 2})),
         "hurt": once(12, 3, (0, HURT), (12, {**HURT, "chest": -30, "arms": both(80, 14, 52)})),
         "tumble": loop(32, 2, *[(4 * i, {**HURT, "flip": -45 * i, "chest": -8}) for i in range(8)]),
         "jab": attack(moves["jab"],
@@ -171,5 +182,8 @@ def create(moves):
 # The soles touch the ground in these. In the others, the body stays at its normal height.
 GROUNDED = {
     "idle", "walk", "run", "dash", "skid", "crouch", "squat", "land", "jab", "dashAttack", "forwardTilt", "upTilt",
-    "downTilt", "forwardSmash", "upSmash", "downSmash",
+    "downTilt", "forwardSmash", "upSmash", "downSmash", "shield", "shieldDrop", "dodgeRoll", "spotDodge", "dizzy",
 }
+
+# While somersaulting in these, whatever is lowest touches the ground.
+ROLLING = {"roll", "dodgeRoll"}

@@ -46,6 +46,12 @@ internal static class MatchSounds
             case MatchEventKind.Land:
                 Sounds.Play("land", volume - 2);
                 break;
+            case MatchEventKind.Block:
+                Sounds.Play("block", volume);
+                break;
+            case MatchEventKind.Break:
+                Sounds.Play("shield_break", volume / 2);
+                break;
             case MatchEventKind.Fall:
                 Sounds.Play("knockout", volume / 2);
                 break;

@@ -50,6 +50,20 @@ public static class MovementRules
 
     public const int LandingTicks = 2;
 
+    /// <summary>How long lowering the shield takes. Only a jump can cut it short.</summary>
+    public const int ShieldDropTicks = 7;
+
+    public const int RollTicks = 30;
+    public const int RollSpeed = 8;
+    public const int RollMoveFrom = 4;
+    public const int RollMoveTo = 23;
+    public const int RollSafeFrom = 4;
+    public const int RollSafeTo = 20;
+
+    public const int SpotDodgeTicks = 24;
+    public const int SpotDodgeSafeFrom = 2;
+    public const int SpotDodgeSafeTo = 16;
+
     /// <summary>Landing from an air dodge. It slides, which is what makes a wavedash.</summary>
     public const int HeavyLandingTicks = 10;
     public static readonly Fix SlideFriction = Fix.Ratio(1, 2);

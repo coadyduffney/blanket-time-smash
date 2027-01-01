@@ -2,10 +2,10 @@ using Bts.Sim;
 
 namespace Bts.Rollback;
 
-public enum MatchEventKind { Swing, Hit, Jump, AirJump, Dash, Dodge, Ledge, Land, Fall }
+public enum MatchEventKind { Swing, Hit, Jump, AirJump, Dash, Dodge, Ledge, Land, Fall, Block, Break }
 
 /// <param name="Player">Whom it happened to.</param>
-/// <param name="By">Who landed a hit. For anything else, the player.</param>
+/// <param name="By">Who landed a hit, blocked or not. For anything else, the player.</param>
 public readonly record struct MatchEvent(MatchEventKind Kind, int Player, int By, int Tick);
 
 /// <summary>
@@ -40,6 +40,8 @@ public sealed class EventFeed
             Consider(new(MatchEventKind.Ledge, player, player, fighter.LedgeTick), state.Tick);
             Consider(new(MatchEventKind.Land, player, player, fighter.LandTick), state.Tick);
             Consider(new(MatchEventKind.Fall, player, player, fighter.FallTick), state.Tick);
+            Consider(new(MatchEventKind.Block, player, fighter.BlockBy, fighter.BlockTick), state.Tick);
+            Consider(new(MatchEventKind.Break, player, player, fighter.BreakTick), state.Tick);
         }
 
         return _new;

@@ -78,6 +78,7 @@ public static class Combat
         Span<int> launch = stackalloc int[BoxRules.MaxPlayers]; // That hit's place in the move's list.
         Span<Fix> speed = stackalloc Fix[BoxRules.MaxPlayers];
         Span<int> freeze = stackalloc int[BoxRules.MaxPlayers];
+        Span<int> blocked = stackalloc int[BoxRules.MaxPlayers]; // Damage that the shield takes, by target.
         Span<int> hitThisTick = stackalloc int[BoxRules.MaxPlayers]; // By attacker, one bit per target.
 
         for (int a = 0; a < state.PlayerCount; a++)
@@ -87,11 +88,11 @@ public static class Combat
 
             for (int t = 0; t < state.PlayerCount; t++)
             {
-                ref readonly BoxFighter target = ref state.Fighters[t];
+                ref BoxFighter target = ref state.Fighters[t];
                 if (t == a || !target.Active || (attacker.HitMask & (1 << t)) != 0) continue;
                 if (Movement.IsInvulnerable(target)) continue;
 
-                int found = FindHit(attacker, target);
+                int found = FindHit(attacker, target, out bool isBlocked);
                 if (found < 0) continue;
 
                 HitArea hit = Moves.Get(attacker.Move).Hits[found];
@@ -99,6 +100,14 @@ public static class Combat
                 hitThisTick[a] |= 1 << t;
                 int dealt = hit.Damage
                     + hit.Damage * BoxRules.ChargeDamagePercent * attacker.ChargeTicks / (100 * BoxRules.MaxChargeTicks);
+                if (isBlocked)
+                {
+                    blocked[t] += dealt;
+                    target.BlockTick = state.Tick;
+                    target.BlockBy = (sbyte)a;
+                    continue;
+                }
+
                 Fix hitSpeed = Fix.FromInt(hit.Knockback) + Fix.Ratio(hit.Growth * (target.Damage + dealt), 100);
                 if (damage[t] == 0 || hitSpeed > speed[t])
                 {
@@ -132,9 +141,21 @@ public static class Combat
 
         for (int t = 0; t < state.PlayerCount; t++)
         {
+            ref BoxFighter target = ref state.Fighters[t];
+            if (blocked[t] > 0)
+            {
+                target.ShieldHealth -= blocked[t] * BoxRules.ShieldCostPerDamage;
+                target.ShieldStun = 2 + blocked[t] / 2;
+                freeze[t] = Math.Max(freeze[t], Math.Min(BoxRules.FreezeBase + blocked[t] / 4, BoxRules.FreezeMax));
+                int away = state.Fighters[target.BlockBy].Pos.X > target.Pos.X ? -1 : 1;
+                if (damage[t] == 0)
+                    target.Vel = target.Vel with { X = Fix.Ratio(away * (6 + blocked[t]), 3) };
+                if (target.ShieldHealth <= 0 && damage[t] == 0) Movement.BreakShield(ref target, state.Tick);
+                target.ShieldHealth = Math.Max(target.ShieldHealth, 0);
+            }
             if (damage[t] == 0) continue;
 
-            ref BoxFighter target = ref state.Fighters[t];
+            target.ShieldStun = 0;
             Movement.LeaveGround(ref target);
             Stop(ref target);
             target.HitstunTicks = BoxRules.HitstunBase + target.HitPower * 13 / 10;
@@ -152,9 +173,15 @@ public static class Combat
         }
     }
 
-    /// <summary>The first hit area that reaches the target, or -1.</summary>
-    private static int FindHit(in BoxFighter attacker, in BoxFighter target)
+    /// <summary>How big the bubble around a fighter who holds their shield is.</summary>
+    public static int ShieldRadius(in BoxFighter fighter) =>
+        BoxRules.ShieldRadiusEmpty
+        + (BoxRules.ShieldRadiusFull - BoxRules.ShieldRadiusEmpty) * fighter.ShieldHealth / BoxRules.ShieldMax;
+
+    /// <summary>The first hit area that reaches the target, or -1. Anything that touches the shield is blocked.</summary>
+    private static int FindHit(in BoxFighter attacker, in BoxFighter target, out bool isBlocked)
     {
+        isBlocked = false;
         // Distance to the target in the direction the attacker faces, so both directions share one test.
         Fix ahead = target.Pos.X - attacker.Pos.X;
         if (attacker.Facing < 0) ahead = -ahead;
@@ -163,6 +190,22 @@ public static class Combat
         Fix height = Fix.FromInt(Movement.HeightOf(target));
 
         HitArea[] hits = Moves.Get(attacker.Move).Hits;
+        if (target.Motion == Motion.Shield)
+        {
+            Fix middle = above + Fix.FromInt(BoxRules.BoxHeight / 2);
+            Fix radius = Fix.FromInt(ShieldRadius(target));
+            for (int i = 0; i < hits.Length; i++)
+            {
+                HitArea hit = hits[i];
+                if (attacker.AttackTicks < hit.From || attacker.AttackTicks > hit.To) continue;
+                Fix x = ahead - Fix.Clamp(ahead, Fix.FromInt(hit.X), Fix.FromInt(hit.X + hit.Width));
+                Fix y = middle - Fix.Clamp(middle, Fix.FromInt(hit.Y), Fix.FromInt(hit.Y + hit.Height));
+                if (x * x + y * y >= radius * radius) continue;
+                isBlocked = true;
+                return i;
+            }
+        }
+
         for (int i = 0; i < hits.Length; i++)
         {
             HitArea hit = hits[i];

@@ -119,7 +119,7 @@ public class SimulationTests
         var state = Placed(-40, 20);
         var mirror = Placed(-20, 40);
         int hits = 0;
-        for (int tick = 0; tick < 3600; tick++)
+        for (int tick = 0; tick < 14_400; tick++)
         {
             var inputs = new InputFrame[2];
             for (int i = 0; i < 2; i++)
@@ -235,6 +235,11 @@ public class SimulationTests
             (ref BoxFighter f) => f.ChargeTicks++,
             (ref BoxFighter f) => f.LandingLag++,
             (ref BoxFighter f) => f.HitPower++,
+            (ref BoxFighter f) => f.ShieldHealth++,
+            (ref BoxFighter f) => f.ShieldStun++,
+            (ref BoxFighter f) => f.BlockTick++,
+            (ref BoxFighter f) => f.BlockBy++,
+            (ref BoxFighter f) => f.BreakTick++,
         };
         // Pos and Vel have two entries each.
         Assert.Equal(typeof(BoxFighter).GetFields().Length + 2, changes.Length);

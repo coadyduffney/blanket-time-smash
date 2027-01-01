@@ -116,6 +116,14 @@ public sealed partial class BoxArena : Node2D
                 for (var i = 0; i < 3; i++)
                     _effects.AddDust(feet, new Vector2(-fighter.Facing * (2 + 2 * i), 1 + i * 0.6f));
                 break;
+            case MatchEventKind.Block:
+                _effects.AddPuff(Middle(feet));
+                _camera.Shake(2 * share, ToUnits(fighter.Vel));
+                break;
+            case MatchEventKind.Break:
+                _effects.AddHit(Middle(feet), Vector2.Up, 1, PlayerColors[matchEvent.Player]);
+                _camera.Shake(12 * share, Vector2.Up);
+                break;
             case MatchEventKind.Jump or MatchEventKind.Land:
                 _effects.AddDust(feet, new Vector2(-4, 0.5f));
                 _effects.AddDust(feet, new Vector2(4, 0.5f));
@@ -149,7 +157,12 @@ public sealed partial class BoxArena : Node2D
             return;
 
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
+        {
             DrawAttack(_state.Fighters[player]);
+            DrawShield(_state.Fighters[player], PlayerColors[player]);
+            DrawStars(_state.Fighters[player]);
+        }
+
         _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
             DrawTag(_state.Fighters[player], _names[player], PlayerColors[player]);
@@ -201,6 +214,50 @@ public sealed partial class BoxArena : Node2D
     {
         float After(int tick) => tick == BoxRules.Never ? 0 : Math.Max(0, 1 - (_state!.Tick - tick) / (float)StretchTicks);
         return 1 + 0.14f * After(Math.Max(fighter.JumpTick, fighter.AirJumpTick)) - 0.14f * After(fighter.LandTick);
+    }
+
+    private void DrawShield(in BoxFighter fighter, Color color)
+    {
+        if (!fighter.Active || fighter.Motion != Motion.Shield)
+            return;
+
+        // It is drawn exactly as big as it is.
+        var middle = Middle(ToUnits(fighter.Pos));
+        if (fighter.FreezeTicks > 0)
+            middle.X += fighter.FreezeTicks % 2 == 0 ? 2 : -2;
+        var centre = _camera.ToScreen(middle);
+        var radius = Combat.ShieldRadius(fighter) * _camera.Zoom;
+        var isBlocking = fighter.ShieldStun > 0;
+        _overlay.DrawCircle(centre, radius, new Color(isBlocking ? color.Lerp(Colors.White, 0.6f) : color, 0.42f));
+        _overlay.DrawArc(centre, radius, 0, Mathf.Tau, 40, color.Lerp(Colors.White, 0.55f), 2.5f * _camera.Zoom, true);
+        _overlay.DrawArc(
+            centre, radius * 0.78f, Mathf.Pi * 1.1f, Mathf.Pi * 1.4f, 12, new Color(Colors.White, 0.7f),
+            4 * _camera.Zoom, true);
+    }
+
+    /// <summary>Stars that circle over the head of someone dizzy.</summary>
+    private void DrawStars(in BoxFighter fighter)
+    {
+        if (!fighter.Active || fighter.Motion != Motion.Broken || !fighter.Grounded)
+            return;
+
+        const int stars = 4;
+        const int corners = 10;
+        for (var i = 0; i < stars; i++)
+        {
+            var angle = _state!.Tick * 0.09f + i * Mathf.Tau / stars;
+            var at = ToUnits(fighter.Pos)
+                + new Vector2(26 * Mathf.Cos(angle), BoxRules.BoxHeight + 4 + 7 * Mathf.Sin(angle));
+            var shape = new Vector2[corners];
+            for (var corner = 0; corner < corners; corner++)
+            {
+                var size = corner % 2 == 0 ? 6 : 2.6f;
+                shape[corner] = _camera.ToScreen(
+                    at + Vector2.FromAngle(Mathf.Pi / 2 + corner * Mathf.Tau / corners) * size);
+            }
+
+            _overlay.DrawColoredPolygon(shape, new Color("ffd75a"));
+        }
     }
 
     private void DrawAttack(in BoxFighter fighter)

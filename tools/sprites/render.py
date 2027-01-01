@@ -52,7 +52,7 @@ def pose_at(keys, tick):
     return {name: blend(before[1][name], after[1][name], part) for name in before[1]}
 
 
-def apply(armature, p, grounded):
+def apply(armature, p, grounded, rolling):
     angles = {"hips": (p["hips"], 0, 0), "chest": (p["chest"], 0, p["twist"]),
               "head": (p["head"], 0, HEAD_TURN - p["twist"] * 0.8 + p["look"])}
     for side, arm, leg in zip("RL", p["arms"], p["legs"]):
@@ -70,6 +70,19 @@ def apply(armature, p, grounded):
         @ Matrix.Rotation(math.radians(BODY_TURN - p["turn"]), 4, "Z")
         @ Matrix.Translation((0, 0, PIVOT)) @ Matrix.Rotation(math.radians(p["flip"]), 4, "Y")
         @ Matrix.Translation((0, 0, -PIVOT)))
+    if rolling and p["flip"] % 360:
+        bpy.context.view_layer.update()
+        armature.matrix_world = Matrix.Translation((0, 0, -lowest_point())) @ armature.matrix_world
+
+
+def lowest_point():
+    lowest = math.inf
+    graph = bpy.context.evaluated_depsgraph_get()
+    for item in bpy.context.scene.objects:
+        if item.type == "MESH":
+            posed = item.evaluated_get(graph)
+            lowest = min(lowest, min((posed.matrix_world @ vert.co).z for vert in posed.data.vertices))
+    return lowest
 
 
 def set_up_scene():
@@ -206,7 +219,7 @@ def main():
         for name, animation in animations.items():
             frames[name] = {"length": animation["length"], "loop": animation["loop"], "frames": []}
             for tick in animation["ticks"]:
-                apply(armature, pose_at(animation["keys"], tick), name in module.GROUNDED)
+                apply(armature, pose_at(animation["keys"], tick), name in module.GROUNDED, name in module.ROLLING)
                 bpy.ops.render.render(write_still=True)
                 image, x, y = trim(add_sticker_edge(read_pixels(path)))
                 if images and images[-1].shape == image.shape and np.array_equal(images[-1], image):

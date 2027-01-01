@@ -60,6 +60,12 @@ public struct BoxFighter
     /// <summary>Ticks of lost control still to come.</summary>
     public int HitstunTicks;
 
+    /// <summary>What is left of the shield, out of <see cref="BoxRules.ShieldMax"/>.</summary>
+    public int ShieldHealth;
+
+    /// <summary>Ticks of being stuck in the shield after a block, still to come.</summary>
+    public int ShieldStun;
+
     public int Damage;
     public int Falls;
 
@@ -86,4 +92,10 @@ public struct BoxFighter
     public int LedgeTick;
     public int LandTick;
     public int FallTick;
+    public int BlockTick;
+
+    /// <summary>Whose hit was blocked at <see cref="BlockTick"/>.</summary>
+    public sbyte BlockBy;
+
+    public int BreakTick;
 }

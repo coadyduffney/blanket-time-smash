@@ -396,6 +396,7 @@ public class MovementTests
                     inputs[i] = new InputFrame(
                         (sbyte)(random.Next(-2, 3) * 50), (sbyte)(random.Next(-2, 3) * 50), (Buttons)random.Next(16));
             }
+            if (tick < 400) inputs[7] = Shield; // Random play never holds a shield for long enough to break it.
             Simulation.Step(state, inputs);
             foreach (var fighter in state.Fighters)
             {

@@ -31,6 +31,7 @@ public static class Simulation
             if (IsOutOfBounds(fighter.Pos)) Respawn(state, i);
         }
 
+        for (int i = 0; i < state.PlayerCount; i++) Movement.TryGrabLedge(state, i, inputs[i].StickY);
         Combat.ResolveHits(state);
         state.Tick++;
     }

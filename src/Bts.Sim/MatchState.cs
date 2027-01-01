@@ -25,6 +25,7 @@ public sealed class MatchState
         {
             slot.SwingTick = slot.HitTick = slot.JumpTick = slot.LandTick = slot.FallTick = BoxRules.Never;
             slot.AirJumpTick = slot.DashTick = slot.DodgeTick = slot.LedgeTick = BoxRules.Never;
+            slot.BlockTick = slot.BreakTick = BoxRules.Never;
         }
         for (int i = 0; i < playerCount; i++)
         {
@@ -52,6 +53,8 @@ public sealed class MatchState
         fighter.FastFalling = false;
         fighter.LedgeCooldown = 0;
         fighter.LedgeGrabs = 0;
+        fighter.ShieldHealth = BoxRules.ShieldMax;
+        fighter.ShieldStun = 0;
         Movement.SetMotion(ref fighter, Motion.Stand);
     }
 
@@ -116,6 +119,11 @@ public sealed class MatchState
             Add(ref hash, fighter.ChargeTicks);
             Add(ref hash, fighter.LandingLag);
             Add(ref hash, fighter.HitPower);
+            Add(ref hash, fighter.ShieldHealth);
+            Add(ref hash, fighter.ShieldStun);
+            Add(ref hash, fighter.BlockTick);
+            Add(ref hash, fighter.BlockBy);
+            Add(ref hash, fighter.BreakTick);
         }
         return hash;
     }

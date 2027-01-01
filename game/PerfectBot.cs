@@ -111,6 +111,7 @@ internal sealed class PerfectBot
         }
 
         score += Danger(other) * 0.6f - Distance(self, other);
+        score += Weakness(other) * 0.6f - Weakness(self);
         return IsOffStage(self) && !GetsBack() ? score - 1500 : score - Danger(self);
     }
 
@@ -130,6 +131,10 @@ internal sealed class PerfectBot
             + (fighter.AirJumpsUsed > 0 ? 20 : 0)
             + (fighter.Motion == Motion.Helpless ? 40 : 0);
     }
+
+    /// <summary>How much of the shield is gone, or much worse, being dizzy without one.</summary>
+    private static float Weakness(in BoxFighter fighter) =>
+        fighter.Motion == Motion.Broken ? 150 : 40f * (BoxRules.ShieldMax - fighter.ShieldHealth) / BoxRules.ShieldMax;
 
     /// <summary>Just outside the other's reach is the best place to wait.</summary>
     private static float Distance(in BoxFighter self, in BoxFighter other)
@@ -216,6 +221,15 @@ internal sealed class PerfectBot
         Add((1, 0, -Full, none), (4, 0, 0, none), (1, 0, 0, attack), (1, 0, 0, none));
         Add((1, 0, Full, none), (1, 0, 0, none)); // Climb.
         Add((1, 0, 0, shield), (1, 0, 0, none));
+        foreach (var hold in new[] { 5, 12, 20 })
+        {
+            Add((hold, 0, 0, shield), (1, 0, 0, none));
+            Add((hold, 0, 0, shield), (1, 0, -Full, shield), (1, 0, 0, none)); // Block, then dodge.
+            Add((hold, 0, 0, shield), (1, 0, 0, jump), (3, 0, 0, none), (1, 0, 0, attack), (1, 0, 0, none));
+            Add((hold, 0, 0, shield), (1, 0, 0, jump), (3, 0, 0, none), (1, 0, Full, attack), (1, 0, 0, none));
+        }
+
+        Add((1, 0, 0, shield), (1, 0, -Full, shield), (22, 0, 0, none), (1, 0, 0, attack), (1, 0, 0, none));
         foreach (var y in new[] { -1, 1 })
         {
             Add((1, 0, y * tilt, attack), (1, 0, 0, none));
@@ -255,6 +269,10 @@ internal sealed class PerfectBot
 
             foreach (var y in new[] { -60, 0, 50, Full })
                 Add((1, x, y, shield), (1, x, 0, none));
+
+            // Roll away, or behind the opponent and into an attack.
+            Add((1, 0, 0, shield), (1, x, 0, shield), (1, 0, 0, none));
+            Add((1, 0, 0, shield), (1, x, 0, shield), (28, 0, 0, none), (1, -x, 0, smash), (1, 0, 0, none));
 
             // Let go of the ledge and jump back in.
             Add((1, 0, -Full, none), (2, x, 0, none), (1, x, 0, jump), (4, x, 0, none), (1, x, 0, attack), (1, x, 0, none));
