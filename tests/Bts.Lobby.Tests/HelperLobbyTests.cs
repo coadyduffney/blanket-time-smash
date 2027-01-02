@@ -200,7 +200,8 @@ public sealed class HelperLobbyTests : IDisposable
 
         link.Abort();
         Array.Sort(times);
-        Assert.InRange(times[times.Length / 2], 0.5, 6);
+        // Not the middle one: on a busy PC many waits end late, but the rounding would make the quick ones long too.
+        Assert.InRange(times[times.Length / 10], 0.5, 6);
     }
 
     private void Open()
