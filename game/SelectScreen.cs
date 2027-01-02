@@ -2,38 +2,42 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Where a player chooses their fighter, their colour, how many bots to fight, and where.</summary>
+/// <summary>Where a player chooses their fighter with a token, their colour and how many bots to fight, and then where.</summary>
 internal sealed partial class SelectScreen : Control
 {
     private const int TileColumns = 4;
     private const int TileRows = 2;
     private const float TileSize = 122;
     private const float TileGap = 16;
-    private const float RowLeft = 582;
-    private const float ValueLeft = 810;
-    private const float ColorTop = 384;
-    private const float BotsTop = 440;
-    private const float StageTop = 496;
     private const float CardWidth = 98;
     private const float CardTop = 606;
     private const float CardFace = 66;
+    private const int Cards = OfflineTest.MaxBots + 1;
 
     private static readonly Vector2 TilesCorner = new(620, 104);
+    private static readonly Vector2 SwatchesCorner = new(770, 388);
 
+    private readonly HandToken _token;
+    private readonly Hand _hand;
     private readonly List<FighterTile> _tiles = [];
-    private readonly List<Button> _swatches = [];
-    private readonly Label _botLabel = CreateValue(88);
-    private readonly Label _stageLabel = CreateValue(186);
-    private readonly StagePreview _stagePreview = new();
+    private readonly List<HandSpot> _swatches = [];
+    private readonly List<HandSpot> _cards = [];
+    private readonly ReadyBanner _banner = new(new Vector2(914, 530), 560);
 
     /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _pictures = new();
     private readonly Node2D _texts = new();
     private FighterChoice _choice;
 
-    public SelectScreen(FighterChoice choice)
+    /// <summary>Lies over everything while the player chooses where to fight.</summary>
+    private StageSelect? _stages;
+
+    /// <param name="hasChosen">Whether the fighter is from the last match, so that the token already lies on it.</param>
+    public SelectScreen(FighterChoice choice, bool hasChosen)
     {
         _choice = choice;
+        _token = new HandToken(hasChosen ? Array.IndexOf(Roster.All, choice.Character) : null);
+        _hand = new Hand(new Vector2(510, 300), _token);
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
@@ -44,23 +48,6 @@ internal sealed partial class SelectScreen : Control
 
     public override void _Ready()
     {
-        var color = InkButton.ForMenu("Colour", 36);
-        var bots = InkButton.ForMenu("Bots", 36);
-        var stage = InkButton.ForMenu("Stage", 36);
-        var fight = InkButton.ForDark("Fight!", 44);
-        var back = InkButton.ForDark("Back");
-        color.Position = new Vector2(RowLeft, ColorTop);
-        bots.Position = new Vector2(RowLeft, BotsTop);
-        stage.Position = new Vector2(RowLeft, StageTop);
-        fight.Position = new Vector2(880, 622);
-        back.Position = new Vector2(1114, 630);
-
-        color.ChangesWith(change => ChangeColor((_choice.Color + change + Seating.Colors) % Seating.Colors));
-        bots.ChangesWith(ChangeBots);
-        stage.ChangesWith(ChangeStage);
-        fight.Pressed += () => Chosen?.Invoke(_choice);
-        back.Pressed += () => Left?.Invoke(_choice);
-
         for (var i = 0; i < TileColumns * TileRows; i++)
         {
             var character = i < Roster.All.Length ? Roster.All[i] : null;
@@ -70,24 +57,21 @@ internal sealed partial class SelectScreen : Control
                 Size = new Vector2(TileSize, TileSize),
             };
             AddChild(tile);
-            if (character is null)
-                continue;
-
-            tile.Pressed += () =>
-            {
-                Choose(_choice with { Character = character });
-                color.FocusNeighborTop = color.GetPathTo(tile);
-                fight.GrabFocus();
-            };
-            _tiles.Add(tile);
+            if (character is not null)
+                _tiles.Add(tile);
         }
 
-        foreach (var item in new[] { color, bots, stage, fight, back })
-            AddChild(item);
+        _hand.UseTiles(_tiles);
         for (var i = 0; i < Seating.Colors; i++)
-            AddChild(CreateSwatch(i));
-        AddChild(CreateRow(BotsTop + 11, ChangeBots, _botLabel));
-        AddChild(CreateRow(StageTop + 2, ChangeStage, _stagePreview, _stageLabel));
+            AddSwatch(i);
+        for (var i = 0; i < Cards; i++)
+            AddCard(i);
+
+        var back = InkButton.ForDark("Back");
+        back.Position = new Vector2(1114, 612);
+        back.Pressed += () => Left?.Invoke(_choice);
+        AddChild(back);
+        _hand.AddTarget(back);
 
         _pictures.Material = FighterSprites.Material;
         _pictures.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
@@ -95,49 +79,47 @@ internal sealed partial class SelectScreen : Control
         _texts.Draw += DrawTexts;
         AddChild(_pictures);
         AddChild(_texts);
+        AddChild(new HandHints(hasToken: true, Look.Soot) { Position = new Vector2(620, 439) });
+        AddChild(_banner);
+        _hand.AddTarget(_banner, OpenStages);
 
-        for (var i = 0; i < _tiles.Count; i++)
-        {
-            // Below the first row is the second, even where that has no tile right underneath.
-            var isLastRow = i / TileColumns == (_tiles.Count - 1) / TileColumns;
-            Control below = isLastRow ? color : _tiles[Math.Min(i + TileColumns, _tiles.Count - 1)];
-            _tiles[i].FocusNeighborBottom = _tiles[i].GetPathTo(below);
-            if (i >= TileColumns)
-                _tiles[i].FocusNeighborTop = _tiles[i].GetPathTo(_tiles[i - TileColumns]);
-            if (i > 0)
-            {
-                _tiles[i].FocusNeighborLeft = _tiles[i].GetPathTo(_tiles[i - 1]);
-                _tiles[i - 1].FocusNeighborRight = _tiles[i - 1].GetPathTo(_tiles[i]);
-            }
-        }
+        _hand.TokenMoved += tile =>
+            Choose(tile is { } index ? _choice with { Character = Roster.All[index] } : _choice);
+        _hand.TokenPlaced += tile => Choose(_choice with { Character = Roster.All[tile] });
+        _hand.ColorChanged += change => ChangeColor((_choice.Color + change + Seating.Colors) % Seating.Colors);
+        _hand.StartPressed += OpenStages;
+        _hand.Left += () => Left?.Invoke(_choice);
+        AddChild(_hand);
 
-        Connect(color, bots);
-        Connect(bots, stage);
-        Connect(stage, fight);
-        back.FocusNeighborTop = back.GetPathTo(stage);
-        foreach (var (from, to) in new[] { (fight, back), (back, fight) })
-            from.FocusNeighborLeft = from.FocusNeighborRight = from.GetPathTo(to);
-
-        var chosen = _tiles.Find(tile => tile.Character == _choice.Character) ?? _tiles[0];
-        color.FocusNeighborTop = color.GetPathTo(chosen);
+        InputDevices.Changed += ShowReady;
         Choose(_choice);
-        chosen.SelectQuietly();
     }
 
-    private static void Connect(Control upper, Control lower)
+    public override void _ExitTree() => InputDevices.Changed -= ShowReady;
+
+    private void ShowReady()
     {
-        upper.FocusNeighborBottom = upper.GetPathTo(lower);
-        lower.FocusNeighborTop = lower.GetPathTo(upper);
+        _hand.CanStart = !_token.IsHeld;
+        _banner.Show(!_token.IsHeld, ReadyBanner.PressStart());
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    private void OpenStages()
     {
-        if (!@event.IsActionPressed("ui_cancel"))
+        if (_token.IsHeld || _stages is not null)
             return;
 
-        GetViewport().SetInputAsHandled();
         Sounds.Play("menu_choose");
-        Left?.Invoke(_choice);
+        _stages = new StageSelect(_choice.Stage, _hand.MousePlace);
+        _stages.Pointed += stage => _choice = _choice with { Stage = stage };
+        _stages.Closed += () =>
+        {
+            _stages.QueueFree();
+            _stages = null;
+            _hand.Visible = true;
+        };
+        _stages.Chosen += stage => Chosen?.Invoke(_choice with { Stage = stage });
+        _hand.Visible = false;
+        AddChild(_stages);
     }
 
     private void ChangeColor(int color)
@@ -149,40 +131,32 @@ internal sealed partial class SelectScreen : Control
         Choose(_choice with { Color = color });
     }
 
-    private void ChangeBots(int change)
+    /// <summary>Pressing a bot sends it away, and pressing an open place adds one.</summary>
+    private void PressCard(int card)
     {
-        var count = Mathf.Clamp(_choice.BotCount + change, 0, OfflineTest.MaxBots);
-        if (count == _choice.BotCount)
-            return;
-
-        Sounds.Play("menu_move");
-        Choose(_choice with { BotCount = count });
-    }
-
-    private void ChangeStage(int change)
-    {
-        Sounds.Play("menu_move");
-        Choose(_choice with { Stage = StagePictures.After(_choice.Stage, change) });
+        Sounds.Play("menu_choose");
+        Choose(_choice with { BotCount = _choice.BotCount + (card <= _choice.BotCount ? -1 : 1) });
     }
 
     private void Choose(FighterChoice choice)
     {
         _choice = choice;
-        _botLabel.Text = choice.BotCount switch { 0 => "No bots", 1 => "1 bot", _ => $"{choice.BotCount} bots" };
-        _stageLabel.Text = StagePictures.NameOf(choice.Stage);
-        _stagePreview.Show(choice.Stage);
+        ShowReady();
+        _hand.Dress(Look.ColorOf(choice.Color), "P1");
         _pictures.QueueRedraw();
         _texts.QueueRedraw();
         _swatches.ForEach(swatch => swatch.QueueRedraw());
-        _tiles.ForEach(tile => tile.Show(tile.Character == choice.Character, Look.ColorOf(choice.Color)));
+        _cards.ForEach(card => card.QueueRedraw());
+        for (var i = 0; i < _tiles.Count; i++)
+            _tiles[i].Show(i == _token.Tile, Look.ColorOf(choice.Color));
         QueueRedraw();
     }
 
     /// <summary>Everyone who would play. The bots' characters are only drawn by lot when the match starts.</summary>
-    private (string Name, int Color, bool IsYou)[] Cards() =>
-    [
-        .. Seating.WithBots(_choice, new Random(0)).Select((seat, i) => (seat.Name, seat.Color, i == 0)),
-    ];
+    private Seat[] Seats() => Seating.WithBots(_choice, new Random(0));
+
+    /// <summary>Who the player has, or would have if they let go of the token here. Null if it is not over anyone.</summary>
+    private Character? Shown => _hand.ShownTile is { } tile ? Roster.All[tile] : null;
 
     public override void _Draw()
     {
@@ -192,20 +166,22 @@ internal sealed partial class SelectScreen : Control
         DrawSetTransform(new Vector2(48, 66), Mathf.DegToRad(-2));
         DrawString(Look.Shout, Vector2.Zero, "Choose your fighter", fontSize: 42, modulate: Look.Paper);
         DrawSetTransform(Vector2.Zero);
-
-        var cards = Cards();
-        for (var i = 0; i < cards.Length; i++)
-            DrawRect(CardPicture(i), Look.ColorOf(cards[i].Color).Darkened(0.5f));
+        DrawString(Look.Shout, new Vector2(620, SwatchesCorner.Y + 34), "Colour", fontSize: 32, modulate: Look.Soot);
     }
 
     private void DrawPictures()
     {
-        var sprites = FighterSprites.For(_choice.Character);
-        const float height = 455;
-        var size = new Vector2(height * sprites.Winner.GetWidth() / sprites.Winner.GetHeight(), height);
-        _pictures.DrawTextureRect(
-            sprites.Winner, new Rect2(new Vector2(292, 564) - new Vector2(size.X / 2, size.Y), size), tile: false,
-            Look.ColorOf(_choice.Color));
+        if (Shown is { } character)
+        {
+            var winner = FighterSprites.For(character).Winner;
+            const float height = 455;
+            var size = new Vector2(height * winner.GetWidth() / winner.GetHeight(), height);
+            _pictures.DrawTextureRect(
+                winner, new Rect2(new Vector2(292, 564) - new Vector2(size.X / 2, size.Y), size), tile: false,
+                Look.ColorOf(_choice.Color));
+            _pictures.DrawTextureRect(
+                FighterSprites.For(character).Portrait, CardPicture(0), tile: false, Look.ColorOf(_choice.Color));
+        }
 
         foreach (var tile in _tiles)
         {
@@ -213,19 +189,18 @@ internal sealed partial class SelectScreen : Control
                 FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(11, 2), 100, 100),
                 tile: false, Look.ColorOf(_choice.Color));
         }
-
-        var cards = Cards();
-        for (var i = 0; i < cards.Length; i++)
-        {
-            if (cards[i].IsYou || Roster.All.Length == 1)
-                _pictures.DrawTextureRect(sprites.Portrait, CardPicture(i), tile: false, Look.ColorOf(cards[i].Color));
-        }
     }
 
     private void DrawTexts()
     {
+        if (Shown is null)
+        {
+            _texts.DrawString(
+                Look.Shout, new Vector2(92, 430), "?", HorizontalAlignment.Center, 400, 260, new Color(Look.Soot, 0.4f));
+        }
+
         const float room = 400;
-        var name = _choice.Character.Name;
+        var name = Shown?.Name ?? "Who will it be?";
         var fontSize = 46;
         while (fontSize > 20 && Look.Shout.GetStringSize(name, fontSize: fontSize).X > room)
             fontSize--;
@@ -234,93 +209,54 @@ internal sealed partial class SelectScreen : Control
         _texts.DrawString(
             Look.Shout, new Vector2(-room / 2, fontSize * 0.34f), name, HorizontalAlignment.Center, room, fontSize);
         _texts.DrawSetTransform(Vector2.Zero);
-
-        DrawCheck(_tiles.Find(tile => tile.Character == _choice.Character)!);
-
-        var cards = Cards();
-        for (var i = 0; i < cards.Length; i++)
-        {
-            var picture = CardPicture(i);
-            if (!cards[i].IsYou && Roster.All.Length > 1)
-            {
-                _texts.DrawString(
-                    Look.Shout, picture.Position + new Vector2(0, 46), "?", HorizontalAlignment.Center, CardFace, 36,
-                    Look.Paper);
-            }
-
-            _texts.DrawString(
-                Look.PlainBold, new Vector2(picture.Position.X - 12, picture.End.Y + 21), cards[i].Name,
-                HorizontalAlignment.Center, CardFace + 24, 15, cards[i].IsYou ? Colors.White : Look.Cream);
-        }
-    }
-
-    /// <summary>A tick on the corner of the chosen fighter's tile.</summary>
-    private void DrawCheck(FighterTile tile)
-    {
-        var middle = tile.Position + new Vector2(TileSize - 4, 4);
-        _texts.DrawCircle(middle, 21, Look.Paper, antialiased: true);
-        _texts.DrawCircle(middle, 17, new Color("2f9e4f"), antialiased: true);
-        _texts.DrawPolyline(
-            [middle + new Vector2(-8, 0), middle + new Vector2(-2, 7), middle + new Vector2(9, -6)], Colors.White, 5,
-            antialiased: true);
     }
 
     private static Rect2 CardPicture(int card) => new(48 + card * CardWidth, CardTop, CardFace, CardFace);
 
-    private Button CreateSwatch(int color)
+    /// <summary>One of the places in the match along the bottom. All but the player's own can be pressed.</summary>
+    private void AddCard(int place)
     {
-        var swatch = new Button
+        var picture = CardPicture(place);
+        var card = new HandSpot { Position = picture.Position, Size = picture.Size + new Vector2(0, 28) };
+        card.Draw += () =>
         {
-            Flat = true,
-            FocusMode = FocusModeEnum.None,
-            Position = new Vector2(ValueLeft + color * 37, ColorTop + 6),
-            Size = new Vector2(34, 44),
+            var face = new Rect2(Vector2.Zero, picture.Size);
+            var seats = Seats();
+            var isOpen = place >= seats.Length;
+            if (card.IsPointed)
+                card.DrawRect(face.Grow(5), Look.Paper);
+            card.DrawRect(face, isOpen ? new Color("2c3135") : Look.ColorOf(seats[place].Color).Darkened(0.5f));
+            if (isOpen || place > 0)
+            {
+                card.DrawString(
+                    Look.Shout, new Vector2(0, 46), isOpen ? "+" : "?", HorizontalAlignment.Center, CardFace, 36,
+                    isOpen ? new Color(Look.Cream, 0.5f) : Look.Paper);
+            }
+
+            var text = isOpen ? "Add bot" : place > 0 && card.IsPointed ? "Remove" : seats[place].Name;
+            card.DrawString(
+                Look.PlainBold, new Vector2(-14, CardFace + 23), text, HorizontalAlignment.Center, CardFace + 28, 14,
+                place == 0 ? Colors.White : new Color(Look.Cream, isOpen && !card.IsPointed ? 0.5f : 1));
         };
+        AddChild(card);
+        _cards.Add(card);
+        if (place > 0)
+            _hand.AddTarget(card, () => PressCard(place));
+    }
+
+    private void AddSwatch(int color)
+    {
+        var swatch = new HandSpot { Position = SwatchesCorner + new Vector2(color * 39, 0), Size = new Vector2(39, 46) };
         swatch.Draw += () =>
         {
             var isChosen = color == _choice.Color;
-            if (isChosen)
-                swatch.DrawCircle(swatch.Size / 2, 17, Look.Paper, antialiased: true);
-            swatch.DrawCircle(swatch.Size / 2, isChosen ? 15 : 13, Look.Soot, antialiased: true);
-            swatch.DrawCircle(swatch.Size / 2, isChosen ? 12 : 10, Look.ColorOf(color), antialiased: true);
+            if (isChosen || swatch.IsPointed)
+                swatch.DrawCircle(swatch.Size / 2, 18, Look.Paper, antialiased: true);
+            swatch.DrawCircle(swatch.Size / 2, isChosen ? 16 : 14, Look.Soot, antialiased: true);
+            swatch.DrawCircle(swatch.Size / 2, isChosen ? 13 : 11, Look.ColorOf(color), antialiased: true);
         };
-        swatch.Pressed += () => ChangeColor(color);
+        AddChild(swatch);
         _swatches.Add(swatch);
-        return swatch;
-    }
-
-    private static Label CreateValue(float width)
-    {
-        var label = Look.Label("", Look.PlainBold, 20, Look.Soot);
-        label.CustomMinimumSize = new Vector2(width, 0);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        return label;
-    }
-
-    /// <summary>What was chosen, between two arrows for the mouse.</summary>
-    private static HBoxContainer CreateRow(float top, Action<int> apply, params Control[] values)
-    {
-        var row = new HBoxContainer { Position = new Vector2(ValueLeft + 4, top) };
-        row.AddThemeConstantOverride("separation", 8);
-        row.AddChild(CreateArrow("<", () => apply(-1)));
-        foreach (var value in values)
-            row.AddChild(value);
-        row.AddChild(CreateArrow(">", () => apply(1)));
-        return row;
-    }
-
-    private static Button CreateArrow(string text, Action apply)
-    {
-        var arrow = new Button
-        {
-            Text = text,
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(34, 30),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        arrow.AddThemeFontOverride("font", Look.PlainBold);
-        arrow.AddThemeFontSizeOverride("font_size", 18);
-        arrow.Pressed += apply;
-        return arrow;
+        _hand.AddTarget(swatch, () => ChangeColor(color));
     }
 }

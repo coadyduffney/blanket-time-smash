@@ -73,16 +73,25 @@ public class LobbyRoomTests
     }
 
     [Fact]
-    public void NobodyChangesWhileReady()
+    public void ThoseWhoChangeWhileReadyStayReady()
     {
         JoinTwo();
         Room(2).SetReady(true);
         Room(2).Choose(FighterKind.Moss, 6);
-        Assert.Equal(FighterKind.John, Room(2).Mine.Kind);
+        Run();
 
-        Room(2).SetReady(false);
+        var seat = Room(1).Seats[1];
+        Assert.Equal((FighterKind.Moss, 6, Presence.Ready), (seat.Kind, (int)seat.Color, seat.Presence));
+        AssertAllAgree();
+    }
+
+    [Fact]
+    public void NobodyChangesDuringAMatch()
+    {
+        JoinTwo();
+        StartMatch();
         Room(2).Choose(FighterKind.Moss, 6);
-        Assert.Equal(FighterKind.Moss, Room(2).Mine.Kind);
+        Assert.Equal(FighterKind.John, Room(2).Mine.Kind);
     }
 
     [Fact]
@@ -136,11 +145,17 @@ public class LobbyRoomTests
 
         Room(2).SetReady(true);
         Run();
+        Assert.False(Room(1).CanStart); // The host has to choose too.
+
+        Room(1).SetReady(true);
+        Run();
         Assert.True(Room(1).CanStart);
         Assert.False(Room(2).CanStart);
+        Assert.True(Room(2).IsEveryoneReady); // So everyone can see it.
 
         Join(3, FighterKind.Moss, 2);
         Assert.False(Room(1).CanStart); // Not even before anything is known of the third.
+        Assert.False(Room(2).IsEveryoneReady);
     }
 
     [Fact]
@@ -165,6 +180,7 @@ public class LobbyRoomTests
     public void AStartThatGotLostIsRepeated()
     {
         JoinTwo();
+        Room(1).SetReady(true);
         Room(2).SetReady(true);
         Run();
         _lobby.IsDeaf = true;
@@ -222,6 +238,7 @@ public class LobbyRoomTests
         Assert.True(Room(2).IsHost);
         Assert.Equal([2ul, 3ul], Room(3).Seats.Select(seat => seat.Id));
         Assert.Equal((7, 3, StageId.Lot), (Room(3).Lives, Room(3).Minutes, Room(3).Stage));
+        Room(2).SetReady(true);
         Room(3).SetReady(true);
         Run();
         Room(2).Start(_random);
@@ -325,7 +342,7 @@ public class LobbyRoomTests
     private void StartMatch()
     {
         foreach (var (_, room) in _players)
-            room.SetReady(!room.IsHost);
+            room.SetReady(true);
         Run();
         Room(_players[0].Service.Owner).Start(_random);
         Run();
