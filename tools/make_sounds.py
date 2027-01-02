@@ -269,10 +269,30 @@ def shield_break(rng, v):
     return finish(out, 2.2, 0.85)
 
 
+def count(rng, v):
+    """The beep of each number of the countdown."""
+    out = silence(0.4)
+    add_sweep(out, 880, 880, 0.09, 1.0, glide=0.01)
+    add_sweep(out, 1760, 1760, 0.05, 0.3, glide=0.01)
+    add_noise(out, rng, 2000, 6000, 0.4, fade(0.01))
+    return finish(out, 1.4, 0.6)
+
+
+def go(rng, v):
+    """The start of the fight: higher than the beeps, with a blast under it."""
+    out = silence(0.9)
+    add_sweep(out, 1320, 1320, 0.3, 0.9, glide=0.01)
+    add_sweep(out, 1980, 1980, 0.2, 0.4, glide=0.01)
+    add_sweep(out, 2640, 2640, 0.1, 0.25, glide=0.01)
+    add_sweep(out, 400, 70, 0.22, 1.4, 0.06)
+    add_noise(out, rng, 300, 7000, 1.6, fade(0.08), 200, 1500)
+    return finish(out, 2.0, 0.9)
+
+
 SOUNDS = {
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
     land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
-    nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1,
+    nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1, count: 1, go: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
 # downloaded pack. See docs/music-and-sound.md.

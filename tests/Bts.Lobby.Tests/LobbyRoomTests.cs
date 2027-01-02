@@ -155,7 +155,7 @@ public class LobbyRoomTests
         var guest = Room(2).Match!;
         Assert.Equal((host.MatchId, host.Seed, host.Rules), (guest.MatchId, guest.Seed, guest.Rules));
         Assert.Equal(host.Seats, guest.Seats);
-        Assert.Equal(new MatchRules(3, 5 * 3600), guest.Rules);
+        Assert.Equal(new MatchRules(3, 5 * 3600, MatchRules.StartCountdown), guest.Rules);
         Assert.Equal((StageId.Bog, StageId.Bog), (host.Stage, guest.Stage));
         Assert.True(_lobby.IsPlaying);
         Assert.All(Room(1).Seats, seat => Assert.Equal(Presence.Playing, seat.Presence));
@@ -280,7 +280,7 @@ public class LobbyRoomTests
             return new RollbackSession(config, new MatchTransport(player.Service, ids));
         }).ToArray();
 
-        for (var tick = 0; tick < 3700; tick++)
+        for (var tick = 0; tick < 3700 + MatchRules.StartCountdown; tick++)
         {
             _nowMs += tick % 3 == 0 ? 16 : 17;
             for (var i = 0; i < sessions.Length; i++)

@@ -27,6 +27,9 @@ public sealed class MatchState
 
     public bool HasEnded => EndTick != BoxRules.Never;
 
+    /// <summary>Whether the match has not started yet: fighters stand still until the countdown is over.</summary>
+    public bool IsCountingDown => Tick < Rules.Countdown;
+
     private MatchState() { }
 
     /// <param name="kinds">Who everyone is. Players past its end are John.</param>
@@ -122,6 +125,7 @@ public sealed class MatchState
         Add(ref hash, PlayerCount);
         Add(ref hash, Rules.Lives);
         Add(ref hash, Rules.Ticks);
+        Add(ref hash, Rules.Countdown);
         Add(ref hash, (byte)StageId);
         Add(ref hash, EndTick);
         foreach (ref readonly BoxFighter fighter in Fighters.AsSpan())

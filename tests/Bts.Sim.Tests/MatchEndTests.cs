@@ -25,7 +25,7 @@ public class MatchEndTests
 
     [Theory, InlineData(1, 0, 0), InlineData(2, 4, 28800), InlineData(4, 4, 28800), InlineData(5, 2, 28800), InlineData(8, 2, 28800)]
     public void StandardRulesDependOnThePlayerCount(int players, int lives, int ticks) =>
-        Assert.Equal(new MatchRules(lives, ticks), MatchRules.Standard(players));
+        Assert.Equal(new MatchRules(lives, ticks, players > 1 ? MatchRules.StartCountdown : 0), MatchRules.Standard(players));
 
     [Fact]
     public void TheLastOneStandingWins()
