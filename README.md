@@ -48,7 +48,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Tech: spring up from a strong hit | Shield just before landing. To roll, already hold a direction while you are still stunned | The same |
 | Land faster from an air attack | Shield just before landing | The same |
 | Move sets / How to play | F1 | Menu |
-| Leave | Esc | Menu, then Leave |
+| Pause menu, to resume or leave | Esc | Menu, then Leave |
 | Connection info | F3 | View |
 | Back, in menus | Esc | B |
 
