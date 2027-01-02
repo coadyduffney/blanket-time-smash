@@ -6,7 +6,8 @@ namespace Bts.Game;
 
 /// <summary>
 /// Where everyone who joined chooses a fighter with their token, and the host starts the match. Everyone is ready
-/// while their token lies on a fighter. Then the host chooses the stage, and that starts the match.
+/// while their token lies on a fighter. Then the host chooses the stage, and that starts the match. The host can also
+/// choose it before, while the others still make up their minds.
 /// </summary>
 internal sealed partial class LobbyScreen : Control
 {
@@ -43,12 +44,18 @@ internal sealed partial class LobbyScreen : Control
     private readonly List<HandSpot> _arrows = [];
     private readonly InkButton _copy = InkButton.ForDark("Copy", 26);
     private readonly InkButton _leave = InkButton.ForDark("Leave", 26);
-    private readonly StagePreview _stagePreview = new() { Position = new Vector2(898, StageRow - 27) };
+    private readonly StagePreview _stagePreview = new() { Position = new Vector2(764, StageRow - 27) };
+
+    /// <summary>The whole row of the stage, which the host can press.</summary>
+    private readonly HandSpot _stageRow = new() { Position = new Vector2(756, StageRow - 34), Size = new Vector2(512, 68) };
     private readonly ReadyBanner _banner = new(new Vector2(640, 296), 760);
     private readonly Hand _hand;
 
     /// <summary>Lies over everything while the host chooses where to fight.</summary>
     private StageSelect? _stages;
+
+    /// <summary>Whether choosing a stage there also starts the match.</summary>
+    private bool _stagesStart;
     private int _copiedTicks;
 
     /// <param name="hasChosen">Whether the fighter is from the last match, so that the token already lies on it.</param>
@@ -100,6 +107,9 @@ internal sealed partial class LobbyScreen : Control
             AddArrow(MinutesRow, direction, () => ChangeRules(0, direction));
         }
 
+        _stageRow.Draw += DrawStageRow;
+        AddChild(_stageRow);
+        _hand.AddTarget(_stageRow, () => OpenStages(start: false));
         AddChild(_stagePreview);
         for (var i = 0; i < Seating.Colors; i++)
             AddSwatch(i);
@@ -112,7 +122,7 @@ internal sealed partial class LobbyScreen : Control
         AddChild(_texts);
         AddChild(new HandHints(hasToken: true, Look.Cream) { Position = new Vector2(48, 682) });
         AddChild(_banner);
-        _hand.AddTarget(_banner, OpenStages);
+        _hand.AddTarget(_banner, () => OpenStages(start: true));
 
         _hand.TokenMoved += tile =>
         {
@@ -126,7 +136,7 @@ internal sealed partial class LobbyScreen : Control
         };
         _hand.TokenTaken += () => _room.SetReady(false);
         _hand.ColorChanged += ChangeColor;
-        _hand.StartPressed += OpenStages;
+        _hand.StartPressed += () => OpenStages(start: true);
         _hand.Left += () => Left?.Invoke();
         AddChild(_hand);
 
@@ -139,7 +149,7 @@ internal sealed partial class LobbyScreen : Control
     {
         if (_copiedTicks > 0 && --_copiedTicks == 0)
             _copy.Text = "Copy";
-        if (_stages is not null && !_room.CanStart)
+        if (_stages is not null && _stagesStart && !_room.CanStart)
             CloseStages(); // Someone left, joined or took their token back.
 
         // Only the host can change the rules. Everyone else just sees them.
@@ -154,6 +164,7 @@ internal sealed partial class LobbyScreen : Control
         for (var i = 0; i < _tiles.Count; i++)
             _tiles[i].Show(i == _token.Tile, Look.ColorOf(_room.Mine.Color));
         _stagePreview.Show(_room.Stage);
+        _stageRow.QueueRedraw();
         _swatches.ForEach(swatch => swatch.QueueRedraw());
         _pictures.QueueRedraw();
         _texts.QueueRedraw();
@@ -165,19 +176,24 @@ internal sealed partial class LobbyScreen : Control
     /// <summary>What is on the token of the player in this spot. Nothing until the host has given them one.</summary>
     private static string LabelOf(int spot) => spot < 0 ? "" : $"P{spot + 1}";
 
-    private void OpenStages()
+    /// <param name="start">Whether to start the match with the stage, or only to choose it for later.</param>
+    private void OpenStages(bool start)
     {
-        if (!_room.CanStart || _stages is not null)
+        if (_stages is not null || !(start ? _room.CanStart : _room.IsHost))
             return;
 
         Sounds.Play("menu_choose");
+        _stagesStart = start;
         _stages = new StageSelect(_room.Stage, _hand.MousePlace);
         _stages.Pointed += _room.SetStage; // The others see what the host is looking at.
         _stages.Closed += CloseStages;
         _stages.Chosen += stage =>
         {
             _room.SetStage(stage);
-            _room.Start(Random.Shared);
+            if (start)
+                _room.Start(Random.Shared);
+            else
+                CloseStages();
         };
         _hand.Visible = false;
         AddChild(_stages);
@@ -229,7 +245,6 @@ internal sealed partial class LobbyScreen : Control
 
         DrawRow(LivesRow, "Lives", $"{_room.Lives}", 30);
         DrawRow(MinutesRow, "Minutes", $"{_room.Minutes}", 30);
-        DrawRow(StageRow, null, StagePictures.NameOf(_room.Stage), 20);
 
         for (var spot = 0; spot < Spots; spot++)
         {
@@ -247,13 +262,29 @@ internal sealed partial class LobbyScreen : Control
             Look.Plain, new Vector2(1050, 571), Hint(), width: 196, fontSize: 16, modulate: Look.Cream);
     }
 
-    private void DrawRow(float middle, string? title, string value, int size)
+    /// <summary>What the stage is. It says that it can be pressed to whoever can do that.</summary>
+    private void DrawStageRow()
     {
-        if (title is not null)
-            DrawString(Look.Shout, new Vector2(898, middle + 11), title, fontSize: 30, modulate: Look.Soot);
+        var isPointed = _stageRow.IsPointed && _room.IsHost;
+        if (isPointed)
+            _stageRow.DrawRect(new Rect2(Vector2.Zero, _stageRow.Size), Look.Soot);
+        var color = isPointed ? Look.Paper : Look.Soot;
+        _stageRow.DrawString(Look.Shout, new Vector2(142, 45), "Stage", fontSize: 30, modulate: color);
+        const float room = 240;
+        var left = ValueMiddle - _stageRow.Position.X - room / 2;
+        _stageRow.DrawString(
+            Look.Shout, new Vector2(left, _room.IsHost ? 34 : 41), StagePictures.NameOf(_room.Stage),
+            HorizontalAlignment.Center, room, 20, color);
+        if (_room.IsHost)
+            _stageRow.DrawString(Look.Plain, new Vector2(left, 55), "Press to change", HorizontalAlignment.Center, room, 14, color);
+    }
+
+    private void DrawRow(float middle, string title, string value, int size)
+    {
+        DrawString(Look.Shout, new Vector2(898, middle + 11), title, fontSize: 30, modulate: Look.Soot);
         const float room = 240;
         DrawString(
-            Look.Shout, new Vector2((title is null ? 1126 : ValueMiddle) - room / 2, middle + size * 0.37f), value,
+            Look.Shout, new Vector2(ValueMiddle - room / 2, middle + size * 0.37f), value,
             HorizontalAlignment.Center, room, size, Look.Soot);
     }
 

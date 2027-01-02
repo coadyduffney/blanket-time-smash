@@ -89,7 +89,7 @@ The game shows the controls of whichever you used last, with the names that are 
 
 ## Stages
 
-Once everyone is ready, whoever hosts presses Start and picks the stage, or a random one. In practice you pick it yourself.
+Once everyone is ready, whoever hosts presses Start and picks the stage, or a random one. The host can also choose it earlier, by pressing the stage in the lobby. In practice you pick it yourself.
 
 <table>
   <tr>
