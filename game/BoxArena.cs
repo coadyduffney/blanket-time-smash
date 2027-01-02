@@ -9,6 +9,13 @@ public sealed partial class BoxArena : Node2D
 {
     private const int TagFontSize = 15;
 
+    /// <summary>With more players than this, names move out of each other's way.</summary>
+    private const int MostPlainTags = 4;
+
+    /// <summary>The space between names, in pixels, and the part of the way that they move per tick.</summary>
+    private const float TagGap = 8;
+    private const float TagGlide = 0.3f;
+
     /// <summary>Launch speed at which hits look their strongest.</summary>
     private const float FullStrengthPower = 24;
 
@@ -43,6 +50,10 @@ public sealed partial class BoxArena : Node2D
     private readonly Node2D _overlay = new();
     private readonly FighterBubbles _bubbles;
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
+
+    /// <summary>How far each name is moved up to keep clear of the others, in pixels. Null is someone without a name.</summary>
+    private readonly float?[] _tagRise = new float?[BoxRules.MaxPlayers];
+    private int _localPlayer;
     private MatchState? _state;
     private StagePictures? _stage;
     private IReadOnlyList<Seat> _seats = [];
@@ -113,6 +124,7 @@ public sealed partial class BoxArena : Node2D
 
         _camera.Follow(state);
         _bubbles.Show(state, seats, _camera, localPlayer);
+        PlaceTags(state, localPlayer);
         QueueRedraw();
         _fighters.QueueRedraw();
         _overlay.QueueRedraw();
@@ -243,9 +255,11 @@ public sealed partial class BoxArena : Node2D
         _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
         {
-            if (!_bubbles.IsShown(player))
-                DrawTag(_state.Fighters[player], _seats[player].Name, ColorOf(player));
+            if (player != _localPlayer)
+                DrawTag(player);
         }
+
+        DrawTag(_localPlayer);
     }
 
     /// <summary>Darkens what is beyond the boundary, so that everyone sees how far they can go.</summary>
@@ -866,17 +880,48 @@ public sealed partial class BoxArena : Node2D
     }
 
     /// <summary>The name, with a small arrow down to the fighter.</summary>
-    private void DrawTag(in BoxFighter fighter, string name, Color color)
+    private void DrawTag(int player)
     {
-        if (!fighter.Active)
+        if (_tagRise[player] is not { } rise)
             return;
 
-        var head = _camera.ToScreen(ToUnits(fighter.Pos) + new Vector2(0, Bodies.Get(fighter.Kind).Height * 1.1f));
-        _overlay.DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], color);
+        ref readonly var fighter = ref _state!.Fighters[player];
+        var head = _camera.ToScreen(OverHead(fighter));
+        _overlay.DrawColoredPolygon([head, head + new Vector2(-6, -7), head + new Vector2(6, -7)], ColorOf(player));
 
-        DrawTagLine(name, head + new Vector2(0, -12), TagFontSize, Colors.White);
+        head.Y -= rise;
+        DrawTagLine(_seats[player].Name, head + new Vector2(0, -12), TagFontSize, Colors.White);
         DrawRepacking(fighter, head);
     }
+
+    /// <summary>In a large match, moves names up that would cover each other. Your own stays where it is.</summary>
+    private void PlaceTags(MatchState state, int localPlayer)
+    {
+        _localPlayer = localPlayer;
+        Span<System.Numerics.Vector2?> places = stackalloc System.Numerics.Vector2?[state.PlayerCount];
+        Span<float> widths = stackalloc float[state.PlayerCount];
+        Span<int> rows = stackalloc int[state.PlayerCount];
+        for (var player = 0; player < state.PlayerCount; player++)
+        {
+            if (!state.Fighters[player].Active || _bubbles.IsShown(player))
+                continue;
+
+            var head = _camera.ToSteadyScreen(OverHead(state.Fighters[player]));
+            places[player] = new System.Numerics.Vector2(head.X, head.Y);
+            widths[player] = Look.PlainBold.GetStringSize(_seats[player].Name, fontSize: TagFontSize).X + TagGap;
+        }
+
+        if (state.PlayerCount > MostPlainTags)
+            NameRows.Choose(places, widths, localPlayer, rows);
+        for (var player = 0; player < state.PlayerCount; player++)
+        {
+            var rise = rows[player] * NameRows.RowHeight;
+            _tagRise[player] = places[player] is null ? null : Mathf.Lerp(_tagRise[player] ?? rise, rise, TagGlide);
+        }
+    }
+
+    private static Vector2 OverHead(in BoxFighter fighter) =>
+        ToUnits(fighter.Pos) + new Vector2(0, Bodies.Get(fighter.Kind).Height * 1.1f);
 
     private void DrawTagLine(string text, Vector2 baselineCentre, int size, Color color)
     {

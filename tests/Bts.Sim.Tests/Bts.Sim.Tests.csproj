@@ -25,6 +25,7 @@
     <Compile Include="../../game/BotInput.cs" Link="BotInput.cs" />
     <Compile Include="../../game/BubbleLayout.cs" Link="BubbleLayout.cs" />
     <Compile Include="../../game/Landing.cs" Link="Landing.cs" />
+    <Compile Include="../../game/NameRows.cs" Link="NameRows.cs" />
     <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
     <Compile Include="../../game/FighterAnimation.cs" Link="FighterAnimation.cs" />
     <Compile Include="../../game/PadNames.cs" Link="PadNames.cs" />
