@@ -6,10 +6,10 @@ namespace Bts.Game;
 /// <summary>Where to fight, which is chosen last. It lies over the screen where the fighters were chosen.</summary>
 internal sealed partial class StageSelect : Control
 {
-    private const int Columns = 3;
+    private const int Columns = 4;
 
-    private static readonly Vector2 PictureSize = new(224, 126);
-    private static readonly Vector2 Step = new(244, 160);
+    private static readonly Vector2 PictureSize = new(166, 93);
+    private static readonly Vector2 Step = new(186, 126);
     private static readonly Vector2 Corner = new(48, 128);
     private static readonly Rect2 Large = new(816, 190, 416, 234);
 
@@ -62,20 +62,20 @@ internal sealed partial class StageSelect : Control
 
     private void AddTile(int place, StageId? stage)
     {
-        var tile = new HandSpot { Position = CornerOf(place), Size = PictureSize + new Vector2(0, 28) };
+        var tile = new HandSpot { Position = CornerOf(place), Size = PictureSize + new Vector2(0, 22) };
         tile.Draw += () =>
         {
             var picture = new Rect2(Vector2.Zero, PictureSize);
             var isShown = stage == _shown;
-            tile.DrawRect(new Rect2(Vector2.Zero, tile.Size).Grow(isShown ? 8 : 3), isShown ? Look.Paper : Look.Soot);
+            tile.DrawRect(new Rect2(Vector2.Zero, tile.Size).Grow(isShown ? 6 : 3), isShown ? Look.Paper : Look.Soot);
             if (stage is null)
             {
                 tile.DrawRect(picture, new Color("2c3135"));
-                tile.DrawString(Look.Shout, new Vector2(0, 88), "?", HorizontalAlignment.Center, PictureSize.X, 72, Look.Cream);
+                tile.DrawString(Look.Shout, new Vector2(0, 65), "?", HorizontalAlignment.Center, PictureSize.X, 54, Look.Cream);
             }
 
             tile.DrawString(
-                Look.PlainBold, new Vector2(0, tile.Size.Y - 8), NameOf(stage), HorizontalAlignment.Center, PictureSize.X, 15,
+                Look.PlainBold, new Vector2(0, tile.Size.Y - 6), NameOf(stage), HorizontalAlignment.Center, PictureSize.X, 12,
                 isShown ? Look.Soot : Look.Paper);
         };
         if (stage is { } known)
@@ -128,9 +128,14 @@ internal sealed partial class StageSelect : Control
         if (_shown is null)
             DrawString(Look.Shout, Large.Position + new Vector2(0, 166), "?", HorizontalAlignment.Center, Large.Size.X, 130, Look.Cream);
 
+        const float room = 400;
+        var name = NameOf(_shown);
+        var fontSize = 36;
+        while (fontSize > 20 && Look.Shout.GetStringSize(name, fontSize: fontSize).X > room)
+            fontSize--;
         DrawSetTransform(new Vector2(Large.GetCenter().X, 492), Mathf.DegToRad(-3));
         DrawTextureRect(Look.Load<Texture2D>("ink-stroke.png"), new Rect2(-250, -66, 500, 128), tile: false);
-        DrawString(Look.Shout, new Vector2(-200, 13), NameOf(_shown), HorizontalAlignment.Center, 400, 36);
+        DrawString(Look.Shout, new Vector2(-room / 2, 13), name, HorizontalAlignment.Center, room, fontSize);
         DrawSetTransform(Vector2.Zero);
     }
 }

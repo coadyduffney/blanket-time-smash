@@ -113,7 +113,7 @@ public class LobbyRoomTests
     public void OnlyTheHostChoosesTheStage()
     {
         JoinTwo();
-        Room(2).SetStage(StageId.Lot);
+        Room(2).SetStage(StageId.Garage);
         Run();
         Assert.Equal((StageId.Fort, StageId.Fort), (Room(1).Stage, Room(2).Stage));
 
@@ -230,14 +230,14 @@ public class LobbyRoomTests
         JoinTwo();
         Join(3, FighterKind.Moss, 4);
         Room(1).SetRules(7, 3);
-        Room(1).SetStage(StageId.Lot);
+        Room(1).SetStage(StageId.Garage);
         Run();
         Leave(1);
         Run();
 
         Assert.True(Room(2).IsHost);
         Assert.Equal([2ul, 3ul], Room(3).Seats.Select(seat => seat.Id));
-        Assert.Equal((7, 3, StageId.Lot), (Room(3).Lives, Room(3).Minutes, Room(3).Stage));
+        Assert.Equal((7, 3, StageId.Garage), (Room(3).Lives, Room(3).Minutes, Room(3).Stage));
         Room(2).SetReady(true);
         Room(3).SetReady(true);
         Run();

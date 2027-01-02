@@ -69,8 +69,8 @@ public class MessageTests
 
         foreach (var rules in new MatchRules?[] { null, Rules })
         {
-            Assert.True(StateMessage.TryRead(new StateMessage(rules, StageId.Lot, seats).Write(), out var read));
-            Assert.Equal((rules, StageId.Lot), (read.Rules, read.Stage));
+            Assert.True(StateMessage.TryRead(new StateMessage(rules, StageId.Garage, seats).Write(), out var read));
+            Assert.Equal((rules, StageId.Garage), (read.Rules, read.Stage));
             Assert.Equal(seats, read.Seats);
         }
     }
