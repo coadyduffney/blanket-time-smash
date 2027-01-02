@@ -27,6 +27,13 @@ public sealed partial class Main : Node
 
     public override void _Ready()
     {
+        if (SteamHelper.TryRun())
+        {
+            GetTree().Quit();
+            SetPhysicsProcess(false);
+            return;
+        }
+
         GetTree().AutoAcceptQuit = false; // Closing the window goes through Quit, like the menu does.
         AddChild(new Sounds());
         AddChild(new Music());
@@ -148,10 +155,7 @@ public sealed partial class Main : Node
             }
         }
 
-        // The library is with the code in a finished game, and in the repository while developing.
-        return new SteamLobbyService(
-            BuildInfo.Compatibility, AppContext.BaseDirectory,
-            ProjectSettings.GlobalizePath($"res://../lib/steam/{(OperatingSystem.IsWindows() ? "windows" : "linux")}"));
+        return SteamHelper.CreateService();
     }
 
     private void UpdateOnline(long nowMs)
@@ -198,6 +202,7 @@ public sealed partial class Main : Node
         LobbyError.WrongVersion => "Your game and theirs are different versions. Everyone needs the latest one.",
         LobbyError.Playing => "They're in the middle of a match. Try again when it's over.",
         LobbyError.Lost => "You lost the connection to the lobby.",
+        LobbyError.Broken => "Online play didn't start. Restart the game, then try again.",
         _ => null,
     };
 

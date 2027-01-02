@@ -23,6 +23,17 @@ There is no server. Every PC runs the whole match and sends only its player's in
 
 The numbers are in `SessionConfig` and `DesyncDetector`.
 
+## The Steam helper
+
+The game never connects to Steam itself. On the first Host or Join it starts a second copy of itself without a window, the helper, which does that and passes everything on through a named pipe.
+
+The reason is Steam Input. Steam gives the window of a program that connects to it the controller settings of its app ID. Ours is Spacewar's, and with those settings no button reaches the game. The helper has no window, so the game in front keeps its controller. Do not call Steam from the game itself, or this comes back.
+
+- `HelperLobbyService` is the side of the game. To the rest of the game it looks like any other `ILobbyService`.
+- `HelperLoop` is the side of the helper. It runs `SteamLobbyService` and ends when the game says goodbye or is gone.
+- `ShortWait` is there because Windows rounds short waits up to 16 ms in a program without a window, which would be a frame of extra delay online.
+- The helper writes its own log, `logs/steam-helper.log`, next to the log of the game.
+
 ## Rules for the simulation
 
 All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`:
@@ -64,6 +75,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
 | The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |
 | Typing a join code | `game/MenuScreen.cs`, and `game/CodePad.cs` with a controller |
-| Steam | `game/steam/SteamLobbyService.cs` |
+| Steam | `game/steam/SteamLobbyService.cs`, and `game/steam/SteamHelper.cs` for starting the helper |
+| What the game and the helper tell each other | `src/Bts.Lobby/HelperMessages.cs`, `src/Bts.Lobby/HelperLobbyService.cs`, `src/Bts.Lobby/HelperLoop.cs` |
 
 The reasons behind these choices are in the [foundation design](superpowers/specs/2026-12-31-game-foundation-design.md). It is the original plan, so where it differs from the code, the code is right.

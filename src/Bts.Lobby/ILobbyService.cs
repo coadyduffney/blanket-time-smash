@@ -28,6 +28,9 @@ public enum LobbyError
 
     /// <summary>The connection to the lobby broke.</summary>
     Lost,
+
+    /// <summary>The part of the game that talks to the service did not start.</summary>
+    Broken,
 }
 
 /// <summary>Messages of one kind never get in the way of the other.</summary>

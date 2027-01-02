@@ -61,7 +61,7 @@ dotnet test tests/Bts.Sim.Tests --filter "FullyQualifiedName~MossTests"
 |---|---|
 | `Bts.Sim.Tests` | Fixed-point maths, movement, combat, every fighter and stage, bots, and whether the pictures match the moves and stages |
 | `Bts.Rollback.Tests` | Prediction, lost and late packets, desyncs, players dropping out |
-| `Bts.Lobby.Tests` | Join codes, lobby messages, hosting, joining, leaving |
+| `Bts.Lobby.Tests` | Join codes, lobby messages, hosting, joining, leaving, the link to the Steam helper |
 
 Drawing, sound, controllers and Steam have no automatic tests. Try those in the game.
 

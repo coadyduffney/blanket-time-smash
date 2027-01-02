@@ -10,7 +10,8 @@ Linux, each with a `HOW TO PLAY.txt`. Everyone needs a package from the same run
 3. Start a second match from the same lobby.
 4. Someone leaves in the middle of a match. The others must be able to go on.
 5. The host leaves the lobby. Someone else must become the host.
-6. If possible, mix Windows and Linux, and repeat with as many friends as are around, up to 8.
+6. Play with a controller, with Steam Input switched on for Spacewar in Steam (Library > Spacewar > Properties > Controller).
+7. If possible, mix Windows and Linux, and repeat with as many friends as are around, up to 8.
 
 ## Results
 
