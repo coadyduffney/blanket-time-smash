@@ -245,8 +245,9 @@ public sealed partial class MatchScreen : Control
     private void AnnounceStart(MatchState state)
     {
         const int TicksPerSecond = 60;
-        const int FightSeconds = 1; // How long "Fight!" stays, and how late it may still be announced.
-        if (state.Rules.Countdown == 0 || state.Tick >= state.Rules.Countdown + FightSeconds * TicksPerSecond)
+        const int LatestFightSeconds = 1; // How late "Fight!" may still be announced.
+        const float FightSeconds = 0.4f; // How long "Fight!" stays. Short, because the fighters can already move behind it.
+        if (state.Rules.Countdown == 0 || state.Tick >= state.Rules.Countdown + LatestFightSeconds * TicksPerSecond)
             return;
 
         // A rollback re-plays ticks, but a step that was announced stays announced.
