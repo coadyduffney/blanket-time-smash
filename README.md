@@ -22,6 +22,8 @@ Download the Windows or Linux file from the [releases page](https://github.com/c
 
 Steam shows the game as "Spacewar", Valve's test app, because it has no Steam page of its own.
 
+**Controller stops working after Host or Join?** Steam is using Spacewar's controller settings. In Steam, open **Library > Spacewar > Properties > Controller** and choose **Disable Steam Input**. Then close the game completely, start it again and rejoin.
+
 <table>
   <tr>
     <td width="33%"><img src="assets/readme/select.jpg" alt="The select screen, with Drill Bit chosen in pink"></td>
