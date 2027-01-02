@@ -13,8 +13,8 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
     public const int MaxLives = 9;
     public const int MaxMinutes = 20;
 
-    /// <summary>One for each player in a full lobby.</summary>
-    public const int Colors = BoxRules.MaxPlayers;
+    /// <summary>How many colours there are: more than a full lobby has players. Keep in step with <c>Seating.Colors</c>.</summary>
+    public const int Colors = 12;
 
     private const int RepeatMs = 500;
     private const int StartRepeatMs = 250;

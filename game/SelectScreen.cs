@@ -273,16 +273,16 @@ internal sealed partial class SelectScreen : Control
         {
             Flat = true,
             FocusMode = FocusModeEnum.None,
-            Position = new Vector2(ValueLeft + color * 47, ColorTop + 6),
-            Size = new Vector2(44, 44),
+            Position = new Vector2(ValueLeft + color * 37, ColorTop + 6),
+            Size = new Vector2(34, 44),
         };
         swatch.Draw += () =>
         {
             var isChosen = color == _choice.Color;
             if (isChosen)
-                swatch.DrawCircle(swatch.Size / 2, 22, Look.Paper, antialiased: true);
-            swatch.DrawCircle(swatch.Size / 2, isChosen ? 19 : 16, Look.Soot, antialiased: true);
-            swatch.DrawCircle(swatch.Size / 2, isChosen ? 16 : 13, Look.ColorOf(color), antialiased: true);
+                swatch.DrawCircle(swatch.Size / 2, 17, Look.Paper, antialiased: true);
+            swatch.DrawCircle(swatch.Size / 2, isChosen ? 15 : 13, Look.Soot, antialiased: true);
+            swatch.DrawCircle(swatch.Size / 2, isChosen ? 12 : 10, Look.ColorOf(color), antialiased: true);
         };
         swatch.Pressed += () => ChangeColor(color);
         _swatches.Add(swatch);

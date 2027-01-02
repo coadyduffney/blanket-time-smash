@@ -11,8 +11,8 @@ public sealed record FighterChoice(Character Character, int Color, int BotCount,
 
 public static class Seating
 {
-    /// <summary>How many colours there are, so that everyone in a full match can have their own.</summary>
-    public const int Colors = 8;
+    /// <summary>How many colours there are. More than the players in a full match, so there is a choice.</summary>
+    public const int Colors = 12;
 
     /// <summary>You first, as you chose, and then the bots as anyone, in the colours that are left.</summary>
     public static Seat[] WithBots(FighterChoice choice, Random random)
