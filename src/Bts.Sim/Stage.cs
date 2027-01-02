@@ -16,6 +16,12 @@ public enum StageId : byte
     ThreeAm,
     Garage,
     PowShed,
+    Arena,
+    Colosseum,
+    RingOfLaw,
+    LumbyCastle,
+    Wildy,
+    PartyRoom,
 }
 
 /// <summary>
@@ -41,6 +47,12 @@ public sealed class Stage
         new(380, []),
         new(410, [new(-265, 95, 80), new(70, 190, 150)]),
         new(350, [new(0, 100, 70), new(0, 205, 115)]),
+        new(430, [new(-290, 100, 80), new(0, 100, 80), new(290, 100, 80)]),
+        new(400, [new(0, 95, 90), new(-245, 190, 80), new(245, 190, 80)]),
+        new(390, [new(0, 105, 210)]),
+        new(450, [new(-305, 100, 90), new(-305, 205, 70), new(170, 100, 110)]),
+        new(340, [new(-130, 100, 75), new(130, 195, 75)]),
+        new(430, [new(-275, 100, 70), new(-95, 195, 65), new(95, 195, 65), new(275, 100, 70)]),
     ];
 
     private Stage(int floorHalfWidth, Surface[] platforms)

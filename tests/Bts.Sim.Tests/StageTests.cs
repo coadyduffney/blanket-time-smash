@@ -80,6 +80,12 @@ public class StageTests
     [InlineData(StageId.ThreeAm, "three-am")]
     [InlineData(StageId.Garage, "garage")]
     [InlineData(StageId.PowShed, "pow-shed")]
+    [InlineData(StageId.Arena, "arena")]
+    [InlineData(StageId.Colosseum, "colosseum")]
+    [InlineData(StageId.RingOfLaw, "ring-of-law")]
+    [InlineData(StageId.LumbyCastle, "lumby-castle")]
+    [InlineData(StageId.Wildy, "wildy")]
+    [InlineData(StageId.PartyRoom, "party-room")]
     public void ThePicturesFitTheStage(StageId id, string folder)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

@@ -10,7 +10,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
   <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
 </p>
 
-**Status:** playable test version, 0.2.1, for Windows and Linux. It has six fighters, seven stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
+**Status:** playable test version, 0.2.1, for Windows and Linux. It has six fighters, thirteen stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -127,7 +127,37 @@ Once everyone is ready, whoever hosts presses Start and picks the stage, or a ra
   <tr>
     <td valign="top">
       <img src="assets/readme/stage-pow-shed.jpg" alt="A match at The Pow Shed"><br>
-      <b>The Pow Shed</b>: a hay bale and a hanging loft board straight above it, over the smallest floor
+      <b>The Pow Shed</b>: a hay bale and a hanging loft board straight above it
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-arena.jpg" alt="A match in The Arena"><br>
+      <b>The Arena</b>: three war drums in a row, in front of a full crowd
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-colosseum.jpg" alt="A match in The Broken Colosseum"><br>
+      <b>The Broken Colosseum</b>: a low slab in the middle, and a high column on each side
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-ring-of-law.jpg" alt="A match in the Ring of Law"><br>
+      <b>Ring of Law</b>: one very long grate on chains, over a lake of lava
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-lumby-castle.jpg" alt="A match at Lumby Castle"><br>
+      <b>Lumby Castle</b>: a tower with two floors, and a market stall, on the widest floor
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-wildy.jpg" alt="A match in The Wildy"><br>
+      <b>The Wildy</b>: an altar and a dragon skeleton, over the smallest floor
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-party-room.jpg" alt="A match in The Party Room"><br>
+      <b>The Party Room</b>: four boards carried by balloons, in an arch
     </td>
   </tr>
 </table>
@@ -183,7 +213,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, six fighters, seven stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, six fighters, thirteen stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

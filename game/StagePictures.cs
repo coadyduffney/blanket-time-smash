@@ -33,6 +33,12 @@ internal sealed class StagePictures
         (StageId.ThreeAm, "three-am", "3 AM"),
         (StageId.Garage, "garage", "The Garage"),
         (StageId.PowShed, "pow-shed", "The Pow Shed"),
+        (StageId.Arena, "arena", "The Arena"),
+        (StageId.Colosseum, "colosseum", "The Broken Colosseum"),
+        (StageId.RingOfLaw, "ring-of-law", "Ring of Law"),
+        (StageId.LumbyCastle, "lumby-castle", "Lumby Castle"),
+        (StageId.Wildy, "wildy", "The Wildy"),
+        (StageId.PartyRoom, "party-room", "The Party Room"),
     ];
 
     private readonly Stage _stage;
