@@ -34,6 +34,10 @@ public sealed partial class MatchScreen : Control
     private readonly HowToPlayScreen _howToPlay;
     private readonly PauseMenu _pause;
 
+    /// <summary>The last step of the countdown that was announced, counted in seconds from the start.</summary>
+    private int _announcedStep = -1;
+    private InkBanner? _countBanner;
+
     /// <summary>Updates that could not run a tick: all so far, and those since the last one that could.</summary>
     private int _waitingTicks;
     private int _waitingStreak;
@@ -212,8 +216,33 @@ public sealed partial class MatchScreen : Control
         GetViewport().GuiReleaseFocus();
     }
 
+    /// <summary>Shows "3", "2", "1" and "Fight!" as the countdown reaches each, each of them once.</summary>
+    private void AnnounceStart(MatchState state)
+    {
+        const int TicksPerSecond = 60;
+        const int FightSeconds = 1; // How long "Fight!" stays, and how late it may still be announced.
+        if (state.Rules.Countdown == 0 || state.Tick >= state.Rules.Countdown + FightSeconds * TicksPerSecond)
+            return;
+
+        // A rollback re-plays ticks, but a step that was announced stays announced.
+        var step = state.Tick / TicksPerSecond;
+        if (step <= _announcedStep)
+            return;
+        _announcedStep = step;
+
+        var fightStep = state.Rules.Countdown / TicksPerSecond;
+        var isFight = step >= fightStep;
+        var number = fightStep - step;
+        Sounds.Play(isFight ? "go" : "count");
+        if (IsInstanceValid(_countBanner))
+            _countBanner!.QueueFree();
+        _countBanner = new InkBanner(isFight ? "Fight!" : number.ToString(), isFight ? FightSeconds : 0);
+        AddChild(_countBanner);
+    }
+
     private void ShowMatch()
     {
+        AnnounceStart(Session.Current);
         var events = _events.Read(Session.Current);
         foreach (var matchEvent in events)
             MatchSounds.Play(matchEvent, Session.Current, _localPlayer);

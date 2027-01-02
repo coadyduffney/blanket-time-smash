@@ -183,7 +183,7 @@ internal static class Wire
         return true;
     }
 
-    public static MatchRules ToRules(int lives, int minutes) => new(lives, minutes * TicksPerMinute);
+    public static MatchRules ToRules(int lives, int minutes) => new(lives, minutes * TicksPerMinute, MatchRules.StartCountdown);
 
     public static int MinutesOf(MatchRules rules) => rules.Ticks / TicksPerMinute;
 }

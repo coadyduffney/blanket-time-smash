@@ -24,7 +24,7 @@ internal sealed partial class MatchClock : Label
     public void Show(MatchState state)
     {
         Visible = state.Rules.Ticks > 0;
-        var now = state.HasEnded ? state.EndTick + 1 : state.Tick;
+        var now = Math.Max(0, (state.HasEnded ? state.EndTick + 1 : state.Tick) - state.Rules.Countdown);
         var seconds = (Math.Max(0, state.Rules.Ticks - now) + TicksPerSecond - 1) / TicksPerSecond;
         Text = Format(seconds);
         AddThemeColorOverride("font_color", seconds <= HurrySeconds ? new Color("ff4a3a") : Colors.White);
