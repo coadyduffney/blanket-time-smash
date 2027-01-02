@@ -13,7 +13,9 @@ START
 PLAY TOGETHER
   One of you chooses Host and sends the others the 5-character code.
   The others type it in next to Join. With a controller, choose Join and pick the letters.
-  Pick a fighter and press Ready. The host picks the stage and starts the match.
+  Everyone puts their token on a fighter. Then the host presses Start (Enter, or Menu on a
+  controller) and picks the stage, and the match begins. The host can also press the stage
+  in the lobby to choose it earlier.
   Everyone needs the same version of the game. Windows and Linux can play together.
   Steam will show that you're playing "Spacewar". That's normal for a test game.
 
@@ -31,6 +33,18 @@ CONTROLS
   Pause, or leave   Esc                Menu, then Leave
   Connection info   F3                 View
   Back, in menus    Esc                B
+
+CHOOSING A FIGHTER
+                    Keyboard           Controller (Xbox names)
+  Move the hand     arrows or WASD     Left stick
+  Place the token   Space              A
+  Take it back      Esc                B
+  Leave             hold Esc           hold B
+  Change colour     E or Q             X or Y
+  Start             Enter              Menu
+  The mouse works too: click to place the token, right-click to take it back.
+  You are ready while your token is on a fighter. In Practice, press the places along the
+  bottom to add or remove bots.
 
   The game shows the controls of whichever you used last. To make it listen to only one
   of them, change Device on the Controls page of How to play.

@@ -60,14 +60,17 @@ public sealed class LobbyRoom(ILobbyService service, FighterKind kind, int color
     /// <summary>Whether someone else has the colour.</summary>
     public bool IsTaken(int color) => _seats.Exists(seat => seat.Color == color && seat.Id != service.LocalId);
 
-    public bool CanStart =>
-        IsHost && Match is null && _seats.Count >= MinPlayers && _seats.Count == service.Members.Count
-        && _seats.TrueForAll(seat => seat.Id == service.LocalId || seat.Presence == Presence.Ready);
+    /// <summary>Whether everyone has chosen, the host too, and there is someone to fight.</summary>
+    public bool IsEveryoneReady =>
+        Match is null && _seats.Count >= MinPlayers && _seats.Count == service.Members.Count
+        && _seats.TrueForAll(seat => seat.Presence == Presence.Ready);
 
-    /// <summary>Chooses a fighter and a colour. Nobody can change while they are ready.</summary>
+    public bool CanStart => IsHost && IsEveryoneReady;
+
+    /// <summary>Chooses a fighter and a colour. Someone who is ready stays ready.</summary>
     public void Choose(FighterKind kind, int color)
     {
-        if (_mine.Presence == Presence.Choosing && !IsTaken(color))
+        if (_mine.Presence != Presence.Playing && !IsTaken(color))
             Change(_mine with { Kind = kind, Color = (byte)color });
     }
 

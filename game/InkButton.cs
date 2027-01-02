@@ -3,7 +3,7 @@ using Godot;
 namespace Bts.Game;
 
 /// <summary>A line of display text that sits on a dab of ink while it is selected. Pointing at it selects it.</summary>
-public sealed partial class InkButton : BaseButton
+public sealed partial class InkButton : BaseButton, IPointable
 {
     /// <summary>How far the ink reaches past the button.</summary>
     private const float InkSides = 44;
@@ -24,6 +24,7 @@ public sealed partial class InkButton : BaseButton
     private float _inkWidth = 1;
     private Tween? _inkTween;
     private bool _isQuiet;
+    private bool _isPointed;
 
     private InkButton(string text, int fontSize, Vector2 padding, string ink, Color color, Color selectedColor)
     {
@@ -43,6 +44,23 @@ public sealed partial class InkButton : BaseButton
         FocusEntered += SpreadInk;
         Pressed += () => Sounds.Play("menu_choose");
         FocusExited += QueueRedraw;
+    }
+
+    /// <summary>Whether a <see cref="Hand"/> is over it, which looks the same as being selected.</summary>
+    public bool IsPointed
+    {
+        get => _isPointed;
+        set
+        {
+            if (value == _isPointed)
+                return;
+
+            _isPointed = value;
+            if (value)
+                SpreadInk();
+            else
+                QueueRedraw();
+        }
     }
 
     /// <summary>What it says. The button becomes as wide as that needs.</summary>
@@ -73,7 +91,7 @@ public sealed partial class InkButton : BaseButton
     public override void _Draw()
     {
         var color = Disabled ? new Color(_color, DisabledAlpha) : _color;
-        if (HasFocus())
+        if (HasFocus() || IsPointed)
         {
             color = _selectedColor;
             var inkSize = new Vector2((Size.X + 2 * InkSides) * _inkWidth, Size.Y + InkTop + InkBottom);

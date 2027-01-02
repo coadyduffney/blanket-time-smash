@@ -37,10 +37,10 @@ public sealed partial class PauseMenu : Control
         _leave.Position = new Vector2((1280 - _leave.CustomMinimumSize.X) / 2, 295 + _resume.CustomMinimumSize.Y + 16);
         _resume.Pressed += () => Resumed?.Invoke();
         _leave.Pressed += () => LeaveChosen?.Invoke();
-        _resume.FocusNeighborBottom = _resume.GetPathTo(_leave);
-        _leave.FocusNeighborTop = _leave.GetPathTo(_resume);
         AddChild(_resume);
         AddChild(_leave);
+        _resume.FocusNeighborBottom = _resume.GetPathTo(_leave);
+        _leave.FocusNeighborTop = _leave.GetPathTo(_resume);
     }
 
     /// <summary>Shows the menu with Resume chosen, so that a second Esc press is not needed to pick it.</summary>

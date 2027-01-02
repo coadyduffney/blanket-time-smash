@@ -3,7 +3,7 @@ using Godot;
 namespace Bts.Game;
 
 /// <summary>A place on the select screen. The screen draws the picture, and this everything around it.</summary>
-internal sealed partial class FighterTile : BaseButton
+internal sealed partial class FighterTile : BaseButton, IPointable
 {
     private const float NameHeight = 24;
 
@@ -12,6 +12,7 @@ internal sealed partial class FighterTile : BaseButton
     private readonly bool _isOnDark;
     private bool _isQuiet;
     private bool _isChosen;
+    private bool _isPointed;
     private Color _color;
 
     /// <param name="character">Null for a place that is still free, which cannot be chosen.</param>
@@ -45,6 +46,22 @@ internal sealed partial class FighterTile : BaseButton
 
     public Character? Character { get; }
 
+    /// <summary>Whether a <see cref="Hand"/> is over it, which looks the same as being selected.</summary>
+    public bool IsPointed
+    {
+        get => _isPointed;
+        set
+        {
+            if (value == _isPointed)
+                return;
+
+            _isPointed = value;
+            if (value)
+                Sounds.Play("menu_move");
+            QueueRedraw();
+        }
+    }
+
     /// <summary>Marks this as the player's fighter, or not, whether or not it is selected right now.</summary>
     public void Show(bool isChosen, Color color)
     {
@@ -74,7 +91,7 @@ internal sealed partial class FighterTile : BaseButton
         }
 
         // The outer edge shows where the player is, and the pale frame and the colour what they have chosen.
-        if (HasFocus())
+        if (HasFocus() || IsPointed)
             DrawRect(all.Grow(_isOnDark ? 11 : 14), _isOnDark ? new Color("e07a2f") : Look.Soot);
         if (_isChosen)
             DrawRect(all.Grow(_isOnDark ? 5 : 7), Look.Paper);

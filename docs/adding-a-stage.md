@@ -19,6 +19,6 @@ A stage is a floor and some platforms in the rules, and two drawings. Nothing on
    ```
 
    In both new `.import` files, set `mipmaps/generate` to `true` and import again. Without it the pictures flicker when the camera is far away. Commit the `.import` files with the pictures.
-4. **Select screen.** Add a line to `All` in `game/StagePictures.cs`. The ID is the folder's name.
+4. **Select screen.** Add a line to `All` in `game/StagePictures.cs`. The ID is the folder's name. `game/StageSelect.cs` has room for eight stages and Random, so a ninth stage needs smaller tiles there.
 5. **Test.** Add the stage to `ThePicturesFitTheStage` in `tests/Bts.Sim.Tests/StageTests.cs`. The other tests there find it by themselves. Then play on it, and check that feet and ledges are where the drawing shows them.
 6. **Docs.** Add the stage to the table in the [README](../README.md#stages).

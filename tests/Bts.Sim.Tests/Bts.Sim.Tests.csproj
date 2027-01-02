@@ -24,6 +24,8 @@
     <!-- These need no engine, so they can be tested without one. -->
     <Compile Include="../../game/BotInput.cs" Link="BotInput.cs" />
     <Compile Include="../../game/BubbleLayout.cs" Link="BubbleLayout.cs" />
+    <Compile Include="../../game/HandInput.cs" Link="HandInput.cs" />
+    <Compile Include="../../game/HandToken.cs" Link="HandToken.cs" />
     <Compile Include="../../game/Landing.cs" Link="Landing.cs" />
     <Compile Include="../../game/NameRows.cs" Link="NameRows.cs" />
     <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
