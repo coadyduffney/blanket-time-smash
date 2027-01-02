@@ -537,7 +537,7 @@ public class MovementTests
 
     /// <summary>Nobody may end up inside the floor or stuck, whatever they press.</summary>
     [Theory, InlineData(StageId.Fort, 36_000), InlineData(StageId.DriveThru, 9_000), InlineData(StageId.Bog, 9_000),
-        InlineData(StageId.Sauce, 9_000), InlineData(StageId.ThreeAm, 9_000), InlineData(StageId.Lot, 9_000),
+        InlineData(StageId.Sauce, 9_000), InlineData(StageId.ThreeAm, 9_000),
         InlineData(StageId.Garage, 9_000), InlineData(StageId.PowShed, 9_000)]
     public void RandomPlayNeverGetsInsideTheFloor(StageId stage, int ticks)
     {

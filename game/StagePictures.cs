@@ -31,7 +31,6 @@ internal sealed class StagePictures
         (StageId.Bog, "bog", "The Bog"),
         (StageId.Sauce, "sauce", "Sunday Sauce"),
         (StageId.ThreeAm, "three-am", "3 AM"),
-        (StageId.Lot, "lot", "The Charging Lot"),
         (StageId.Garage, "garage", "The Garage"),
         (StageId.PowShed, "pow-shed", "The Pow Shed"),
     ];

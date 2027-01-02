@@ -10,7 +10,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
   <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
 </p>
 
-**Status:** playable test version, 0.2.1, for Windows and Linux. It has six fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
+**Status:** playable test version, 0.2.1, for Windows and Linux. It has six fighters, seven stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -120,15 +120,11 @@ Once everyone is ready, whoever hosts presses Start and picks the stage, or a ra
       <b>3 AM</b>: no platforms, just a quilt in the sky
     </td>
     <td valign="top">
-      <img src="assets/readme/stage-lot.jpg" alt="Eight fighters in The Charging Lot"><br>
-      <b>The Charging Lot</b>: five solar roofs over the widest floor, made for 8 players
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
       <img src="assets/readme/stage-garage.jpg" alt="A match in The Garage"><br>
       <b>The Garage</b>: a stack of beer cases, and a long shop light hanging above it to the right
     </td>
+  </tr>
+  <tr>
     <td valign="top">
       <img src="assets/readme/stage-pow-shed.jpg" alt="A match at The Pow Shed"><br>
       <b>The Pow Shed</b>: a hay bale and a hanging loft board straight above it, over the smallest floor
@@ -187,7 +183,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, six fighters, eight stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, six fighters, seven stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

@@ -78,7 +78,6 @@ public class StageTests
     [InlineData(StageId.Bog, "bog")]
     [InlineData(StageId.Sauce, "sauce")]
     [InlineData(StageId.ThreeAm, "three-am")]
-    [InlineData(StageId.Lot, "lot")]
     [InlineData(StageId.Garage, "garage")]
     [InlineData(StageId.PowShed, "pow-shed")]
     public void ThePicturesFitTheStage(StageId id, string folder)

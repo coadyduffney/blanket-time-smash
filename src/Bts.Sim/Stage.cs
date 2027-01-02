@@ -14,7 +14,6 @@ public enum StageId : byte
     Bog,
     Sauce,
     ThreeAm,
-    Lot,
     Garage,
     PowShed,
 }
@@ -40,10 +39,6 @@ public sealed class Stage
         new(400, [new(-245, 90, 85), new(0, 175, 65), new(240, 255, 75)]) { ReturnHeight = 380 },
         new(420, [new(0, 105, 130)]),
         new(380, []),
-        new(560, [new(-390, 100, 90), new(390, 100, 90), new(-165, 195, 80), new(165, 195, 80), new(0, 295, 75)])
-        {
-            ReturnHeight = 425, BoundaryTop = 800,
-        },
         new(410, [new(-265, 95, 80), new(70, 190, 150)]),
         new(350, [new(0, 100, 70), new(0, 205, 115)]),
     ];
