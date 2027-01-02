@@ -45,9 +45,7 @@ def main():
     if not godot:
         sys.exit("Godot was not found. Say where it is with --godot.")
     if not any((GAME / "music").glob("*.wav")):
-        sys.exit("There is no music yet. Run python tools/make_music.py first.")
-    if not (GAME / "sounds/hit_1.wav").exists():
-        sys.exit("The sounds from the sound pack are missing. docs/music-and-sound.md says how to get them.")
+        sys.exit("The music is missing. Run python tools/make_music.py to make it again.")
     version = re.search(r'config/version="(.+)"', (GAME / "project.godot").read_text(encoding="utf-8"))[1]
 
     run("Checking the docs", [sys.executable, ROOT / "tools/check_docs.py"])

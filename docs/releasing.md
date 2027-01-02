@@ -4,7 +4,7 @@ A release is a zip for Windows and a `.tar.gz` for Linux on the [releases page](
 
 ## Once per PC
 
-- Everything in [Development setup](development.md), including the music and the sounds that are not in git. The script stops if they are missing.
+- Everything in [Development setup](development.md).
 - Godot's export templates for the .NET build: in the Godot editor, **Editor > Manage Export Templates > Download and Install**. They are about 1.2 GB. The folder must be called `4.7.2.stable.mono`.
 
 The first run also downloads .NET itself from NuGet, about 70 MB, because it is packed into the game.

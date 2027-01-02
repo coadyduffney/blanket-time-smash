@@ -1,12 +1,11 @@
 # Music and sound
 
-All music is written as notes in a Python script and rendered to WAV files. Most sounds are made by a script as well, and six come from a downloaded pack.
+All music is written as notes in a Python script and rendered to WAV files. The sounds are made by a script as well. The results are in git, so a fresh clone or worktree has all of them.
 
-| | Made by | In git | After a fresh clone |
-|---|---|---|---|
-| Music, `game/music` | `tools/make_music.py` | No, about 90 MB | **Run the script once** |
-| Most sounds, `game/sounds` | `tools/make_sounds.py` | Yes | Nothing to do |
-| Hits, menus, match won and lost | `tools/import_pack_sounds.py`, from a pack | No, the licence forbids it | Get the pack, see below |
+| | Made by |
+|---|---|
+| Music, `game/music` | `tools/make_music.py` |
+| Sounds, `game/sounds` | `tools/make_sounds.py` |
 
 ## Generate the music
 
@@ -15,7 +14,7 @@ python tools/make_music.py
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --import
 ```
 
-This takes about 5 minutes and needs nothing but Python. Do it once after cloning, and again when `tools/make_music.py` has changed. `dotnet build` does not do it for you. Without the files the game runs without music, and its log says which one is missing. Packaging stops if there is no music at all.
+This takes about 5 minutes and needs nothing but Python. Only do it after changing `tools/make_music.py`; `dotnet build` does not do it for you.
 
 To render only some tracks, name them:
 
@@ -23,7 +22,7 @@ To render only some tracks, name them:
 python tools/make_music.py battle_1
 ```
 
-The result is the same every time, so everyone has the same music.
+The result is the same every time, so only tracks that you changed show up in git. Each stem is 6 to 8 MB and every version stays in the history for good, so commit a track once it is finished rather than after every try.
 
 ## The tracks
 
@@ -44,7 +43,7 @@ A track is split into **stems**, one file per group of instruments, called `<tra
 1. Edit the track in `tools/make_music.py`. Each has its own function, such as `battle_1()`, with its chords and melodies above it. A melody note is `(start, chord tone, length)`: start and length in sixteenths of a bar, and chord tone 0 is the root of the current chord.
 2. Render it and listen to `build/music-preview/<track>_full.wav`, which has all stems mixed.
 3. Run `--import` and listen to it in the game.
-4. Commit the script. The WAV files stay out of git, so tell the others to render the track again.
+4. Commit the script together with the WAV files and their `.import` files.
 
 ## Add a track
 
@@ -52,7 +51,7 @@ A track is split into **stems**, one file per group of instruments, called `<tra
 2. Add its name and stems to `Stems` in `game/Music.cs`. For a battle track, add it to `Battles` too. Call one stem `synth` if it should join in late.
 3. Render, import and listen as above.
 
-To use a real recording instead, take the track out of `TRACKS`, so that the script does not overwrite it, and save the recording as `<track>_<stem>.wav` in `game/music`. It can be a single stem; list what there is in `Stems`. All stems must be equally long and loop cleanly. Recordings cannot be generated again, so take them out of `.gitignore`, but only if their licence allows sharing them in a public repository.
+To use a real recording instead, take the track out of `TRACKS`, so that the script does not overwrite it, and save the recording as `<track>_<stem>.wav` in `game/music`. It can be a single stem; list what there is in `Stems`. All stems must be equally long and loop cleanly. Only use one whose licence allows sharing it in a public repository.
 
 ## Sounds
 
@@ -60,12 +59,4 @@ To use a real recording instead, take the track out of `TRACKS`, so that the scr
 
 To replace a generated sound with a recording, put it in `game/sounds` under the same name and take its line out of `SOUNDS` in `make_sounds.py`.
 
-### The sounds that are not in git
-
-Without these six, the game is silent for hits, menus and match results, and logs "There is no sound called ...". Everything else works.
-
-1. Download [Sound FX Starter Pack Vol. 1](https://store.godotengine.org/asset/ovani-sound/sound-fx-starter-pack-vol/) by Ovani Sound.
-2. Unzip its contents into `assets/sfx-packs/ovani-starter-1/`.
-3. Run `python tools/import_pack_sounds.py`, which trims and copies them, and then `--import`.
-
-The licence allows them in the game, also commercially and without credit, but not apart from it, and not for training AI. **Never commit them.** `.gitignore` leaves them out. If you use another sound from the pack, add it there too.
+**Never commit sounds from a pack whose licence forbids sharing them apart from the game.** This repository is public. Many packs that are free to use in a game have such a licence.
