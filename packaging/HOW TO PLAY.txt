@@ -36,6 +36,8 @@ CONTROLS
   of them, change Device on the Controls page of How to play.
 
 GOOD TO KNOW
+  Whoever flies off the screen shows up in a bubble at its edge. The smaller
+  the bubble, the closer they are to losing a life.
   Strong hits knock you down. Tap Shield just before you land to spring up at once.
   Don't mash it: pressing too early spoils the next try. To roll, already hold a
   direction while you fly. Pushing it late ends the tumble, and Shield then air-dodges.

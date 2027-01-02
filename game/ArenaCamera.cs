@@ -3,7 +3,10 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Follows the fighters, as close as it can get with all of them in view, and shakes on impacts.</summary>
+/// <summary>
+/// Follows the fighters, as close as it can get with all of them in view, and shakes on impacts. It does not look
+/// further than the limits of the stage.
+/// </summary>
 internal sealed class ArenaCamera
 {
     private const float MinZoom = 0.5f;
@@ -34,8 +37,11 @@ internal sealed class ArenaCamera
     public float Zoom { get; private set; }
 
     /// <summary>In the rules Y points up, but on screen it points down.</summary>
-    public Vector2 ToScreen(Vector2 units) =>
-        Screen / 2 + new Vector2(units.X - _centre.X, _centre.Y - units.Y) * Zoom + _offset;
+    public Vector2 ToScreen(Vector2 units) => ToSteadyScreen(units) + _offset;
+
+    /// <summary>The same without the shaking.</summary>
+    public Vector2 ToSteadyScreen(Vector2 units) =>
+        Screen / 2 + new Vector2(units.X - _centre.X, _centre.Y - units.Y) * Zoom;
 
     /// <param name="strength">In pixels.</param>
     /// <param name="direction">Where the view is knocked to first, in units with Y up.</param>
@@ -59,7 +65,9 @@ internal sealed class ArenaCamera
         }
 
         Zoom = zoom;
-        _centre = centre;
+        var half = Screen / 2 / zoom;
+        var (x, y) = ViewLimits.Of(state.Stage).Hold(centre.X, centre.Y, half.X, half.Y);
+        _centre = new Vector2(x, y);
         _hasStarted = true;
 
         var angle = _random.NextSingle() * Mathf.Tau;
@@ -85,6 +93,9 @@ internal sealed class ArenaCamera
             around = around?.Merge(box) ?? box;
         }
 
-        return (around ?? new Rect2()).GrowIndividual(SideMargin, BottomMargin, SideMargin, TopMargin);
+        // Some of the floor is always in it, so something is left of it within the limits.
+        var limits = ViewLimits.Of(state.Stage);
+        return (around ?? new Rect2()).GrowIndividual(SideMargin, BottomMargin, SideMargin, TopMargin)
+            .Intersection(new Rect2(-limits.Side, limits.Bottom, 2 * limits.Side, limits.Top - limits.Bottom));
     }
 }

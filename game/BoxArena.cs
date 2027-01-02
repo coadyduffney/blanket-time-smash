@@ -41,6 +41,7 @@ public sealed partial class BoxArena : Node2D
     /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _fighters = new();
     private readonly Node2D _overlay = new();
+    private readonly FighterBubbles _bubbles;
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
     private MatchState? _state;
     private StagePictures? _stage;
@@ -48,6 +49,8 @@ public sealed partial class BoxArena : Node2D
 
     /// <summary>Whether to draw exactly where attacks hit.</summary>
     public bool ShowsHitAreas { get; set; }
+
+    public BoxArena() => _bubbles = new FighterBubbles(DrawFighter);
 
     public override void _Ready()
     {
@@ -58,6 +61,7 @@ public sealed partial class BoxArena : Node2D
         _overlay.Draw += DrawOverlay;
         AddChild(_fighters);
         AddChild(_overlay);
+        AddChild(_bubbles);
     }
 
     /// <summary>Draws the state from now on. It is only read. Call this once per tick.</summary>
@@ -108,6 +112,7 @@ public sealed partial class BoxArena : Node2D
         }
 
         _camera.Follow(state);
+        _bubbles.Show(state, seats, _camera, localPlayer);
         QueueRedraw();
         _fighters.QueueRedraw();
         _overlay.QueueRedraw();
@@ -208,7 +213,7 @@ public sealed partial class BoxArena : Node2D
     {
         // Player 0 goes over the others.
         for (var player = _state is null ? -1 : _state.PlayerCount - 1; player >= 0; player--)
-            DrawFighter(_state!.Fighters[player], FighterSprites.For(_seats[player].Character), ColorOf(player));
+            DrawFighter(_fighters, player, _camera.ToScreen(ToUnits(_state!.Fighters[player].Pos)), _camera.Zoom);
     }
 
     private void DrawOverlay()
@@ -237,7 +242,10 @@ public sealed partial class BoxArena : Node2D
 
         _effects.Draw(_overlay, _camera);
         for (var player = _state.PlayerCount - 1; player >= 0; player--)
-            DrawTag(_state.Fighters[player], _seats[player].Name, ColorOf(player));
+        {
+            if (!_bubbles.IsShown(player))
+                DrawTag(_state.Fighters[player], _seats[player].Name, ColorOf(player));
+        }
     }
 
     /// <summary>Darkens what is beyond the boundary, so that everyone sees how far they can go.</summary>
@@ -251,30 +259,33 @@ public sealed partial class BoxArena : Node2D
         DrawRect(Area(stage.BoundaryX, BoxRules.BoundaryBottom, far - stage.BoundaryX, height), Outside);
     }
 
-    private void DrawFighter(in BoxFighter fighter, FighterSprites sprites, Color color)
+    /// <param name="feet">Where the feet are on the canvas.</param>
+    /// <param name="zoom">Pixels per unit.</param>
+    private void DrawFighter(CanvasItem canvas, int player, Vector2 feet, float zoom)
     {
+        ref readonly var fighter = ref _state!.Fighters[player];
         if (!fighter.Active)
             return;
 
-        var feet = ToUnits(fighter.Pos);
+        var color = ColorOf(player);
         float flash = 0;
         if (WasHitWithin(fighter, FlashTicks))
             flash = 0.85f;
         if (fighter.FreezeTicks > 0 && fighter.HitstunTicks > 0)
-            feet.X += fighter.FreezeTicks % 2 == 0 ? 4 : -4; // Whoever was hit rattles in place.
+            feet.X += (fighter.FreezeTicks % 2 == 0 ? 4 : -4) * zoom; // Whoever was hit rattles in place.
         else if (fighter.ChargeTicks > 0 && fighter.AttackTicks == Moves.Of(fighter).ChargeAt)
         {
-            feet.X += _state!.Tick % 4 < 2 ? 1 : -1;
+            feet.X += (_state.Tick % 4 < 2 ? 1 : -1) * zoom;
             flash = _state.Tick / 4 % 2 * (0.15f + 0.35f * fighter.ChargeTicks / BoxRules.MaxChargeTicks);
         }
         else if (Movement.IsInvulnerable(fighter))
-            flash = _state!.Tick / 3 % 2 == 0 ? 0.55f : 0.15f;
+            flash = _state.Tick / 3 % 2 == 0 ? 0.55f : 0.15f;
         else if (fighter.Motion == Motion.Helpless)
             color = color.Darkened(0.4f);
 
         var stretch = Stretch(fighter);
-        var scale = new Vector2(fighter.Facing / stretch, stretch) * _camera.Zoom;
-        sprites.Draw(_fighters, fighter, _state!.Tick, _camera.ToScreen(feet), scale, color, flash);
+        var scale = new Vector2(fighter.Facing / stretch, stretch) * zoom;
+        FighterSprites.For(_seats[player].Character).Draw(canvas, fighter, _state.Tick, feet, scale, color, flash);
     }
 
     /// <summary>How tall to draw a fighter: a little taller after a jump, and flatter after a landing.</summary>

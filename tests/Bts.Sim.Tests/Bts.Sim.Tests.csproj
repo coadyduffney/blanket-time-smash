@@ -23,12 +23,14 @@
   <ItemGroup>
     <!-- These need no engine, so they can be tested without one. -->
     <Compile Include="../../game/BotInput.cs" Link="BotInput.cs" />
+    <Compile Include="../../game/BubbleLayout.cs" Link="BubbleLayout.cs" />
     <Compile Include="../../game/Landing.cs" Link="Landing.cs" />
     <Compile Include="../../game/PerfectBot.cs" Link="PerfectBot.cs" />
     <Compile Include="../../game/FighterAnimation.cs" Link="FighterAnimation.cs" />
     <Compile Include="../../game/PadNames.cs" Link="PadNames.cs" />
     <Compile Include="../../game/Roster.cs" Link="Roster.cs" />
     <Compile Include="../../game/Seat.cs" Link="Seat.cs" />
+    <Compile Include="../../game/ViewLimits.cs" Link="ViewLimits.cs" />
     <None Include="../../game/fighters/*/frames.json" LinkBase="fighters" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

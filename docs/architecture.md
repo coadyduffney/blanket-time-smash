@@ -57,7 +57,8 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Keyboard or controller, and what its buttons are called | `game/InputDevices.cs`, `game/PadNames.cs`, `game/ControlHints.cs` |
 | Switching between screens | `game/Main.cs` |
 | How to play and move sets | `game/HowToPlayScreen.cs`, `game/FighterGuide.cs` |
-| The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs`, `game/ArenaCamera.cs` |
+| The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs` |
+| How far the camera looks, and the bubbles for fighters beyond that | `game/ArenaCamera.cs`, `game/ViewLimits.cs`, `game/FighterBubbles.cs`, `game/BubbleLayout.cs` |
 | Which sound plays when | `game/MatchSounds.cs` |
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
 | The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |

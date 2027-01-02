@@ -172,15 +172,14 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, five fighters, eight stages, character and stage select, lives and results, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, five fighters, eight stages, character and stage select, lives and results, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 
 1. Test online with more friends, up to 8.
 2. Review the code written since the first playable version, and run the 10-minute online stress test.
 3. More fighters.
-4. An 8-player camera and markers for fighters off the screen.
-5. A rematch vote, and choosing your own keys and buttons in the game.
+4. A rematch vote, and choosing your own keys and buttons in the game.
 
 ## Not in this version
 
