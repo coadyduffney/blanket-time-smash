@@ -32,6 +32,7 @@ public sealed partial class MatchScreen : Control
     private readonly DebugOverlay _overlay = new() { Visible = false };
     private readonly WaitingNotice _waitingNotice = new();
     private readonly HowToPlayScreen _howToPlay;
+    private readonly PauseMenu _pause;
 
     /// <summary>Updates that could not run a tick: all so far, and those since the last one that could.</summary>
     private int _waitingTicks;
@@ -84,6 +85,10 @@ public sealed partial class MatchScreen : Control
         _howToPlay.Closed += CloseHowToPlay;
         _howToPlay.LeaveChosen += Leave;
         AddChild(_howToPlay);
+        _pause = new PauseMenu(leaveText) { Visible = false };
+        _pause.Resumed += ClosePause;
+        _pause.LeaveChosen += Leave;
+        AddChild(_pause);
     }
 
     /// <summary>The player wants to leave the match.</summary>
@@ -140,7 +145,7 @@ public sealed partial class MatchScreen : Control
     {
         if (Session.Current.HasEnded)
             return InputFrame.Neutral;
-        if (_howToPlay.Visible)
+        if (_howToPlay.Visible || _pause.Visible)
             return _autopilot is not null ? _autopilot(Session.Current) : InputFrame.Neutral;
 
         var input = _input.Read();
@@ -176,11 +181,14 @@ public sealed partial class MatchScreen : Control
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
-            // How to play takes this key first while it is open. A controller leaves from there too, because one
-            // press of a button that is so easy to hit must not end an online match.
-            GetViewport().SetInputAsHandled(); // Or the same press would also leave the screen that opens next.
+            // How to play and the pause menu take this key first while they are open. A controller leaves from
+            // How to play, because one press of a button that is so easy to hit must not end an online match.
+            GetViewport().SetInputAsHandled();
             Sounds.Play("menu_choose");
-            Leave();
+            if (_results is null && !_showsEnd)
+                _pause.Open();
+            else
+                Leave(); // Nothing is left to interrupt.
         }
     }
 
@@ -188,6 +196,13 @@ public sealed partial class MatchScreen : Control
     {
         _howToPlay.Visible = true;
         _howToPlay.OpenOn(_seats[_localPlayer].Character, _seats[_localPlayer].Color, showMoves: true);
+    }
+
+    private void ClosePause()
+    {
+        _pause.Visible = false;
+        _input.IgnoreHeld();
+        GetViewport().GuiReleaseFocus();
     }
 
     private void CloseHowToPlay()
@@ -264,6 +279,7 @@ public sealed partial class MatchScreen : Control
         _showsEnd = true;
         _hints.Hide();
         CloseHowToPlay();
+        ClosePause();
         if (Session.DesyncReport is { } report)
             GD.PushError(report);
 
