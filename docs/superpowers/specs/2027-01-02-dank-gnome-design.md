@@ -26,8 +26,7 @@ As close to the picture as our sprites allow:
 - He moves stiffly: each picture is held longer than for others. Hits still land on the exact ticks of the move.
 - **His face never changes,** not when he is hit, launched or winning.
 
-Left alone, he turns his head to the player and a chat box opens above him: "There is now!", what the gnome child
-answers when asked if there is a god. When he wins, he stares into the camera in front of level-up fireworks. That
+Left alone, he turns his head and stares at the player. When he wins, he stares into the camera in front of level-up fireworks. That
 picture is also the large one on the select screen.
 
 ## Feel
@@ -44,15 +43,15 @@ is as for John. That makes him lighter than Anne, whose text in the move sets sa
 | Neutral | **Gnomeball** | Flies straight out, turns round and comes back to him, wherever he is by then. It goes through people and can hit each of them once on the way out and once on the way back, about 5% each. One ball at a time |
 | Side | **Dragon Dagger Spec** | Dashes through people with two quick stabs, about 5% and 7%, and then snaps back to where he started. If he is hit on the way, he does not snap back |
 | Up | **Gnome Glider** | Swoops up and forward on a glider and hits whoever is in the way, about 8%. Then he is helpless until he lands |
-| Down | **Vengeance** | Stares for about half a second. Whoever hits him meanwhile gets the damage back with interest and is launched, he takes nothing, and "Taste vengeance!" appears above him. If nobody hits him, he is wide open for about as long again |
+| Down | **Vengeance** | Casts a spell in about half a second: a red skull rises above him and sinks into his head. For 4 seconds, the next hit he takes also hits whoever dealt it, and "Taste vengeance!" appears above him. He can cast it again 10 seconds after the last time |
 
 ## Other moves
 
-- Forward tilt: an abyssal whip, his one long poke. Its tip is the furthest he reaches without a special or a smash.
+- Forward tilt and running attack: an abyssal whip, his one long poke. Running is the easy way to use it on a keyboard. Its tip is the furthest he reaches without a special or a smash.
 - Forward smash: a godsword much too big for him. Slow, strong, and bad to miss with.
 - Up smash: the hat shoots up as a spike.
 - Down smash: Ice Barrage. Ice bursts from the ground on both sides at once. It launches like any smash.
-- Grab: sends a trade request, shown as a small window. He throws people by declining it.
+- Grab: as for John, without anything of its own.
 - Jab: limp slaps.
 - Everything else: John's attacks on his body, a little smaller.
 
@@ -61,7 +60,7 @@ is as for John. That makes him lighter than Anne, whose text in the move sets sa
 These show only when he is in the match, and change nothing about the rules:
 
 - **Hitsplats:** a red splat with the damage on whoever he hits, and a blue 0 on a shield he hits.
-- **Prayer:** an icon above his head while he shields.
+- **Prayer:** a sword in a purple outline above his head while he shields, like protection from melee.
 - **Overhead text:** yellow with a black edge, in a font we may share.
 
 All pictures and sounds are our own versions. No files or recordings from the game go into the repository.
@@ -81,8 +80,8 @@ Three new pieces of move data, next to those in `src/Bts.Sim/Moves.cs`:
   they lose a life. A shot with this is not used up by a hit or a shield.
 - **Recall**, on a move: the tick at which the fighter is put back where the move started. That place is new state of
   the fighter.
-- **Counter**, on a move: the ticks during which it answers, the tick at which the answer starts, the part of the damage
-  that goes back, the least it does, and how it launches.
+- **Counter**, on a move: the tick at which the spell works, how long it waits for a hit, how soon it can be cast again,
+  the part of the damage that goes back, and how it launches.
 
 The glider, the two stabs and all other moves need only the data that exists. New state has to go into the checksum. The
 rules use only `Fix` and whole numbers.
@@ -97,12 +96,11 @@ For the art, `tools/sprites/rig.py` gains parts with flat faces. The other fight
 - **The hat keeps its olive green for every player.** In conversation the hat took the player's colour. The game's green
   is much brighter than the meme's, so no choice would have matched the picture. Moss Guy's skin and Meatball's meat
   stay as they are for the same reason.
-- Vengeance sends back 130% of the damage, but at least 8%. In RuneScape he would also be hurt himself. Here he is not,
-  because otherwise nobody would use it.
-- Vengeance also answers things that are thrown, and hits whoever threw them, however far away they are. It does not
-  answer grabs or burning puddles. An answer cannot be answered. If several people hit him at once, each gets their own
-  back. An answer cannot hit someone who is safe at that moment, and a shield blocks it.
-- He cannot be hit between answering and the end of that move.
+- Vengeance sends back all of the damage, and he takes it too, as in RuneScape (which sends back 75%). A small skull
+  shows everyone that it is waiting. A hit while he casts stops the spell. Shielding keeps it.
+- Vengeance also gives back things that are thrown, and hits whoever threw them, however far away they are. Throws and
+  burning puddles do not set it off. What was given back cannot be given back again. If several people hit
+  him at once, each gets their own back. It cannot hit someone who is safe at that moment, and a shield blocks it.
 - Dragon Dagger Spec works once per time in the air, like other rushes. It snaps back in the air too, so it never helps
   him back to the stage. Running off the edge with it does not kill him either. It also snaps back after a blocked hit.
   During the rush he cannot take hold of a ledge.
@@ -124,4 +122,4 @@ against John. He needs an entry in the move sets, the README's table and its cou
 
 ## Left to the builder
 
-Exact ticks, hit areas and damage, the shapes of the props, the sounds, and how long he waits before the chat box opens.
+Exact ticks, hit areas and damage, the shapes of the props, the sounds, and how long he waits before he stares.

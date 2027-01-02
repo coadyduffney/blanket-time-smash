@@ -67,7 +67,14 @@ public sealed record Rush(int From, int To, int X, int Y);
 /// <param name="Bounce">Its speed upwards after touching the ground, or 0 if that is the end of it.</param>
 public sealed record ShotData(
     int At, int X, int Y, int Speed, int Up, int Gravity, int Width, int Height, int Life, int Damage, int Angle,
-    int Knockback, int Growth, int Bounce, Burst? Burst, Puddle? Puddle);
+    int Knockback, int Growth, int Bounce, Burst? Burst, Puddle? Puddle)
+{
+    /// <summary>
+    /// The tick at which it turns round and heads for its owner, or 0 if it does not. It flies through people and
+    /// surfaces, and can hit everyone once on each way.
+    /// </summary>
+    public int Return { get; init; }
+}
 
 /// <summary>What bursts lies where it lands, and hits everyone in this area when its time is up or it is touched.</summary>
 public sealed record Burst(int Ticks, int Width, int Height);
@@ -99,6 +106,19 @@ public sealed record Smack(int At, int Heal, int Cooldown);
 /// </summary>
 /// <param name="Bonus">How much stronger the smash is, in percent.</param>
 public sealed record Measure(int At, int Bonus);
+
+/// <summary>Puts the fighter back where the move started, at a tick of it.</summary>
+public sealed record Recall(int At);
+
+/// <summary>
+/// A spell that is cast at a tick of the move, unless it was cast too recently. While it lasts, the next hit on the
+/// fighter also hits whoever landed or threw it, however far away they are. That uses it up. Blocked hits, grabs and
+/// puddles do not set it off, and neither does what was given back.
+/// </summary>
+/// <param name="Lasts">For how many ticks the spell waits for a hit.</param>
+/// <param name="Cooldown">How many ticks after casting it can be cast again.</param>
+/// <param name="Percent">How much of the damage goes back, in percent.</param>
+public sealed record Counter(int At, int Lasts, int Cooldown, int Percent, int Angle, int Knockback, int Growth);
 
 /// <summary>
 /// Takes hold of the ledge ahead if it is within reach during some ticks of the move, and pulls a fighter who is in
@@ -143,6 +163,8 @@ public sealed record Move(
     public Smack? Smack { get; init; }
     public Vine? Vine { get; init; }
     public Measure? Measure { get; init; }
+    public Recall? Recall { get; init; }
+    public Counter? Counter { get; init; }
 
     /// <summary>Whoever is in the air at the end can do nothing but drift until they land.</summary>
     public bool IsHelpless { get; init; }
@@ -160,7 +182,7 @@ public static class Moves
     private static readonly Move[][] All =
     [
         Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base), Load("moss-moves.json", Base),
-        Load("drill-moves.json", Base),
+        Load("drill-moves.json", Base), Load("gnome-moves.json", Base),
     ];
 
     public static Move Get(MoveId id, FighterKind kind = FighterKind.John) => All[(int)kind][(int)id];
@@ -274,7 +296,7 @@ public static class Moves
     /// <summary>A special is made of any of the pieces that a <see cref="Move"/> can have, apart from grabs.</summary>
     private static Move ReadSpecial(JsonElement data, string place)
     {
-        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine", "measure", "again"]);
+        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine", "measure", "recall", "counter", "again"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
         HitArea[] hits = data.TryGetProperty("hits", out _) ? ReadList(data, place, "hits", ticks, ReadHit) : [];
@@ -286,14 +308,21 @@ public static class Moves
         Measure? measure = data.TryGetProperty("measure", out JsonElement measureData)
             ? ReadMeasure(measureData, $"{place}: measure", ticks)
             : null;
-        if (hits.Length == 0 && shot is null && rest is null && measure is null)
-            throw new FormatException($"{place}: it needs hits, a shot, a rest or a measure.");
+        Counter? counter = data.TryGetProperty("counter", out JsonElement counterData)
+            ? ReadCounter(counterData, $"{place}: counter", ticks)
+            : null;
+        if (hits.Length == 0 && shot is null && rest is null && measure is null && counter is null)
+            throw new FormatException($"{place}: it needs hits, a shot, a rest, a measure or a counter.");
         return new Move(ticks, 0, landing, null, hits, null, null, null)
         {
             Rushes = rushes,
             Again = ReadAgain(data, place, ticks),
             Shot = shot,
             Measure = measure,
+            Counter = counter,
+            Recall = data.TryGetProperty("recall", out JsonElement recallData)
+                ? ReadRecall(recallData, $"{place}: recall", ticks)
+                : null,
             Slam = data.TryGetProperty("slam", out JsonElement slamData) ? ReadSlam(slamData, $"{place}: slam", ticks) : null,
             Charge = data.TryGetProperty("charge", out JsonElement chargeData)
                 ? ReadCharge(chargeData, $"{place}: charge", ticks)
@@ -325,6 +354,22 @@ public static class Moves
     {
         CheckNames(data, place, ["at", "bonus"], []);
         return new Measure(Number(data, place, "at", 1, ticks), Number(data, place, "bonus", 1, 100));
+    }
+
+    private static Recall ReadRecall(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["at"], []);
+        return new Recall(Number(data, place, "at", 2, ticks));
+    }
+
+    private static Counter ReadCounter(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["at", "lasts", "cooldown", "percent", "angle", "knockback", "growth"], []);
+        int lasts = Number(data, place, "lasts", 1, 1200);
+        return new Counter(
+            Number(data, place, "at", 1, ticks), lasts, Number(data, place, "cooldown", lasts, 3600),
+            Number(data, place, "percent", 1, 500), Number(data, place, "angle", -180, 180),
+            Number(data, place, "knockback", 0, 50), Number(data, place, "growth", 0, 50));
     }
 
     private static Rush ReadRush(JsonElement data, string place, int ticks)
@@ -398,7 +443,7 @@ public static class Moves
         CheckNames(
             data, place,
             ["at", "x", "y", "speed", "up", "gravity", "width", "height", "life", "damage", "angle", "knockback", "growth"],
-            ["burst", "bounce", "puddle"]);
+            ["burst", "bounce", "puddle", "return"]);
         int bounce = data.TryGetProperty("bounce", out _) ? Number(data, place, "bounce", 1, 50) : 0;
         Burst? burst = null;
         if (data.TryGetProperty("burst", out JsonElement burstData))
@@ -417,6 +462,11 @@ public static class Moves
                 throw new FormatException($"{place}: what spills cannot bounce or burst.");
             puddle = ReadPuddle(puddleData, $"{place}: puddle");
         }
+        int turn = data.TryGetProperty("return", out _)
+            ? Number(data, place, "return", 1, Number(data, place, "life", 1, MaxLength))
+            : 0;
+        if (turn > 0 && (bounce > 0 || burst is not null || puddle is not null))
+            throw new FormatException($"{place}: what returns cannot bounce, burst or spill.");
         return new ShotData(
             Number(data, place, "at", 1, ticks),
             Number(data, place, "x", -MaxLength, MaxLength),
@@ -433,7 +483,10 @@ public static class Moves
             Number(data, place, "growth", 0, 50),
             bounce,
             burst,
-            puddle);
+            puddle)
+        {
+            Return = turn,
+        };
     }
 
     private static GrabArea ReadGrab(JsonElement data, string place, int ticks)

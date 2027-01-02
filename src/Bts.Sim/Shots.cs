@@ -105,6 +105,21 @@ public static class Shots
             return;
         }
 
+        if (data.Return > 0)
+        {
+            ref readonly BoxFighter owner = ref state.Fighters[OwnerOf(slot)];
+            if (!owner.Active || owner.FallTick == state.Tick)
+            {
+                shot = default;
+                return;
+            }
+            if (shot.Ticks >= data.Return)
+            {
+                FlyBack(ref shot, data, owner);
+                return;
+            }
+        }
+
         FixVec2 old = shot.Pos;
         shot.Vel = shot.Vel with { Y = shot.Vel.Y - Fix.Ratio(data.Gravity, 100) };
         shot.Pos += shot.Vel;
@@ -151,6 +166,22 @@ public static class Shots
         }
         shot.Pos = shot.Pos with { Y = highest };
         shot.Vel = default;
+    }
+
+    /// <summary>Heads for the height at which it was let go, wherever its owner is now. Once there, it is caught.</summary>
+    private static void FlyBack(ref Shot shot, ShotData data, in BoxFighter owner)
+    {
+        if (shot.Ticks == data.Return) shot.HitMask = 0;
+        Fix speed = Fix.FromInt(data.Speed);
+        Fix across = owner.Pos.X - shot.Pos.X, up = owner.Pos.Y + Fix.FromInt(data.Y) - shot.Pos.Y;
+        if (Fix.Abs(across) <= speed && Fix.Abs(up) <= speed)
+        {
+            shot = default;
+            return;
+        }
+        if (across != default(Fix)) shot.Facing = (sbyte)(across > default(Fix) ? 1 : -1);
+        shot.Vel = new FixVec2(Fix.Clamp(across, -speed, speed), Fix.Clamp(up, -speed, speed));
+        shot.Pos += shot.Vel;
     }
 
     /// <summary>

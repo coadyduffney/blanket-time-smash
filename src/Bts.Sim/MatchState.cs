@@ -50,6 +50,7 @@ public sealed class MatchState
             slot.CancelTick = slot.TechTick = slot.DownTick = BoxRules.Never;
             slot.AirJumpTick = slot.DashTick = slot.DodgeTick = slot.LedgeTick = BoxRules.Never;
             slot.BlockTick = slot.BreakTick = slot.GrabTick = slot.OutTick = slot.BurstTick = BoxRules.Never;
+            slot.AnswerTick = BoxRules.Never;
             slot.Partner = Grabs.None;
         }
         for (int i = 0; i < playerCount; i++)
@@ -85,6 +86,7 @@ public sealed class MatchState
         fighter.Partner = Grabs.None;
         fighter.HeldTicks = 0;
         fighter.RepackTicks = 0;
+        fighter.CounterTicks = 0;
         fighter.Bonus = 0;
         fighter.ShieldAge = MovementRules.ShieldAgeMax;
         fighter.TechTicks = 0;
@@ -191,6 +193,7 @@ public sealed class MatchState
             Add(ref hash, fighter.BurstTick);
             Add(ref hash, (byte)fighter.Kind);
             Add(ref hash, fighter.RepackTicks);
+            Add(ref hash, fighter.CounterTicks);
             Add(ref hash, fighter.Bonus);
             Add(ref hash, fighter.VineAt.X.Raw);
             Add(ref hash, fighter.VineAt.Y.Raw);
@@ -201,6 +204,11 @@ public sealed class MatchState
             Add(ref hash, fighter.TechTick);
             Add(ref hash, fighter.DownTick);
             Add(ref hash, fighter.MustGetUp ? 1 : 0);
+            Add(ref hash, fighter.RecallAt.X.Raw);
+            Add(ref hash, fighter.RecallAt.Y.Raw);
+            Add(ref hash, fighter.RecallsToGround ? 1 : 0);
+            Add(ref hash, fighter.HitDamage);
+            Add(ref hash, fighter.AnswerTick);
         }
         foreach (ref readonly Shot shot in Shots.AsSpan())
         {

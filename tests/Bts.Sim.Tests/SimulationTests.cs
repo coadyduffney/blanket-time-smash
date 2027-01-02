@@ -252,16 +252,20 @@ public class SimulationTests
             (ref BoxFighter f) => f.SpecialBuffer++,
             (ref BoxFighter f) => f.AirSpecials++,
             (ref BoxFighter f) => f.BurstTick++,
-            (ref BoxFighter f) => f.Kind++, (ref BoxFighter f) => f.RepackTicks++, (ref BoxFighter f) => f.Bonus++,
+            (ref BoxFighter f) => f.Kind++, (ref BoxFighter f) => f.RepackTicks++, (ref BoxFighter f) => f.CounterTicks++, (ref BoxFighter f) => f.Bonus++,
             (ref BoxFighter f) => f.ShieldAge++, (ref BoxFighter f) => f.CancelTick++,
             (ref BoxFighter f) => f.TechTicks++, (ref BoxFighter f) => f.TechLockout++,
             (ref BoxFighter f) => f.TechTick++, (ref BoxFighter f) => f.DownTick++,
             (ref BoxFighter f) => f.MustGetUp = !f.MustGetUp,
             (ref BoxFighter f) => f.VineAt = new FixVec2(Fix.FromRaw(1), default),
             (ref BoxFighter f) => f.VineAt = new FixVec2(default, Fix.FromRaw(1)),
+            (ref BoxFighter f) => f.RecallAt = new FixVec2(Fix.FromRaw(1), default),
+            (ref BoxFighter f) => f.RecallAt = new FixVec2(default, Fix.FromRaw(1)),
+            (ref BoxFighter f) => f.RecallsToGround = !f.RecallsToGround,
+            (ref BoxFighter f) => f.HitDamage++, (ref BoxFighter f) => f.AnswerTick++,
         };
-        // Pos, Vel and VineAt have two entries each.
-        Assert.Equal(typeof(BoxFighter).GetFields().Length + 3, changes.Length);
+        // Pos, Vel, VineAt and RecallAt have two entries each.
+        Assert.Equal(typeof(BoxFighter).GetFields().Length + 4, changes.Length);
 
         var original = MatchState.Create(2, 1);
         var changed = MatchState.Create(2, 1);

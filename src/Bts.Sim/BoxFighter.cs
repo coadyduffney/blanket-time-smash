@@ -103,8 +103,15 @@ public struct BoxFighter
     /// <summary>What a <see cref="Vine"/> last took hold of: an edge of the floor, or a place on a platform.</summary>
     public FixVec2 VineAt;
 
-    /// <summary>Ticks until a <see cref="Smack"/> can heal again.</summary>
+    /// <summary>Where a move with a <see cref="Recall"/> started, and whether that was on the ground.</summary>
+    public FixVec2 RecallAt;
+    public bool RecallsToGround;
+
+    /// <summary>Ticks until a <see cref="Smack"/> can heal or a <see cref="Counter"/> can be cast again.</summary>
     public int RepackTicks;
+
+    /// <summary>Ticks during which a <see cref="Counter"/> still waits for a hit.</summary>
+    public int CounterTicks;
 
     /// <summary>How much stronger a <see cref="Measure"/> makes the next smash, in percent.</summary>
     public int Bonus;
@@ -124,6 +131,9 @@ public struct BoxFighter
 
     /// <summary>Who landed the hit at <see cref="HitTick"/>.</summary>
     public sbyte HitBy;
+
+    /// <summary>The damage of that hit.</summary>
+    public int HitDamage;
 
     /// <summary>The speed of that hit's launch, in whole units per tick.</summary>
     public int HitPower;
@@ -153,6 +163,9 @@ public struct BoxFighter
 
     /// <summary>When something this fighter threw or dropped last went off or spilled.</summary>
     public int BurstTick;
+
+    /// <summary>When this fighter last gave a hit back with a <see cref="Counter"/>.</summary>
+    public int AnswerTick;
 
     /// <summary>When this fighter last caught someone.</summary>
     public int GrabTick;

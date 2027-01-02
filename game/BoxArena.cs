@@ -49,6 +49,7 @@ public sealed partial class BoxArena : Node2D
     private readonly Node2D _fighters = new();
     private readonly Node2D _overlay = new();
     private readonly FighterBubbles _bubbles;
+    private readonly GnomeEffects _gnome;
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
 
     /// <summary>How far each name is moved up to keep clear of the others, in pixels. Null is someone without a name.</summary>
@@ -61,7 +62,11 @@ public sealed partial class BoxArena : Node2D
     /// <summary>Whether to draw exactly where attacks hit.</summary>
     public bool ShowsHitAreas { get; set; }
 
-    public BoxArena() => _bubbles = new FighterBubbles(DrawFighter);
+    public BoxArena()
+    {
+        _bubbles = new FighterBubbles(DrawFighter);
+        _gnome = new GnomeEffects(_overlay, _camera);
+    }
 
     public override void _Ready()
     {
@@ -101,6 +106,9 @@ public sealed partial class BoxArena : Node2D
             if (fighter is { Active: true, FreezeTicks: 0 } && Moves.Of(fighter) is { Smack: not null } rip
                 && fighter.AttackTicks == rip.Hits[0].From)
                 _effects.AddCloud(_lastFeet[player] + new Vector2(0, 42));
+            if (fighter is { Active: true, FreezeTicks: 0 } && Moves.Of(fighter).Recall is { } recall
+                && fighter.AttackTicks == recall.At)
+                _effects.AddPuff(Middle(_lastFeet[player]));
             if (!fighter.Active || state.Tick % 2 != 0)
                 continue;
 
@@ -197,6 +205,10 @@ public sealed partial class BoxArena : Node2D
                 _effects.AddDust(feet, new Vector2(-5, 0.5f));
                 _effects.AddDust(feet, new Vector2(5, 0.5f));
                 break;
+            case MatchEventKind.Answer:
+                _effects.AddHit(Middle(feet), Vector2.Up, 0.6f, Tape);
+                _camera.Shake(6 * share, Vector2.Up);
+                break;
             case MatchEventKind.Cancel:
                 _effects.AddPuff(feet);
                 break;
@@ -247,6 +259,8 @@ public sealed partial class BoxArena : Node2D
             DrawTape(_state.Fighters[player]);
             DrawTools(_state.Fighters[player], ColorOf(player));
             DrawPencil(_state.Fighters[player], FighterSprites.For(_seats[player].Character));
+            if (_state.Fighters[player].Active)
+                _gnome.DrawIce(_state.Fighters[player]);
         }
 
         for (var i = 0; i < _state.PlayerCount * Shots.PerPlayer; i++)
@@ -374,7 +388,8 @@ public sealed partial class BoxArena : Node2D
         var move = Moves.Of(fighter);
         foreach (var hit in move.Hits)
         {
-            if (!IsOnGeyser(fighter) && !IsOnLadder(fighter) && move.Vine is null && move.Smack is null)
+            if (!IsOnGeyser(fighter) && !IsOnLadder(fighter) && move.Vine is null && move.Smack is null
+                && fighter is not { Kind: FighterKind.Gnome, Move: MoveId.DownSmash })
                 DrawSwoosh(fighter, hit);
             DrawHitArea(fighter, hit);
         }
@@ -415,6 +430,10 @@ public sealed partial class BoxArena : Node2D
         else if (shot.Kind == FighterKind.Drill)
         {
             DrawNail(at, shot.Facing);
+        }
+        else if (shot.Kind == FighterKind.Gnome)
+        {
+            _gnome.DrawBall(at, size.X, shot.Ticks * -0.2f * shot.Facing, color);
         }
         else if (data.Burst is null)
         {
@@ -695,10 +714,14 @@ public sealed partial class BoxArena : Node2D
             return;
         }
 
-        var middle = at + new Vector2(0, -37);
-        _overlay.DrawCircle(middle, 6.5f, Look.Soot, antialiased: true);
-        _overlay.DrawArc(
-            middle, 4.5f, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * since / smack.Cooldown, 20, new Color("9be36b"), 2.5f, true);
+        DrawRing(_overlay, at + new Vector2(0, -37), since / (float)smack.Cooldown, new Color("9be36b"));
+    }
+
+    /// <summary>A small ring that fills up until something is ready again.</summary>
+    internal static void DrawRing(CanvasItem canvas, Vector2 middle, float part, Color color)
+    {
+        canvas.DrawCircle(middle, 6.5f, Look.Soot, antialiased: true);
+        canvas.DrawArc(middle, 4.5f, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * part, 20, color, 2.5f, true);
     }
 
     /// <summary>A paper cup with a lid, and a band in the colour of whoever threw it.</summary>
@@ -892,6 +915,7 @@ public sealed partial class BoxArena : Node2D
         head.Y -= rise;
         DrawTagLine(_seats[player].Name, head + new Vector2(0, -12), TagFontSize, Colors.White);
         DrawRepacking(fighter, head);
+        _gnome.DrawOver(_state, fighter, head);
     }
 
     /// <summary>In a large match, moves names up that would cover each other. Your own stays where it is.</summary>

@@ -52,6 +52,11 @@ public static class Combat
         if (isSideways) fighter.Facing = (sbyte)Math.Sign(x);
         Start(ref fighter, move, tick);
         if (!fighter.Grounded && data.Slam is { } slam) fighter.AttackTicks = slam.Air;
+        if (data.Recall is not null)
+        {
+            fighter.RecallAt = fighter.Pos;
+            fighter.RecallsToGround = fighter.Grounded;
+        }
     }
 
     /// <summary>Whether a special that rushes is used up until the fighter lands.</summary>
@@ -121,12 +126,18 @@ public static class Combat
         }
 
         fighter.AttackTicks++;
+        if (move.Recall is { } recall && fighter.AttackTicks == recall.At) Movement.GoBack(ref fighter);
         if (Array.IndexOf(move.Again, fighter.AttackTicks) >= 0) fighter.HitMask = 0;
         if (move.Measure is { } measure && fighter.AttackTicks == measure.At) fighter.Bonus = measure.Bonus;
         if (move.Smack is { } smack && fighter.AttackTicks == smack.At && fighter.RepackTicks == 0)
         {
             fighter.Damage = Math.Max(0, fighter.Damage - smack.Heal);
             fighter.RepackTicks = smack.Cooldown;
+        }
+        if (move.Counter is { } counter && fighter.AttackTicks == counter.At && fighter.RepackTicks == 0)
+        {
+            fighter.CounterTicks = counter.Lasts;
+            fighter.RepackTicks = counter.Cooldown;
         }
         if (fighter.AttackTicks <= move.Ticks) return;
         Stop(ref fighter);
@@ -193,6 +204,7 @@ public static class Combat
         tallies.Clear();
         Span<int> hitThisTick = stackalloc int[BoxRules.MaxPlayers]; // By attacker, one bit per target.
         hitThisTick.Clear();
+        int answers = 0; // One bit for everyone who gives something back.
 
         for (int a = 0; a < state.PlayerCount; a++)
         {
@@ -216,12 +228,27 @@ public static class Combat
                 int percent = IsSmash(attacker.Move) ? 100 + attacker.Bonus : 100;
                 dealt = dealt * percent / 100;
                 if (isBlocked)
+                {
                     tallies[t].AddBlock(ref target, dealt, a, attacker.Pos.X > target.Pos.X ? 1 : -1, state.Tick);
-                else
-                    tallies[t].AddHit(dealt, a, hit.Angle, SideOf(attacker, target), hit.Knockback * percent / 100, hit.Growth, target.Damage);
+                    continue;
+                }
+                if (target.CounterTicks > 0)
+                {
+                    answers |= 1 << t;
+                    hitThisTick[t] |= 1 << a;
+                    GiveBack(state, tallies, t, a, dealt);
+                }
+                tallies[t].AddHit(dealt, a, hit.Angle, SideOf(attacker, target), hit.Knockback * percent / 100, hit.Growth, target.Damage);
             }
         }
-        AddShots(state, tallies);
+        AddShots(state, tallies, hitThisTick, ref answers);
+        for (int i = 0; i < state.PlayerCount; i++)
+        {
+            if ((answers & (1 << i)) == 0) continue;
+            ref BoxFighter fighter = ref state.Fighters[i];
+            fighter.CounterTicks = 0;
+            fighter.AnswerTick = state.Tick;
+        }
 
         for (int t = 0; t < state.PlayerCount; t++)
         {
@@ -234,6 +261,7 @@ public static class Combat
                 target.Damage += tally.Damage;
                 target.HitTick = state.Tick;
                 target.HitBy = (sbyte)tally.By;
+                target.HitDamage = tally.Damage;
                 if (launches) Launch(ref target, tally.Speed, tally.Angle, tally.Side);
                 else Knockdown.ForceUp(ref target);
             }
@@ -265,7 +293,21 @@ public static class Combat
         }
     }
 
-    private static void AddShots(MatchState state, Span<Tally> tallies)
+    /// <summary>Hits someone with what they are doing to a fighter with a <see cref="Counter"/>.</summary>
+    private static void GiveBack(MatchState state, Span<Tally> tallies, int by, int to, int dealt)
+    {
+        ref BoxFighter target = ref state.Fighters[to];
+        if (!target.Active || Movement.IsInvulnerable(target)) return;
+
+        ref readonly BoxFighter fighter = ref state.Fighters[by];
+        Counter counter = Moves.Get(MoveId.DownSpecial, fighter.Kind).Counter!;
+        int damage = Math.Max(1, dealt * counter.Percent / 100);
+        int side = target.Pos.X == fighter.Pos.X ? fighter.Facing : target.Pos.X > fighter.Pos.X ? 1 : -1;
+        if (target.Motion == Motion.Shield) tallies[to].AddBlock(ref target, damage, by, -side, state.Tick);
+        else tallies[to].AddHit(damage, by, counter.Angle, side, counter.Knockback, counter.Growth, target.Damage);
+    }
+
+    private static void AddShots(MatchState state, Span<Tally> tallies, Span<int> hitThisTick, ref int answers)
     {
         for (int i = 0; i < state.PlayerCount * Shots.PerPlayer; i++)
         {
@@ -290,11 +332,21 @@ public static class Combat
 
                 shot.HitMask |= (byte)(1 << t);
                 int side = Shots.SideOf(shot, target);
-                if (isBlocked) tallies[t].AddBlock(ref target, damage, owner, -side, state.Tick);
-                else tallies[t].AddHit(damage, owner, angle, side, knockback, growth, target.Damage);
+                if (isBlocked)
+                {
+                    tallies[t].AddBlock(ref target, damage, owner, -side, state.Tick);
+                    continue;
+                }
+                if (!shot.Spilled && target.CounterTicks > 0)
+                {
+                    answers |= 1 << t;
+                    hitThisTick[t] |= 1 << owner;
+                    GiveBack(state, tallies, t, owner, damage);
+                }
+                tallies[t].AddHit(damage, owner, angle, side, knockback, growth, target.Damage);
             }
 
-            if (!isTouched || isBursting || shot.Spilled) continue;
+            if (!isTouched || isBursting || shot.Spilled || data.Return > 0) continue;
             if (data.Burst is null) shot = default;
             else if (shot.Ticks >= Shots.ArmTicks) shot.Ticks = data.Life;
         }

@@ -10,7 +10,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
   <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
 </p>
 
-**Status:** playable test version, 0.2.1, for Windows and Linux. It has five fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
+**Status:** playable test version, 0.2.1, for Windows and Linux. It has six fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -60,11 +60,12 @@ The game shows the controls of whichever you used last, with the names that are 
 
 <table>
   <tr>
-    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-base.png" alt="John Blanket Time"><br><b>John Blanket Time</b></td>
-    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-meatball.png" alt="Meatball with Glasses"><br><b>Meatball with Glasses</b></td>
-    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-anne.png" alt="Anne"><br><b>Anne</b></td>
-    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-moss.png" alt="Moss Guy"><br><b>Moss Guy</b></td>
-    <td width="20%" align="center" valign="bottom"><img src="assets/readme/fighter-drill.png" alt="Drill Bit"><br><b>Drill Bit</b></td>
+    <td width="16%" align="center" valign="bottom"><img src="assets/readme/fighter-base.png" alt="John Blanket Time"><br><b>John Blanket Time</b></td>
+    <td width="16%" align="center" valign="bottom"><img src="assets/readme/fighter-meatball.png" alt="Meatball with Glasses"><br><b>Meatball with Glasses</b></td>
+    <td width="16%" align="center" valign="bottom"><img src="assets/readme/fighter-anne.png" alt="Anne"><br><b>Anne</b></td>
+    <td width="16%" align="center" valign="bottom"><img src="assets/readme/fighter-moss.png" alt="Moss Guy"><br><b>Moss Guy</b></td>
+    <td width="16%" align="center" valign="bottom"><img src="assets/readme/fighter-drill.png" alt="Drill Bit"><br><b>Drill Bit</b></td>
+    <td width="16%" align="center" valign="bottom"><img src="assets/readme/fighter-gnome.png" alt="Dank Gnome"><br><b>Dank Gnome</b></td>
   </tr>
 </table>
 
@@ -75,6 +76,7 @@ The game shows the controls of whichever you used last, with the names that are 
 | **Anne** | Light and slow, controls the stage | Double-Double: hot coffee that leaves a burning puddle | Walker Charge | Lid's Not On: rides a coffee geyser | Smoke Break: sits down and heals |
 | **Moss Guy** | Floaty, with long reach | Spore Puff: moss that slows people | Caffeine Kick: a dash, then a crash | Vine Swing: pulls him up, or an opponent to him | Quick Smack: one bong rip heals 8% |
 | **Drill Bit** | Long reach and preparation | Nail Gun: a fast, straight nail | Drill Bit: a lunge that hits again and again | Extension Ladder | Measure Twice: makes the next smash attack much stronger |
+| **Dank Gnome** | Small, fast and the lightest, with long weapons | Gnomeball: flies through people and comes back | Dragon Dagger Spec: two stabs, then he lags back to the start | Gnome Glider | Vengeance: a spell that gives the next hit back |
 
 ## Stages
 
@@ -174,7 +176,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, five fighters, eight stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, six fighters, eight stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 
@@ -185,4 +187,4 @@ Next:
 
 ## Not in this version
 
-Items, a single-player mode beyond practice and 20XX, story mode, teams, rankings, accounts, matchmaking with strangers, replays, rejoining mid-match, several players on one PC, and anything Nintendo's: the style is the reference, the content is ours.
+Items, a single-player mode beyond practice and 20XX, story mode, teams, rankings, accounts, matchmaking with strangers, replays, rejoining mid-match, several players on one PC, and anything Nintendo's.

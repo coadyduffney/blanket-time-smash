@@ -21,6 +21,11 @@ internal static class MatchSounds
             case MatchEventKind.Swing:
                 Sounds.Play(state.Fighters[matchEvent.Player].Move switch
                 {
+                    MoveId.ForwardTilt or MoveId.DashAttack when state.Fighters[matchEvent.Player].Kind == FighterKind.Gnome => "whip",
+                    MoveId.DownSmash when state.Fighters[matchEvent.Player].Kind == FighterKind.Gnome => "ice",
+                    MoveId.SideSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Recall is not null => "stab",
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Counter is { } spell
+                        && state.Fighters[matchEvent.Player].RepackTicks <= spell.At => "cast",
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null => "rush",
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Rest is not null => "ledge",
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Smack is not null => "bong",
@@ -83,6 +88,9 @@ internal static class MatchSounds
                 break;
             case MatchEventKind.Tech:
                 Sounds.Play("tech", volume);
+                break;
+            case MatchEventKind.Answer:
+                Sounds.Play("vengeance", volume);
                 break;
             case MatchEventKind.Cancel:
                 Sounds.Play("tech", volume - 6, 1.25f);

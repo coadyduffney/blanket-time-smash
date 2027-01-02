@@ -126,6 +126,7 @@ public static class Grabs
         {
             holder.HitMask = (byte)(1 << holder.Partner);
             held.Damage += pummel.Damage;
+            held.HitDamage = pummel.Damage;
             held.HitTick = state.Tick;
             held.HitBy = (sbyte)slot;
             held.HitPower = 0;
@@ -134,6 +135,7 @@ public static class Grabs
         else if (isActing && move.Throw is { } thrown && holder.AttackTicks == thrown.At)
         {
             held.Damage += thrown.Damage;
+            held.HitDamage = thrown.Damage;
             Fix speed = Fix.FromInt(thrown.Knockback) + Fix.Ratio(thrown.Growth * held.Damage, 100);
             held.HitTick = state.Tick;
             held.HitBy = (sbyte)slot;

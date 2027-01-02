@@ -133,6 +133,7 @@ public static class Movement
         fighter.MotionTicks++;
         if (fighter.SafeTicks > 0) fighter.SafeTicks--;
         if (fighter.RepackTicks > 0) fighter.RepackTicks--;
+        if (fighter.CounterTicks > 0) fighter.CounterTicks--;
         if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
         Combat.Advance(state.Stage, ref fighter);
         if (fighter.Motion is not (Motion.Shield or Motion.Broken))
@@ -388,6 +389,19 @@ public static class Movement
         Combat.Stop(ref fighter);
         fighter.LedgeCooldown = 0;
         SetMotion(ref fighter, Motion.Helpless);
+    }
+
+    /// <summary>Puts a fighter back where their move started.</summary>
+    internal static void GoBack(ref BoxFighter fighter)
+    {
+        fighter.Pos = fighter.RecallAt;
+        fighter.Vel = default;
+        fighter.FastFalling = false;
+        if (!fighter.RecallsToGround || fighter.Grounded) return;
+
+        fighter.Grounded = true;
+        ResetAir(ref fighter);
+        SetMotion(ref fighter, Motion.Stand);
     }
 
     private static Rush? RushOf(in BoxFighter fighter)
