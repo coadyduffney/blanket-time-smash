@@ -10,7 +10,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
   <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
 </p>
 
-**Status:** playable test version, 0.2.1, for Windows and Linux. It has seven fighters, thirteen stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
+**Status:** playable test version, 0.2.2, for Windows and Linux. It has seven fighters, thirteen stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -22,8 +22,6 @@ Download the Windows or Linux file from the [releases page](https://github.com/c
 - **Settings:** fullscreen, maximized or in a window, which controls the game listens to, the volume, and the music on or off. The game starts in fullscreen.
 
 Steam shows the game as "Spacewar", Valve's test app, because it has no Steam page of its own.
-
-**Controller stops working after Host or Join?** Steam is using Spacewar's controller settings. In Steam, open **Library > Spacewar > Properties > Controller** and choose **Disable Steam Input**. Then close the game completely, start it again and rejoin.
 
 <table>
   <tr>

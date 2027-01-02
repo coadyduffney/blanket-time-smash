@@ -6,7 +6,7 @@ namespace Bts.Lobby;
 /// <summary>Tells which copies of the game can play together.</summary>
 public static class BuildInfo
 {
-    public const string Version = "0.2.1";
+    public const string Version = "0.2.2";
 
     /// <summary>Raise this when the packets or lobby messages change.</summary>
     private const int Protocol = 2;

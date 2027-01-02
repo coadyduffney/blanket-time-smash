@@ -62,10 +62,4 @@ GOOD TO KNOW
   Tap Shield just before landing from an air attack to recover twice as fast.
 
 IF SOMETHING GOES WRONG
-  Your controller works in the menu, but not after you choose Host or Join:
-    Steam is using the controller settings of "Spacewar" for this game.
-    1. In Steam, open Library, Spacewar, Properties, Controller.
-    2. Choose "Disable Steam Input".
-    3. Close the game completely, start it again and rejoin.
-  Anything else:
   Press F3 (View on a controller) in the match and send the host a screenshot, with what you were doing.
