@@ -94,7 +94,7 @@ public sealed partial class Main : Node
         menu.PracticeChosen += () =>
         {
             _service.Leave(); // It may still be looking for a game.
-            ShowSelect();
+            ShowSelect(hasChosen: false);
         };
         menu.TwentyXxChosen += () =>
         {
@@ -119,11 +119,12 @@ public sealed partial class Main : Node
         Open(howToPlay);
     }
 
-    private void ShowSelect()
+    /// <param name="hasChosen">Whether this follows a match, and not the menu.</param>
+    private void ShowSelect(bool hasChosen)
     {
         _offlineTest = null;
         Music.Play(Music.Menu);
-        var select = new SelectScreen(_choice);
+        var select = new SelectScreen(_choice, hasChosen);
         select.Left += choice =>
         {
             _choice = choice;
@@ -132,7 +133,7 @@ public sealed partial class Main : Node
         select.Chosen += choice =>
         {
             _choice = choice;
-            StartOffline(() => OfflineTest.WithRandomBots(choice, GD.Randi()), ShowSelect, "Change fighter");
+            StartOffline(() => OfflineTest.WithRandomBots(choice, GD.Randi()), () => ShowSelect(hasChosen: true), "Change fighter");
         };
         Open(select);
     }
@@ -168,7 +169,7 @@ public sealed partial class Main : Node
             {
                 _room = new LobbyRoom(_service, _choice.Character.Kind, _choice.Color);
                 _room.SetStage(_choice.Stage); // Only counts for the host.
-                ShowLobby(_room);
+                ShowLobby(_room, hasChosen: false);
             }
 
             _room.Update(nowMs);
@@ -206,11 +207,12 @@ public sealed partial class Main : Node
         _ => null,
     };
 
-    private void ShowLobby(LobbyRoom room)
+    /// <param name="hasChosen">Whether this follows a match, and not the menu.</param>
+    private void ShowLobby(LobbyRoom room, bool hasChosen)
     {
         _offlineTest = null;
         Music.Play(Music.Menu);
-        var lobby = new LobbyScreen(_service, room);
+        var lobby = new LobbyScreen(_service, room, hasChosen);
         lobby.Left += () =>
         {
             _service.Leave();
@@ -264,7 +266,7 @@ public sealed partial class Main : Node
             }
 
             room.Return();
-            ShowLobby(room);
+            ShowLobby(room, hasChosen: true);
         };
         Open(match);
     }

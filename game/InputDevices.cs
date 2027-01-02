@@ -41,6 +41,7 @@ internal sealed partial class InputDevices : CanvasLayer
 
     private readonly Dictionary<StringName, Godot.Collections.Array<InputEvent>> _allEvents = [];
     private readonly Label _notice = Look.Label("", Look.PlainBold, 15, Look.Paper);
+    private readonly CopyFilter _copies = new();
     private InputChoice _applied = InputChoice.Auto;
     private Tween? _noticeTween;
 
@@ -54,6 +55,12 @@ internal sealed partial class InputDevices : CanvasLayer
     /// Whether the last press came from a controller, whatever the fight listens to. Menus that differ go by this.
     /// </summary>
     public static bool WasPad => _wasPad;
+
+    /// <summary>
+    /// Whether the press that is being handled is one that came before, from the copy of a controller that Steam adds.
+    /// Anything that counts presses has to skip those.
+    /// </summary>
+    public static bool IsCopy { get; private set; }
 
     /// <summary>The names of the buttons on the controller that is in use, or that would be.</summary>
     public static PadNames Pad => PadNames.For(PadName);
@@ -125,6 +132,8 @@ internal sealed partial class InputDevices : CanvasLayer
     /// <summary>Notes what is being used. Moving the mouse does not count, because a knock on the desk does that.</summary>
     public override void _Input(InputEvent @event)
     {
+        IsCopy = @event is InputEventJoypadButton { Pressed: true } button
+            && _copies.IsCopy((int)button.ButtonIndex, button.Device, (long)Time.GetTicksMsec());
         switch (@event)
         {
             case InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true }:

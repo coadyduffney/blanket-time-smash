@@ -50,6 +50,9 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 - Animations follow the simulation's ticks. They never decide when a hit happens.
 - Keep `input_devices/buffering/agile_event_flushing` on in `game/project.godot`. On Linux, Godot reads controllers just after it hands out the input of a frame, so without this every controller press arrives one drawn frame late. Keys, and controllers on Windows, do not have the problem, which makes it easy to miss.
 
+- On the screens with a `Hand` (the lobby, Practice and the stages), nothing has the focus. The hand takes all input, and everything it can press is added to it with `AddTarget`. The other menus go from item to item with Godot's focus.
+- Steam can add a copy of a controller, and then every press arrives twice. Anything that counts presses has to skip those with `InputDevices.IsCopy`.
+
 ## Who can play together
 
 `BuildInfo.Compatibility` combines the version, the protocol number and the results of a trial fight on every stage that every copy of the game runs for itself. Players only meet if all three are the same, so changing the numbers of a move or a stage already keeps old and new copies apart. Raise `Protocol` by hand when packets or lobby messages change.
@@ -74,6 +77,8 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Which sound plays when | `game/MatchSounds.cs`, and `AnnounceStart` in `game/MatchScreen.cs` for the countdown at the start |
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
 | The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |
+| Choosing a fighter for Practice, and choosing a stage | `game/SelectScreen.cs`, `game/StageSelect.cs` |
+| The hand and the token on those screens | `game/Hand.cs` for input and looks, `game/HandToken.cs` and `game/HandInput.cs` for the rules |
 | Typing a join code | `game/MenuScreen.cs`, and `game/CodePad.cs` with a controller |
 | Steam | `game/steam/SteamLobbyService.cs`, and `game/steam/SteamHelper.cs` for starting the helper |
 | What the game and the helper tell each other | `src/Bts.Lobby/HelperMessages.cs`, `src/Bts.Lobby/HelperLobbyService.cs`, `src/Bts.Lobby/HelperLoop.cs` |

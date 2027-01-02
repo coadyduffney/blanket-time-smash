@@ -4,7 +4,10 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Where everyone who joined chooses a fighter and gets ready, and the host starts the match.</summary>
+/// <summary>
+/// Where everyone who joined chooses a fighter with their token, and the host starts the match. Everyone is ready
+/// while their token lies on a fighter. Then the host chooses the stage, and that starts the match.
+/// </summary>
 internal sealed partial class LobbyScreen : Control
 {
     private const int Spots = BoxRules.MaxPlayers;
@@ -18,33 +21,43 @@ internal sealed partial class LobbyScreen : Control
     private const int SwatchColumns = 6;
     private const int CopiedTicks = 90;
 
-    private static readonly Vector2 TilesCorner = new(48, 552);
-    private static readonly Vector2 SwatchesCorner = new(706, 574);
+    /// <summary>The middle of the values of the rules, and how far the arrows are from it.</summary>
+    private const float ValueMiddle = 1150;
+    private const float ArrowDistance = 58;
+    private const float LivesRow = 92;
+    private const float MinutesRow = 148;
+    private const float StageRow = 208;
+
+    private static readonly Vector2 TilesCorner = new(48, 548);
+    private static readonly Vector2 SwatchesCorner = new(706, 554);
 
     private readonly ILobbyService _service;
     private readonly LobbyRoom _room;
+    private readonly HandToken _token;
 
     /// <summary>Fighters need their own layer, because only they have the shader that colours them.</summary>
     private readonly Node2D _pictures = new();
     private readonly Node2D _texts = new();
     private readonly List<FighterTile> _tiles = [];
-    private readonly List<Button> _swatches = [];
+    private readonly List<HandSpot> _swatches = [];
+    private readonly List<HandSpot> _arrows = [];
     private readonly InkButton _copy = InkButton.ForDark("Copy", 26);
-    private readonly InkButton _lives = InkButton.ForMenu("Lives", 30);
-    private readonly InkButton _minutes = InkButton.ForMenu("Minutes", 30);
-    private readonly InkButton _stage = InkButton.ForMenu("Stage", 30);
-    private readonly StagePreview _stagePreview = new() { Position = new Vector2(752, 177) };
-    private readonly InkButton _color = InkButton.ForDark("Colour", 26);
-    private readonly InkButton _go = InkButton.ForDark("Ready", 42);
     private readonly InkButton _leave = InkButton.ForDark("Leave", 26);
+    private readonly StagePreview _stagePreview = new() { Position = new Vector2(898, StageRow - 27) };
+    private readonly ReadyBanner _banner = new(new Vector2(640, 296), 760);
+    private readonly Hand _hand;
 
-    private bool? _wasHost;
+    /// <summary>Lies over everything while the host chooses where to fight.</summary>
+    private StageSelect? _stages;
     private int _copiedTicks;
 
-    public LobbyScreen(ILobbyService service, LobbyRoom room)
+    /// <param name="hasChosen">Whether the fighter is from the last match, so that the token already lies on it.</param>
+    public LobbyScreen(ILobbyService service, LobbyRoom room, bool hasChosen)
     {
         _service = service;
         _room = room;
+        _token = new HandToken(hasChosen ? IndexOf(room.Mine.Kind) : null);
+        _hand = new Hand(new Vector2(560, 500), _token);
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
@@ -53,55 +66,43 @@ internal sealed partial class LobbyScreen : Control
 
     public override void _Ready()
     {
-        _copy.Position = new Vector2(468, 82);
-        _lives.Position = new Vector2(860, 66);
-        _minutes.Position = new Vector2(860, 122);
-        _stage.Position = new Vector2(860, 178);
-        _color.Position = new Vector2(676, 508);
-        _go.Position = new Vector2(908, 530);
-        _leave.Position = new Vector2(1130, 660);
+        for (var i = 0; i < Roster.All.Length; i++)
+        {
+            var tile = new FighterTile(Roster.All[i], isOnDark: true)
+            {
+                Position = TilesCorner + new Vector2(i * TileStep, 0),
+                Size = new Vector2(TileSize, TileSize),
+            };
+            AddChild(tile);
+            _tiles.Add(tile);
+        }
 
+        _hand.UseTiles(_tiles);
+
+        _copy.Position = new Vector2(468, 82);
+        _leave.Position = new Vector2(1130, 640);
         _copy.Pressed += () =>
         {
             DisplayServer.ClipboardSet(_service.Code);
             _copy.Text = "Copied";
             _copiedTicks = CopiedTicks;
         };
-        _lives.ChangesWith(change => ChangeRules(change, 0));
-        _minutes.ChangesWith(change => ChangeRules(0, change));
-        _stage.ChangesWith(ChangeStage);
-        _color.ChangesWith(ChangeColor);
-        _go.Pressed += () =>
-        {
-            if (_room.IsHost)
-                _room.Start(Random.Shared);
-            else
-                _room.SetReady(_room.Mine.Presence != Presence.Ready);
-        };
         _leave.Pressed += () => Left?.Invoke();
-
-        for (var i = 0; i < Roster.All.Length; i++)
+        foreach (var item in new[] { _copy, _leave })
         {
-            var character = Roster.All[i];
-            var tile = new FighterTile(character, isOnDark: true)
-            {
-                Position = TilesCorner + new Vector2(i * TileStep, 0),
-                Size = new Vector2(TileSize, TileSize),
-            };
-            tile.Pressed += () =>
-            {
-                _room.Choose(character.Kind, _room.Mine.Color);
-                _go.GrabFocus();
-            };
-            AddChild(tile);
-            _tiles.Add(tile);
+            AddChild(item);
+            _hand.AddTarget(item);
         }
 
-        foreach (var item in new[] { _copy, _lives, _minutes, _stage, _color, _go, _leave })
-            AddChild(item);
+        foreach (var direction in new[] { -1, 1 })
+        {
+            AddArrow(LivesRow, direction, () => ChangeRules(direction, 0));
+            AddArrow(MinutesRow, direction, () => ChangeRules(0, direction));
+        }
+
         AddChild(_stagePreview);
         for (var i = 0; i < Seating.Colors; i++)
-            AddChild(CreateSwatch(i));
+            AddSwatch(i);
 
         _pictures.Material = FighterSprites.Material;
         _pictures.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
@@ -109,33 +110,28 @@ internal sealed partial class LobbyScreen : Control
         _texts.Draw += DrawTexts;
         AddChild(_pictures);
         AddChild(_texts);
+        AddChild(new HandHints(hasToken: true, Look.Cream) { Position = new Vector2(48, 682) });
+        AddChild(_banner);
+        _hand.AddTarget(_banner, OpenStages);
 
-        _tiles[^1].FocusNeighborRight = _tiles[^1].GetPathTo(_color);
-        _color.FocusNeighborBottom = _color.GetPathTo(_go);
-        _go.FocusNeighborTop = _go.GetPathTo(_color);
-        _go.FocusNeighborBottom = _go.GetPathTo(_leave);
-        _go.FocusNeighborRight = _go.GetPathTo(_leave);
-        _leave.FocusNeighborTop = _leave.FocusNeighborLeft = _leave.GetPathTo(_go);
-        _copy.FocusNeighborRight = _copy.GetPathTo(_lives);
-        _lives.FocusNeighborTop = _lives.GetPathTo(_copy);
-        _lives.FocusNeighborBottom = _lives.GetPathTo(_minutes);
-        _minutes.FocusNeighborTop = _minutes.GetPathTo(_lives);
-        _minutes.FocusNeighborBottom = _minutes.GetPathTo(_stage);
-        _stage.FocusNeighborTop = _stage.GetPathTo(_minutes);
-        _stage.FocusNeighborBottom = _stage.GetPathTo(_color);
+        _hand.TokenMoved += tile =>
+        {
+            if (tile is { } index)
+                _room.Choose(Roster.All[index].Kind, _room.Mine.Color);
+        };
+        _hand.TokenPlaced += tile =>
+        {
+            _room.Choose(Roster.All[tile].Kind, _room.Mine.Color);
+            _room.SetReady(true);
+        };
+        _hand.TokenTaken += () => _room.SetReady(false);
+        _hand.ColorChanged += ChangeColor;
+        _hand.StartPressed += OpenStages;
+        _hand.Left += () => Left?.Invoke();
+        AddChild(_hand);
 
+        _room.SetReady(!_token.IsHeld);
         Refresh();
-        ChosenTile().SelectQuietly();
-    }
-
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (!@event.IsActionPressed("ui_cancel"))
-            return;
-
-        GetViewport().SetInputAsHandled();
-        Sounds.Play("menu_choose");
-        Left?.Invoke();
     }
 
     /// <summary>Shows how the lobby is now. Call it once per tick.</summary>
@@ -143,26 +139,20 @@ internal sealed partial class LobbyScreen : Control
     {
         if (_copiedTicks > 0 && --_copiedTicks == 0)
             _copy.Text = "Copy";
-        if (_wasHost != _room.IsHost)
-            ShowRole();
+        if (_stages is not null && !_room.CanStart)
+            CloseStages(); // Someone left, joined or took their token back.
 
-        var isReady = _room.Mine.Presence == Presence.Ready;
-        _go.Text = _room.IsHost ? "Start match" : isReady ? "Not ready" : "Ready";
-        _go.Disabled = _room.IsHost && !_room.CanStart;
-        _go.QueueRedraw();
+        // Only the host can change the rules. Everyone else just sees them.
+        foreach (var arrow in _arrows)
+            arrow.Visible = _room.IsHost;
+        _hand.CanStart = _room.CanStart;
+        _hand.Dress(Look.ColorOf(_room.Mine.Color), LabelOf(_room.Seats.ToList().FindIndex(seat => seat.Id == _service.LocalId)));
+        _banner.Show(
+            _room.IsEveryoneReady,
+            _room.IsHost ? ReadyBanner.PressStart() : $"{Shorten(_service.NameOf(_room.HostId), 19, 260)} chooses the stage");
 
-        var chosen = ChosenTile();
-        foreach (var tile in _tiles)
-        {
-            tile.Show(tile == chosen, Look.ColorOf(_room.Mine.Color));
-            tile.FocusNeighborTop = tile.GetPathTo(_copy);
-        }
-
-        // Coming back to the fighters must not change the one that was chosen.
-        foreach (var item in new[] { _color, _go })
-            item.FocusNeighborLeft = item.GetPathTo(chosen);
-        _copy.FocusNeighborBottom = _copy.GetPathTo(chosen);
-
+        for (var i = 0; i < _tiles.Count; i++)
+            _tiles[i].Show(i == _token.Tile, Look.ColorOf(_room.Mine.Color));
         _stagePreview.Show(_room.Stage);
         _swatches.ForEach(swatch => swatch.QueueRedraw());
         _pictures.QueueRedraw();
@@ -170,23 +160,35 @@ internal sealed partial class LobbyScreen : Control
         QueueRedraw();
     }
 
-    /// <summary>Only the host can change the rules and the stage. Everyone else just sees them.</summary>
-    private void ShowRole()
-    {
-        _wasHost = _room.IsHost;
-        foreach (var item in new[] { _lives, _minutes, _stage })
-        {
-            item.Disabled = !_room.IsHost;
-            item.FocusMode = _room.IsHost ? FocusModeEnum.All : FocusModeEnum.None;
-        }
+    private static int IndexOf(FighterKind kind) => Array.FindIndex(Roster.All, character => character.Kind == kind);
 
-        var aboveColor = _room.IsHost ? _stage : _copy;
-        _color.FocusNeighborTop = _color.GetPathTo(aboveColor);
-        if (_room.IsHost)
-            _room.SetReady(false); // The host starts the match instead.
+    /// <summary>What is on the token of the player in this spot. Nothing until the host has given them one.</summary>
+    private static string LabelOf(int spot) => spot < 0 ? "" : $"P{spot + 1}";
+
+    private void OpenStages()
+    {
+        if (!_room.CanStart || _stages is not null)
+            return;
+
+        Sounds.Play("menu_choose");
+        _stages = new StageSelect(_room.Stage, _hand.MousePlace);
+        _stages.Pointed += _room.SetStage; // The others see what the host is looking at.
+        _stages.Closed += CloseStages;
+        _stages.Chosen += stage =>
+        {
+            _room.SetStage(stage);
+            _room.Start(Random.Shared);
+        };
+        _hand.Visible = false;
+        AddChild(_stages);
     }
 
-    private FighterTile ChosenTile() => _tiles.Find(tile => tile.Character!.Kind == _room.Mine.Kind)!;
+    private void CloseStages()
+    {
+        _stages?.QueueFree();
+        _stages = null;
+        _hand.Visible = true;
+    }
 
     private void ChangeRules(int lives, int minutes)
     {
@@ -194,12 +196,6 @@ internal sealed partial class LobbyScreen : Control
         _room.SetRules(_room.Lives + lives, _room.Minutes + minutes);
         if (_room.Rules != before)
             Sounds.Play("menu_move");
-    }
-
-    private void ChangeStage(int change)
-    {
-        Sounds.Play("menu_move");
-        _room.SetStage(StagePictures.After(_room.Stage, change));
     }
 
     /// <summary>Moves on to the next colour that nobody else has.</summary>
@@ -231,36 +227,40 @@ internal sealed partial class LobbyScreen : Control
         DrawString(Look.Shout, new Vector2(-254, 38), _service.Code, fontSize: 74);
         DrawSetTransform(Vector2.Zero);
 
-        DrawValue(_lives, $"{_room.Lives}", 1130, 30);
-        DrawValue(_minutes, $"{_room.Minutes}", 1130, 30);
-        DrawValue(_stage, StagePictures.NameOf(_room.Stage), 1160, 18);
+        DrawRow(LivesRow, "Lives", $"{_room.Lives}", 30);
+        DrawRow(MinutesRow, "Minutes", $"{_room.Minutes}", 30);
+        DrawRow(StageRow, null, StagePictures.NameOf(_room.Stage), 20);
 
-        for (var spot = _room.Seats.Count; spot < Spots; spot++)
-            DrawOpenSpot(spot);
+        for (var spot = 0; spot < Spots; spot++)
+        {
+            if (spot >= _room.Seats.Count)
+                DrawOpenSpot(spot, "Open spot");
+            else if (IsUndecided(spot))
+                DrawOpenSpot(spot, null);
+        }
 
-        DrawString(
-            Look.Plain, new Vector2(48, 531), "Your fighter:", fontSize: 18, modulate: Look.Cream);
-        DrawString(Look.PlainBold, new Vector2(172, 531), ChosenTile().Character!.Name, fontSize: 18, modulate: Look.Paper);
-        DrawString(Look.Plain, new Vector2(934, 614), Hint(), fontSize: 16, modulate: Look.Cream);
+        DrawString(Look.Plain, new Vector2(48, 527), "Your fighter:", fontSize: 18, modulate: Look.Cream);
+        var fighter = _hand.ShownTile is { } shown ? Roster.All[shown].Name : "put your token on one";
+        DrawString(Look.PlainBold, new Vector2(172, 527), fighter, fontSize: 18, modulate: Look.Paper);
+        DrawString(Look.Plain, new Vector2(706, 527), "Your colour:", fontSize: 18, modulate: Look.Cream);
+        DrawMultilineString(
+            Look.Plain, new Vector2(1050, 571), Hint(), width: 196, fontSize: 16, modulate: Look.Cream);
     }
 
-    private void DrawValue(InkButton item, string value, float middle, int size)
+    private void DrawRow(float middle, string? title, string value, int size)
     {
+        if (title is not null)
+            DrawString(Look.Shout, new Vector2(898, middle + 11), title, fontSize: 30, modulate: Look.Soot);
         const float room = 240;
         DrawString(
-            Look.Shout, new Vector2(middle - room / 2, item.Position.Y + item.Size.Y / 2 + size * 0.37f),
-            _room.IsHost ? $"< {value} >" : value, HorizontalAlignment.Center, room, size, Look.Soot);
+            Look.Shout, new Vector2((title is null ? 1126 : ValueMiddle) - room / 2, middle + size * 0.37f), value,
+            HorizontalAlignment.Center, room, size, Look.Soot);
     }
 
     private string Hint()
     {
-        if (!_room.IsHost)
-        {
-            return _room.Mine.Presence == Presence.Ready
-                ? $"Waiting for {Shorten(_service.NameOf(_room.HostId), 16, 130)} to start."
-                : "Pick a fighter, then ready up.";
-        }
-
+        if (_token.IsHeld)
+            return "Put your token on a fighter to get ready.";
         if (_service.Members.Count < LobbyRoom.MinPlayers)
             return "Give your friends the code.";
         foreach (var seat in _room.Seats)
@@ -269,9 +269,8 @@ internal sealed partial class LobbyScreen : Control
                 return $"Waiting for {Shorten(_service.NameOf(seat.Id), 16, 180)}";
         }
 
-        return _room.CanStart ? "Everyone is ready." : "Someone is joining...";
+        return _room.IsEveryoneReady ? "Everyone is ready." : "Someone is joining...";
     }
-
     /// <summary>Where the feet of a player are, on the edge of the dark ground.</summary>
     private static Vector2 FeetAt(int spot)
     {
@@ -279,7 +278,7 @@ internal sealed partial class LobbyScreen : Control
         return new Vector2(x, 420 - 40 * x / 1280 + 2);
     }
 
-    private void DrawOpenSpot(int spot)
+    private void DrawOpenSpot(int spot, string? text)
     {
         var feet = FeetAt(spot);
         var color = new Color(Look.Soot, 0.55f);
@@ -289,13 +288,17 @@ internal sealed partial class LobbyScreen : Control
         Vector2[] body = [new(-27, -4), new(-27, -58), new(-12, -72), new(12, -72), new(27, -58), new(27, -4)];
         for (var i = 1; i < body.Length; i++)
             DrawDashedLine(feet + body[i - 1], feet + body[i], color, 3, 8, aligned: true, antialiased: true);
-        DrawCentered(this, Look.Plain, feet + new Vector2(0, 30), "Open spot", 14, new Color(Look.Cream, 0.6f));
+        if (text is not null)
+            DrawCentered(this, Look.Plain, feet + new Vector2(0, 30), text, 14, new Color(Look.Cream, 0.6f));
     }
 
     private void DrawPictures()
     {
         for (var spot = 0; spot < _room.Seats.Count; spot++)
         {
+            if (IsUndecided(spot))
+                continue;
+
             var seat = Shown(spot);
             var picture = FighterSprites.For(Array.Find(Roster.All, character => character.Kind == seat.Kind)!).Winner;
             var size = new Vector2(PictureHeight * picture.GetWidth() / picture.GetHeight(), PictureHeight);
@@ -315,8 +318,22 @@ internal sealed partial class LobbyScreen : Control
     private LobbySeat Shown(int spot) =>
         _room.Seats[spot].Id == _service.LocalId ? _room.Mine : _room.Seats[spot];
 
+    /// <summary>Whether this is the player, whose token is not over any fighter. The others only see the last one.</summary>
+    private bool IsUndecided(int spot) => _room.Seats[spot].Id == _service.LocalId && _hand.ShownTile is null;
+
     private void DrawTexts()
     {
+        // The others' tokens are smaller, and keep to the edge so that the portrait stays visible.
+        for (var spot = 0; spot < _room.Seats.Count; spot++)
+        {
+            var seat = _room.Seats[spot];
+            if (seat.Id == _service.LocalId || seat.Presence != Presence.Ready)
+                continue;
+
+            var place = _tiles[IndexOf(seat.Kind)].Position + new Vector2(15 + spot % 4 * 26, spot < 4 ? 8 : 74);
+            Hand.DrawToken(_texts, place, Look.ColorOf(seat.Color), LabelOf(spot), 15);
+        }
+
         for (var spot = 0; spot < _room.Seats.Count; spot++)
         {
             var seat = Shown(spot);
@@ -383,27 +400,34 @@ internal sealed partial class LobbyScreen : Control
         return name[..length] + "...";
     }
 
-    private Button CreateSwatch(int color)
+    private void AddArrow(float row, int direction, Action change)
     {
-        var swatch = new Button
+        var arrow = HandSpot.CreateArrow(new Vector2(ValueMiddle + direction * ArrowDistance, row), direction);
+        AddChild(arrow);
+        _arrows.Add(arrow);
+        _hand.AddTarget(arrow, change);
+    }
+
+    private void AddSwatch(int color)
+    {
+        var swatch = new HandSpot
         {
-            Flat = true,
-            FocusMode = FocusModeEnum.None,
             Position = SwatchesCorner + new Vector2(color % SwatchColumns, color / SwatchColumns) * SwatchStep,
             Size = new Vector2(44, 44),
         };
         swatch.Draw += () =>
         {
-            var isChosen = color == _room.Mine.Color;
             var middle = swatch.Size / 2;
-            if (isChosen)
-                swatch.DrawCircle(middle, 22, Look.Paper, antialiased: true);
-            if (isChosen)
+            if (color == _room.Mine.Color || (swatch.IsPointed && !_room.IsTaken(color)))
+            {
+                swatch.DrawCircle(middle, 22, color == _room.Mine.Color ? Look.Paper : Look.Cream, antialiased: true);
                 swatch.DrawCircle(middle, 19, Look.Soot, antialiased: true);
+            }
+
             swatch.DrawCircle(middle, 16, new Color(Look.ColorOf(color), _room.IsTaken(color) ? 0.2f : 1), antialiased: true);
         };
-        swatch.Pressed += () => ChooseColor(color);
+        AddChild(swatch);
         _swatches.Add(swatch);
-        return swatch;
+        _hand.AddTarget(swatch, () => ChooseColor(color));
     }
 }

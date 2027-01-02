@@ -3,7 +3,10 @@ using Godot;
 
 namespace Bts.Game;
 
-/// <summary>Letters to choose a join code from with a controller. It lies over the menu until it is closed.</summary>
+/// <summary>
+/// Letters to choose a join code from with a controller. It lies over the menu until it is closed. The back button
+/// takes letters away first, and only closes it once there are none left. Start joins.
+/// </summary>
 internal sealed partial class CodePad : Control
 {
     private const int Columns = 8;
@@ -58,13 +61,25 @@ internal sealed partial class CodePad : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("ui_cancel"))
+        if (InputDevices.IsCopy)
+            return;
+
+        var isBack = @event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B };
+        if (isBack ? _code.Length == 0 : @event.IsActionPressed("ui_cancel"))
         {
             GetViewport().SetInputAsHandled();
             Sounds.Play("menu_choose");
             Closed?.Invoke(_code);
         }
-        else if (@event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X }
+        else if (@event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start })
+        {
+            GetViewport().SetInputAsHandled();
+            if (_join.Disabled)
+                return;
+            Sounds.Play("menu_choose");
+            Chosen?.Invoke(_code);
+        }
+        else if (isBack || @event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X }
             or InputEventKey { Pressed: true, Keycode: Key.Backspace })
         {
             GetViewport().SetInputAsHandled();
@@ -211,7 +226,7 @@ internal sealed partial class CodePad : Control
         var hints = new HBoxContainer();
         hints.AddThemeConstantOverride("separation", 8);
         var pad = InputDevices.Pad;
-        foreach (var (button, action) in new[] { (pad.Bottom, "Choose"), (pad.Left, "Delete"), (pad.Right, "Back") })
+        foreach (var (button, action) in new[] { (pad.Bottom, "Choose"), (pad.Right, "Delete, or back"), (pad.Menu, "Join") })
         {
             hints.AddChild(KeyCap.Create(button, isPad: true, 13));
             var label = Look.Label(action, Look.Plain, 14, Look.Cream);

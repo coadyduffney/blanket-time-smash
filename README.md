@@ -26,12 +26,12 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 
 <table>
   <tr>
-    <td width="33%"><img src="assets/readme/select.jpg" alt="The select screen, with Drill Bit chosen in pink"></td>
+    <td width="33%"><img src="assets/readme/select.jpg" alt="The select screen, with the token of player 1 on Drill Bit, and the words Ready to fight"></td>
     <td width="33%"><img src="assets/readme/moves.jpg" alt="The Move sets page of How to play, showing Moss Guy's specials"></td>
     <td width="33%"><img src="assets/readme/results.jpg" alt="The results screen, with Meatball with Glasses as the winner"></td>
   </tr>
   <tr>
-    <td align="center">Pick a fighter, colour and stage</td>
+    <td align="center">Put your token on a fighter</td>
     <td align="center">Look up every move set</td>
     <td align="center">See who won</td>
   </tr>
@@ -53,6 +53,17 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Pause menu, to resume or leave | Esc | Menu, then Leave |
 | Connection info | F3 | View |
 | Back, in menus | Esc | B |
+
+In the lobby and in Practice you choose with a hand and a token, as in Melee. The mouse moves the hand too.
+
+| | Keyboard | Controller (Xbox names) |
+|---|---|---|
+| Move the hand | Arrows or WASD | Left stick |
+| Put the token on a fighter, which makes you ready. Press anything else | Space | A |
+| Take the token back | Esc | B |
+| Leave | Hold Esc | Hold B |
+| Next or previous colour, also once you are ready | E or Q | X or Y |
+| On to the stages, once everyone is ready | Enter | Menu |
 
 The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Device** on the Controls page of How to play.
 
@@ -78,7 +89,7 @@ The game shows the controls of whichever you used last, with the names that are 
 
 ## Stages
 
-Whoever hosts picks the stage in the lobby. In practice you pick it yourself.
+Once everyone is ready, whoever hosts presses Start and picks the stage, or a random one. In practice you pick it yourself.
 
 <table>
   <tr>

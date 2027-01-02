@@ -48,10 +48,10 @@ internal sealed class StagePictures
         _front = GD.Load<Texture2D>(folder + "stage.png");
     }
 
-    public static string NameOf(StageId stage) => All[IndexOf(stage)].Name;
+    /// <summary>Every stage, in the order of the select screen.</summary>
+    public static List<StageId> Stages { get; } = [.. All.Select(entry => entry.Stage)];
 
-    /// <summary>The stage this many places further on. After the last one comes the first.</summary>
-    public static StageId After(StageId stage, int change) => All[(IndexOf(stage) + change + All.Length) % All.Length].Stage;
+    public static string NameOf(StageId stage) => All[IndexOf(stage)].Name;
 
     /// <summary>Draws the whole screen, as the camera sees it. Call it before anything else.</summary>
     public void Draw(CanvasItem canvas, ArenaCamera camera)
