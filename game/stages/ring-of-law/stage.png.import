@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1c7n1cbnyr47"
-path="res://.godot/imported/stage.png-2f06a16a8cebb1f20f229a13da11f54a.ctex"
+uid="uid://dmk3aowg2xr1e"
+path="res://.godot/imported/stage.png-e5b8247248cb3b616b1af5ac91bb1952.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://stages/lot/stage.png"
-dest_files=["res://.godot/imported/stage.png-2f06a16a8cebb1f20f229a13da11f54a.ctex"]
+source_file="res://stages/ring-of-law/stage.png"
+dest_files=["res://.godot/imported/stage.png-e5b8247248cb3b616b1af5ac91bb1952.ctex"]
 
 [params]
 

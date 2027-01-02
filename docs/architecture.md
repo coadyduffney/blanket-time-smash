@@ -70,6 +70,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |
 | Keyboard or controller, and what its buttons are called | `game/InputDevices.cs`, `game/PadNames.cs`, `game/ControlHints.cs` |
 | Switching between screens | `game/Main.cs` |
+| Settings | `game/SettingsScreen.cs`, `game/GameWindow.cs` for the window, `game/InputDevices.cs` for the input, `game/Sounds.cs` for the volume, `game/Music.cs` for the music |
 | How to play and move sets | `game/HowToPlayScreen.cs`, `game/FighterGuide.cs` |
 | The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs` |
 | Names over the fighters | `game/BoxArena.cs`, `game/NameRows.cs` |

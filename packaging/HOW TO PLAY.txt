@@ -47,9 +47,12 @@ CHOOSING A FIGHTER
   bottom to add or remove bots.
 
   The game shows the controls of whichever you used last. To make it listen to only one
-  of them, change Device on the Controls page of How to play.
+  of them, change Input in Settings.
 
 GOOD TO KNOW
+  The game starts in fullscreen. Settings in the menu changes that, the volume,
+  and whether there is music. To open it during a match, press Esc, or press Menu on a
+  controller and go to Controls.
   Whoever flies off the screen shows up in a bubble at its edge. The smaller
   the bubble, the closer they are to losing a life.
   Strong hits knock you down. Tap Shield just before you land to spring up at once.

@@ -30,7 +30,11 @@ public sealed partial class Music : Node
     private const double LayerSeconds = 2.5;
     private const int TenseSeconds = 30;
 
+    private const string BusName = "Music";
+    private const string SettingsFile = "user://settings.cfg";
+
     private static Music? _instance;
+    private static bool _isOn = true;
 
     /// <summary>Set once the game is quitting: no track starts after that.</summary>
     private static bool _isSilenced;
@@ -53,11 +57,35 @@ public sealed partial class Music : Node
         _instance = this;
         var bus = AudioServer.BusCount;
         AudioServer.AddBus();
-        AudioServer.SetBusName(bus, "Music");
+        AudioServer.SetBusName(bus, BusName);
         AudioServer.SetBusSend(bus, "Master"); // So the volume setting applies to music too.
         AudioServer.SetBusVolumeDb(bus, BusDb);
         for (var i = 0; i < _players.Length; i++)
-            AddChild(_players[i] = new AudioStreamPlayer { Bus = "Music" });
+            AddChild(_players[i] = new AudioStreamPlayer { Bus = BusName });
+
+        var settings = new ConfigFile();
+        settings.Load(SettingsFile); // Without a file this leaves the settings empty, which gives the default.
+        _isOn = settings.GetValue("sound", "music", true).AsBool();
+        AudioServer.SetBusMute(bus, !_isOn);
+    }
+
+    /// <summary>
+    /// Whether the music can be heard. It plays on silently while it is off, so that turning it on again always
+    /// brings in the right track. Setting it also saves it for the next start.
+    /// </summary>
+    public static bool IsOn
+    {
+        get => _isOn;
+        set
+        {
+            _isOn = value;
+            AudioServer.SetBusMute(AudioServer.GetBusIndex(BusName), !value);
+            var settings = new ConfigFile();
+            settings.Load(SettingsFile);
+            settings.SetValue("sound", "music", value);
+            if (settings.Save(SettingsFile) != Error.Ok)
+                GD.PushWarning("The choice of music could not be saved.");
+        }
     }
 
     public override void _ExitTree()

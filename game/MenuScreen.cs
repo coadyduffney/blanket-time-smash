@@ -6,8 +6,6 @@ namespace Bts.Game;
 /// <summary>The first screen. Positions are for 1280 x 720, and the window scales them.</summary>
 public sealed partial class MenuScreen : Control
 {
-    private const int VolumeStep = 10;
-
     private static readonly Vector2 ScreenSize = new(1280, 720);
 
     private readonly Texture2D _logo = Look.Load<Texture2D>("logo.png");
@@ -31,12 +29,13 @@ public sealed partial class MenuScreen : Control
     public event Action? PracticeChosen;
     public event Action? TwentyXxChosen;
     public event Action? HowToPlayChosen;
+    public event Action? SettingsChosen;
     public event Action? QuitChosen;
 
     public override void _EnterTree() => InputDevices.Changed += ShowDevice;
     public override void _ExitTree() => InputDevices.Changed -= ShowDevice;
 
-    private void ShowDevice() => _device.Text = $"Input: {InputDevices.DeviceName}. Change it in How to play.";
+    private void ShowDevice() => _device.Text = $"Input: {InputDevices.DeviceName}. Change it in Settings.";
 
     public override void _Ready()
     {
@@ -46,7 +45,7 @@ public sealed partial class MenuScreen : Control
         var practice = InkButton.ForMenu("Practice", itemSize);
         var twentyXx = InkButton.ForMenu("20XX", itemSize);
         var howToPlay = InkButton.ForMenu("How to play", itemSize);
-        var volume = InkButton.ForMenu("Volume", itemSize);
+        var settings = InkButton.ForMenu("Settings", itemSize);
         var quit = InkButton.ForMenu("Quit", itemSize);
 
         host.Pressed += () => HostChosen?.Invoke();
@@ -83,6 +82,7 @@ public sealed partial class MenuScreen : Control
         practice.Pressed += () => PracticeChosen?.Invoke();
         twentyXx.Pressed += () => TwentyXxChosen?.Invoke();
         howToPlay.Pressed += () => HowToPlayChosen?.Invoke();
+        settings.Pressed += () => SettingsChosen?.Invoke();
         quit.Pressed += () => QuitChosen?.Invoke();
 
         var joinRow = new HBoxContainer();
@@ -92,12 +92,12 @@ public sealed partial class MenuScreen : Control
 
         var items = new VBoxContainer
         {
-            Position = new Vector2(800, 92),
+            Position = new Vector2(800, 116),
             RotationDegrees = -3,
             PivotOffsetRatio = new Vector2(0.5f, 0.5f),
         };
         items.AddThemeConstantOverride("separation", 0);
-        foreach (var row in new Control[] { host, joinRow, practice, twentyXx, howToPlay, volume, CreateVolumeRow(volume), quit })
+        foreach (var row in new Control[] { host, joinRow, practice, twentyXx, howToPlay, settings, quit })
             items.AddChild(row);
         AddChild(items);
 
@@ -183,59 +183,6 @@ public sealed partial class MenuScreen : Control
 
         // The ink runs off the left edge on purpose.
         DrawTextureRect(_logo, new Rect2(-50, 6, 827, 827f * _logo.GetHeight() / _logo.GetWidth()), tile: false);
-    }
-
-    /// <summary>Lines a row up with the text of the item above it.</summary>
-    private static MarginContainer Indent(Control row)
-    {
-        var indent = new MarginContainer();
-        indent.AddThemeConstantOverride("margin_left", 38);
-        indent.AddThemeConstantOverride("margin_top", 10);
-        indent.AddThemeConstantOverride("margin_bottom", 10);
-        indent.AddChild(row);
-        return indent;
-    }
-
-    /// <summary>The slider below the volume item. The arrow keys move it while the item is selected.</summary>
-    private static MarginContainer CreateVolumeRow(InkButton item)
-    {
-        var slider = new HSlider
-        {
-            MaxValue = 100,
-            Step = VolumeStep,
-            Value = Sounds.Volume,
-            FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(190, 30),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        slider.AddThemeStyleboxOverride("slider", CreateBar(Look.Paper));
-        slider.AddThemeStyleboxOverride("grabber_area", CreateBar(Look.Soot));
-        slider.AddThemeStyleboxOverride("grabber_area_highlight", CreateBar(Look.Soot));
-
-        var percent = Look.Label($"{Sounds.Volume}%", Look.PlainBold, 20, Look.Soot);
-        percent.CustomMinimumSize = new Vector2(56, 0);
-        percent.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-
-        slider.ValueChanged += value =>
-        {
-            Sounds.Volume = (int)value;
-            percent.Text = $"{Sounds.Volume}%";
-            Sounds.Play("menu_choose"); // Loud enough to judge the new volume by.
-        };
-        item.ChangesWith(change => slider.Value += change * VolumeStep);
-
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
-        row.AddChild(slider);
-        row.AddChild(percent);
-        return Indent(row);
-    }
-
-    private static StyleBoxFlat CreateBar(Color color)
-    {
-        var bar = new StyleBoxFlat { BgColor = color, ContentMarginTop = 5, ContentMarginBottom = 5 };
-        bar.SetCornerRadiusAll(5);
-        return bar;
     }
 
     private static LineEdit CreateCodeBox()

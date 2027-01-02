@@ -10,7 +10,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
   <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
 </p>
 
-**Status:** playable test version, 0.2.1, for Windows and Linux. It has seven fighters, eight stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
+**Status:** playable test version, 0.2.1, for Windows and Linux. It has seven fighters, thirteen stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -19,6 +19,7 @@ Download the Windows or Linux file from the [releases page](https://github.com/c
 - **Host / Join:** play online. The host gets a 5-character code for the others to type in, or to pick letter by letter with a controller. Everyone needs the same version.
 - **Practice:** against up to seven bots.
 - **20XX:** one against one, John against John, with a bot that plays like a machine. Always on 3 AM.
+- **Settings:** fullscreen, maximized or in a window, which controls the game listens to, the volume, and the music on or off. The game starts in fullscreen.
 
 Steam shows the game as "Spacewar", Valve's test app, because it has no Steam page of its own.
 
@@ -50,7 +51,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Tech: spring up from a strong hit | Shield just before landing. To roll, already hold a direction while you are still stunned | The same |
 | Land faster from an air attack | Shield just before landing | The same |
 | Move sets / How to play | F1 | Menu |
-| Pause menu, to resume or leave | Esc | Menu, then Leave |
+| Pause menu, to resume, change settings or leave | Esc | Menu. Settings is on the Controls page |
 | Connection info | F3 | View |
 | Back, in menus | Esc | B |
 
@@ -65,7 +66,7 @@ In the lobby and in Practice you choose with a hand and a token, as in Melee. Th
 | Next or previous colour, also once you are ready | E or Q | X or Y |
 | On to the stages, once everyone is ready | Enter | Menu |
 
-The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Device** on the Controls page of How to play.
+The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Input** in Settings.
 
 ## Fighters
 
@@ -122,18 +123,44 @@ Once everyone is ready, whoever hosts presses Start and picks the stage, or a ra
       <b>3 AM</b>: no platforms, just a quilt in the sky
     </td>
     <td valign="top">
-      <img src="assets/readme/stage-lot.jpg" alt="Eight fighters in The Charging Lot"><br>
-      <b>The Charging Lot</b>: five solar roofs over the widest floor, made for 8 players
+      <img src="assets/readme/stage-garage.jpg" alt="A match in The Garage"><br>
+      <b>The Garage</b>: a stack of beer cases, and a long shop light hanging above it to the right
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="assets/readme/stage-garage.jpg" alt="A match in The Garage"><br>
-      <b>The Garage</b>: a stack of beer cases, and a long shop light hanging above it to the right
+      <img src="assets/readme/stage-pow-shed.jpg" alt="A match at The Pow Shed"><br>
+      <b>The Pow Shed</b>: a hay bale and a hanging loft board straight above it
     </td>
     <td valign="top">
-      <img src="assets/readme/stage-pow-shed.jpg" alt="A match at The Pow Shed"><br>
-      <b>The Pow Shed</b>: a hay bale and a hanging loft board straight above it, over the smallest floor
+      <img src="assets/readme/stage-arena.jpg" alt="A match in The Arena"><br>
+      <b>The Arena</b>: three war drums in a row, in front of a full crowd
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-colosseum.jpg" alt="A match in The Broken Colosseum"><br>
+      <b>The Broken Colosseum</b>: a low slab in the middle, and a high column on each side
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-ring-of-law.jpg" alt="A match in the Ring of Law"><br>
+      <b>Ring of Law</b>: one very long grate on chains, over a lake of lava
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-lumby-castle.jpg" alt="A match at Lumby Castle"><br>
+      <b>Lumby Castle</b>: a tower with two floors, and a market stall, on the widest floor
+    </td>
+    <td valign="top">
+      <img src="assets/readme/stage-wildy.jpg" alt="A match in The Wildy"><br>
+      <b>The Wildy</b>: an altar and a dragon skeleton, over the smallest floor
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/stage-party-room.jpg" alt="A match in The Party Room"><br>
+      <b>The Party Room</b>: four boards carried by balloons, in an arch
     </td>
   </tr>
 </table>
@@ -189,7 +216,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, seven fighters, eight stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, seven fighters, thirteen stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

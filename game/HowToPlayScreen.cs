@@ -57,9 +57,8 @@ internal sealed partial class HowToPlayScreen : Control
     /// <summary>Only during a match. On a controller this is the way out of it.</summary>
     private readonly InkButton _leave = InkButton.ForDark("Leave", 28);
 
-    /// <summary>What the fight listens to, with the value beside it.</summary>
-    private readonly InkButton _device = InkButton.ForDark("Device", 20);
-    private readonly Label _deviceValue = Look.Label("", Look.PlainBold, 15, Look.Paper);
+    /// <summary>Also only during a match, because a controller opens this screen and not the pause menu.</summary>
+    private readonly InkButton _settings = InkButton.ForDark("Settings", 20);
 
     private readonly Control _controlsPage = new();
 
@@ -91,6 +90,9 @@ internal sealed partial class HowToPlayScreen : Control
     /// <summary>The player wants to leave the match that goes on underneath.</summary>
     public event Action? LeaveChosen;
 
+    /// <summary>The player wants to change the settings during the match.</summary>
+    public event Action? SettingsChosen;
+
     public override void _EnterTree() => InputDevices.Changed += ShowDevice;
     public override void _ExitTree() => InputDevices.Changed -= ShowDevice;
 
@@ -106,12 +108,7 @@ internal sealed partial class HowToPlayScreen : Control
         _movesTab.Pressed += () => ShowTab(moves: true);
         _close.Pressed += () => Closed?.Invoke();
         _leave.Pressed += () => LeaveChosen?.Invoke();
-        _device.Pressed += () => ChangeDevice(1);
-        _device.ChangesWith(change =>
-        {
-            Sounds.Play("menu_move");
-            ChangeDevice(change);
-        });
+        _settings.Pressed += () => SettingsChosen?.Invoke();
 
         BuildControlsPage();
         BuildMovesPage();
@@ -126,13 +123,13 @@ internal sealed partial class HowToPlayScreen : Control
             AddChild(_leave);
             _close.FocusNeighborRight = _close.GetPathTo(_leave);
             _leave.FocusNeighborLeft = _leave.GetPathTo(_close);
+            _settings.FocusNeighborTop = _settings.GetPathTo(_controlsTab);
         }
 
         _controlsTab.FocusNeighborRight = _controlsTab.GetPathTo(_movesTab);
         _movesTab.FocusNeighborLeft = _movesTab.GetPathTo(_controlsTab);
         _movesTab.FocusNeighborRight = _movesTab.GetPathTo(_close);
         _close.FocusNeighborLeft = _close.GetPathTo(_movesTab);
-        _device.FocusNeighborTop = _device.GetPathTo(_controlsTab);
         for (var i = 0; i < _tiles.Count; i++)
         {
             _tiles[i].FocusNeighborTop = _tiles[i].GetPathTo(_movesTab);
@@ -147,22 +144,9 @@ internal sealed partial class HowToPlayScreen : Control
         ShowTab(_showsMoves, moveFocus: Visible);
     }
 
-    private static void ChangeDevice(int change)
-    {
-        var count = Enum.GetValues<InputChoice>().Length;
-        InputDevices.Choice = (InputChoice)(((int)InputDevices.Choice + change + count) % count);
-    }
-
     /// <summary>Names the keys or buttons of the device in use everywhere on the screen.</summary>
     private void ShowDevice()
     {
-        _deviceValue.Text = InputDevices.Choice switch
-        {
-            InputChoice.Keyboard => "<  Keyboard only  >",
-            InputChoice.Controller when InputDevices.HasPad => "<  Controller only  >",
-            InputChoice.Controller => "<  Controller only (none connected)  >",
-            _ => $"<  Automatic: {InputDevices.DeviceName}  >",
-        };
         FillControlsTable();
         var pad = InputDevices.Pad;
         _normals.Text = "NORMALS & PLAYSTYLE  ·  " + (InputDevices.UsesPad
@@ -250,7 +234,7 @@ internal sealed partial class HowToPlayScreen : Control
         else
         {
             foreach (var item in _isOverlay ? new[] { _controlsTab, _movesTab, _close, _leave } : [_controlsTab, _movesTab, _close])
-                item.FocusNeighborBottom = item.GetPathTo(_device);
+                item.FocusNeighborBottom = _isOverlay ? item.GetPathTo(_settings) : new NodePath(".");
             if (moveFocus)
                 _controlsTab.SelectQuietly();
         }
@@ -265,11 +249,13 @@ internal sealed partial class HowToPlayScreen : Control
         var inputsHeading = Look.Label("INPUTS", Look.Shout, 24, Accent);
         inputsHeading.Position = new Vector2(72, 128);
         _controlsPage.AddChild(inputsHeading);
-        _device.Position = new Vector2(244, 123);
-        _deviceValue.Position = new Vector2(416, 135);
-        _controlsPage.AddChild(_device);
-        _controlsPage.AddChild(_deviceValue);
-        _device.FocusNeighborBottom = new NodePath(".");
+        if (_isOverlay)
+        {
+            _settings.Position = new Vector2(716 - _settings.CustomMinimumSize.X, 123);
+            _settings.FocusNeighborBottom = new NodePath(".");
+            _controlsPage.AddChild(_settings);
+        }
+
         _controlsPage.AddChild(_controlsTable);
 
         // Vertical divider between columns.

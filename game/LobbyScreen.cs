@@ -272,9 +272,12 @@ internal sealed partial class LobbyScreen : Control
         _stageRow.DrawString(Look.Shout, new Vector2(142, 45), "Stage", fontSize: 30, modulate: color);
         const float room = 240;
         var left = ValueMiddle - _stageRow.Position.X - room / 2;
+        var name = StagePictures.NameOf(_room.Stage);
+        var fontSize = 20;
+        while (fontSize > 12 && Look.Shout.GetStringSize(name, fontSize: fontSize).X > room)
+            fontSize--;
         _stageRow.DrawString(
-            Look.Shout, new Vector2(left, _room.IsHost ? 34 : 41), StagePictures.NameOf(_room.Stage),
-            HorizontalAlignment.Center, room, 20, color);
+            Look.Shout, new Vector2(left, _room.IsHost ? 34 : 41), name, HorizontalAlignment.Center, room, fontSize, color);
         if (_room.IsHost)
             _stageRow.DrawString(Look.Plain, new Vector2(left, 55), "Press to change", HorizontalAlignment.Center, room, 14, color);
     }

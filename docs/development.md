@@ -73,6 +73,8 @@ Steam allows one copy per account, so there is a local mode. Start the game two 
 Godot_v4.7.2-stable_mono_win64.exe --path game -- --local
 ```
 
+The game starts in fullscreen, so first set **Screen** to Windowed in Settings. All copies on one PC share that setting.
+
 `--local=50` also delays everything by 50 ms. Real Steam play needs two PCs with two accounts.
 
 In a match, F3 (View on a controller) shows ping, rollbacks, whether the checksums agree, the frame rate, and which keyboard or controller is in use.
