@@ -220,6 +220,7 @@ public class SimulationTests
             (ref BoxFighter f) => f.ShieldBuffer++,
             (ref BoxFighter f) => f.TiltX++,
             (ref BoxFighter f) => f.TiltY++,
+            (ref BoxFighter f) => f.AirSide++,
             (ref BoxFighter f) => f.Motion++,
             (ref BoxFighter f) => f.MotionTicks++,
             (ref BoxFighter f) => f.AirJumpsUsed++,

@@ -54,6 +54,9 @@ public struct BoxFighter
     public int TiltX;
     public int TiltY;
 
+    /// <summary>The side the stick was last pushed to in this jump, which is where a special goes. Zero for none.</summary>
+    public sbyte AirSide;
+
     public Motion Motion;
 
     /// <summary>Ticks since the motion started.</summary>

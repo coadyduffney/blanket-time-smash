@@ -44,6 +44,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Attack | J | X |
 | Smash | K | Right stick |
 | Special | U | B |
+| Turn around in the air | Push the other way, then Special. Other air attacks keep facing the same way, for back airs | The same |
 | Shield, dodge | L or Shift | Triggers or left bumper |
 | Grab | H | Right bumper |
 | Tech: spring up from a strong hit | Shield just before landing. To roll, already hold a direction while you are still stunned | The same |
