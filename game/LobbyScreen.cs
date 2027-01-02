@@ -16,8 +16,8 @@ internal sealed partial class LobbyScreen : Control
     private const float PictureHeight = 138;
     private const float NameRoom = 144;
 
-    private const float TileSize = 108;
-    private const float TileStep = 128;
+    private const float TileSize = 84;
+    private const float TileStep = 92;
     private const float SwatchStep = 52;
     private const int SwatchColumns = 6;
     private const int CopiedTicks = 90;
@@ -29,7 +29,7 @@ internal sealed partial class LobbyScreen : Control
     private const float MinutesRow = 148;
     private const float StageRow = 208;
 
-    private static readonly Vector2 TilesCorner = new(48, 548);
+    private static readonly Vector2 TilesCorner = new(48, 560);
     private static readonly Vector2 SwatchesCorner = new(706, 554);
 
     private readonly ILobbyService _service;
@@ -340,7 +340,7 @@ internal sealed partial class LobbyScreen : Control
         foreach (var tile in _tiles)
         {
             _pictures.DrawTextureRect(
-                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(11, 1), 86, 86),
+                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(12, 0), 60, 60),
                 tile: false, Look.ColorOf(_room.Mine.Color));
         }
     }

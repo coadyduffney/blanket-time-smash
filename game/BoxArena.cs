@@ -40,6 +40,8 @@ public sealed partial class BoxArena : Node2D
     private static readonly Color Moss = new("6d9a4e");
     private static readonly Color Steel = new("b9c2c8");
     private static readonly Color Tape = new("ffd23c");
+    private static readonly Color Rage = new("ff5a26");
+    private static readonly Color Lightning = new("8fd8ff");
     private static readonly Color DarkMoss = new("466b36");
 
     private readonly ArenaCamera _camera = new();
@@ -97,7 +99,7 @@ public sealed partial class BoxArena : Node2D
             _lastFeet[player] = ToUnits(fighter.Pos);
             if (fighter.Active && (state.Tick + player) % SmokeTicks == 0
                 && ToUnits(fighter.Vel).Length() < SmokeSpeed
-                && Moves.Get(MoveId.DownSpecial, fighter.Kind).Measure is null
+                && Moves.Get(MoveId.DownSpecial, fighter.Kind) is { Measure: null, Guard: null }
                 && FighterSprites.For(seats[player].Character).SpotOf(fighter, state.Tick) is { } smoke)
                 _effects.AddSmoke(_lastFeet[player] + smoke);
             if (fighter is { Active: true, FreezeTicks: 0 } && Moves.Of(fighter).Measure is { } measure
@@ -258,7 +260,8 @@ public sealed partial class BoxArena : Node2D
             DrawVine(_state.Fighters[player]);
             DrawTape(_state.Fighters[player]);
             DrawTools(_state.Fighters[player], ColorOf(player));
-            DrawPencil(_state.Fighters[player], FighterSprites.For(_seats[player].Character));
+            DrawPreparedGlow(_state.Fighters[player], FighterSprites.For(_seats[player].Character));
+            DrawThunder(_state.Fighters[player]);
             if (_state.Fighters[player].Active)
                 _gnome.DrawIce(_state.Fighters[player]);
         }
@@ -389,7 +392,7 @@ public sealed partial class BoxArena : Node2D
         foreach (var hit in move.Hits)
         {
             if (!IsOnGeyser(fighter) && !IsOnLadder(fighter) && move.Vine is null && move.Smack is null
-                && fighter is not { Kind: FighterKind.Gnome, Move: MoveId.DownSmash })
+                && fighter is not { Kind: FighterKind.Gnome or FighterKind.Bert, Move: MoveId.DownSmash })
                 DrawSwoosh(fighter, hit);
             DrawHitArea(fighter, hit);
         }
@@ -668,18 +671,56 @@ public sealed partial class BoxArena : Node2D
         }
     }
 
-    /// <summary>The pencil glows while the next smash is a strong one, so that everyone can see it coming.</summary>
-    private void DrawPencil(in BoxFighter fighter, FighterSprites sprites)
+    /// <summary>Lightning that runs along the ground to both sides, with a shock wave under it.</summary>
+    private void DrawThunder(in BoxFighter fighter)
+    {
+        const int fadeTicks = 9;
+        const int corners = 7;
+        if (!fighter.Active || fighter is not { Kind: FighterKind.Bert, Move: MoveId.DownSmash })
+            return;
+        var hit = Moves.Of(fighter).Hits[0];
+        var age = fighter.AttackTicks - hit.From + 1;
+        var left = hit.To + fadeTicks - fighter.AttackTicks;
+        if (age <= 0 || left <= 0)
+            return;
+
+        var far = hit.Width * Math.Min(1, age / 3f);
+        var faded = Math.Min(1, left / (float)fadeTicks);
+        var feet = ToUnits(fighter.Pos);
+        DrawBlob(feet + new Vector2(0, 3), new Vector2(2 * far, 13), 0, 2, new Color(Lightning, 0.35f * faded));
+        DrawBlob(feet + new Vector2(0, 2), new Vector2(1.7f * far, 6), 0, 2, new Color(Colors.White, 0.5f * faded));
+        foreach (var side in new[] { -1, 1 })
+        {
+            for (var bolt = 0; bolt < 2; bolt++)
+            {
+                // It jumps to another shape every other tick.
+                var shape = new Vector2[corners];
+                for (var i = 0; i < corners; i++)
+                {
+                    var jump = Mathf.Sin((i + 1) * 12.9f + bolt * 7.3f + side * 3.1f + age / 2 * 5.7f);
+                    var height = 9 + bolt * 9 + jump * 8;
+                    shape[i] = _camera.ToScreen(feet + new Vector2(side * far * i / (corners - 1), i == corners - 1 ? 1 : height));
+                }
+
+                foreach (var (width, color) in new[] { (7f, Look.Soot), (4.5f, Lightning), (1.8f, Colors.White) })
+                    _overlay.DrawPolyline(shape, new Color(color, faded), width * _camera.Zoom, true);
+            }
+        }
+    }
+
+    /// <summary>A pencil or a shield glows while the next attack is a strong one, so that everyone can see it coming.</summary>
+    private void DrawPreparedGlow(in BoxFighter fighter, FighterSprites sprites)
     {
         if (!fighter.Active || fighter.Bonus == 0 || sprites.SpotOf(fighter, _state!.Tick) is not { } spot)
             return;
 
         var at = ToUnits(fighter.Pos) + spot;
         var pulse = 0.5f + 0.5f * Mathf.Sin(_state.Tick * 0.22f);
-        DrawBlob(at, Vector2.One * (24 + 7 * pulse), 0, 2, new Color(Tape, 0.22f));
-        DrawBlob(at, Vector2.One * (14 + 4 * pulse), 0, 2, new Color(Tape, 0.45f));
+        var (glow, large) = fighter.Kind == FighterKind.Bert ? (Rage, 1.5f) : (Tape, 1);
+        DrawBlob(at, Vector2.One * large * (24 + 7 * pulse), 0, 2, new Color(glow, 0.22f * large));
+        DrawBlob(at, Vector2.One * large * (14 + 4 * pulse), 0, 2, new Color(glow, 0.45f));
         // A twinkling star with four points.
-        foreach (var (size, color) in new[] { (11 + 3 * pulse, Tape), (7 + 2 * pulse, Colors.White) })
+        foreach (var (size, color) in new[] { (11 + 3 * pulse, glow), (7 + 2 * pulse, Colors.White) })
         {
             for (var i = 0; i < 2; i++)
                 DrawBlob(at, new Vector2(size * 2, 3.5f), _state.Tick * 0.03f + i * Mathf.Pi / 2, 1, color);

@@ -58,7 +58,7 @@ internal sealed class FighterSprites
         return sprites;
     }
 
-    /// <summary>Where smoke rises from, or a pencil glows, in units from the feet with Y up. Null if there is no such spot.</summary>
+    /// <summary>Where smoke rises from, or a pencil or shield glows, in units from the feet with Y up. Null if there is no such spot.</summary>
     public Vector2? SpotOf(in BoxFighter fighter, int tick)
     {
         var (name, time) = FighterAnimation.Choose(fighter, tick);

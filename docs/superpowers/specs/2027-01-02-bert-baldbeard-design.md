@@ -1,11 +1,12 @@
 # Bert BaldBeard: design
 
 Approved in conversation on 2027-01-02 ("Design sounds good"), with a screenshot of the owner's character. He is a dwarf
-protection warrior from World of Warcraft: Forever. Afterwards the owner asked for his helmet to be hidden, so that his bald head shows.
+protection warrior from World of Warcraft: Forever. Afterwards the owner asked for his helmet to be hidden, so that his
+bald head shows, and for his head and beard to look like those of the friend he is made for.
 
 **Why:** the fighter for people who stand their ground. Everyone else avoids hits; he wants to be hit at the right moment.
 
-**Look.** Short and very wide. A shiny bald head and a huge braided ginger beard. From the screenshot: grey and bronze
+**Look.** Short and very wide. A smooth, shiny bald head, thick dark brows, and a full, round, dark brown beard. From the screenshot: grey and bronze
 plate, big shoulders with horns and fur, a white tabard with gold edges and two dark horse heads, a belt of thick links,
 brown boots, and a one-handed blade in red and silver. He wears no helmet. The screenshot shows no shield, so the big
 round one is ours. The player's colour shows on the shield and the belt. When he wins, he plants the shield and raises a mug of ale.

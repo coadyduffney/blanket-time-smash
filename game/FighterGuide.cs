@@ -98,6 +98,20 @@ internal static class FighterGuide
             ],
             "Small, fast and the lightest of all. Attack while running for his whip, his longest quick poke."),
 
+        FighterKind.Bert => new(
+            "Dwarf tank. Blocks, gets angry, and slams you with his shield.",
+            [
+                new("Neutral", "", "Shield Slam",
+                    "A short, hard shove with the shield (10%). With Rage it is much stronger (18%)."),
+                new("Side", "← / → + ", "Charge",
+                    "Rushes ahead and stops at the first foe he hits (7%), ready to follow up."),
+                new("Up", "↑ + ", "Intercept",
+                    "Leaps up and forward behind his shield to recover, hitting foes on the way (10% / 6%)."),
+                new("Down", "↓ + ", "Shield Block",
+                    "Braces for half a second. A blocked hit does nothing and gives Rage. Grabs beat it."),
+            ],
+            "Heavy, with short reach and nothing to throw. His shield glows while he has Rage. Being launched loses it."),
+
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown fighter."),
     };
 
