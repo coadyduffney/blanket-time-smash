@@ -6,12 +6,34 @@ namespace Bts.Game;
 /// <param name="Direction">What to hold while pressing the button for specials.</param>
 internal sealed record SpecialInfo(string Slot, string Direction, string Name, string Description);
 
+/// <summary>One attack from the rest of the kit, with damage taken from the move data.</summary>
+internal sealed record AbilityInfo(string Slot, string Name, string Damage);
+
 /// <summary>The move set summary for one fighter.</summary>
-internal sealed record FighterInfo(string Tagline, SpecialInfo[] Specials, string StyleNote);
+internal sealed record FighterInfo(
+    string Tagline, SpecialInfo[] Specials, string StyleNote, IReadOnlyDictionary<MoveId, string> Names);
 
 /// <summary>Descriptions of each fighter's abilities and feel, shown on the How to play screen.</summary>
 internal static class FighterGuide
 {
+    public static readonly MoveId[] Ground =
+    [
+        MoveId.Jab, MoveId.DashAttack, MoveId.ForwardTilt, MoveId.UpTilt, MoveId.DownTilt,
+        MoveId.ForwardSmash, MoveId.UpSmash, MoveId.DownSmash,
+    ];
+
+    public static readonly MoveId[] Aerials =
+    [
+        MoveId.NeutralAir, MoveId.ForwardAir, MoveId.BackAir, MoveId.UpAir, MoveId.DownAir,
+        MoveId.LedgeAttack, MoveId.GetUpAttack,
+    ];
+
+    public static readonly MoveId[] Grabs =
+    [
+        MoveId.Grab, MoveId.DashGrab, MoveId.Pummel,
+        MoveId.ForwardThrow, MoveId.BackThrow, MoveId.UpThrow, MoveId.DownThrow,
+    ];
+
     public static FighterInfo For(FighterKind kind) => kind switch
     {
         FighterKind.John => new(
@@ -26,7 +48,8 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Alarm Clock",
                     "Drops a ticking alarm clock that explodes on contact or when time runs out (13%)."),
             ],
-            "Quick 3-tick jab, reliable aerials, and straightforward attacks for learning the fundamentals."),
+            "Quick jab, reliable aerials, and straightforward attacks for learning the fundamentals.",
+            new Dictionary<MoveId, string>()),
 
         FighterKind.Meatball => new(
             "Heavyweight bruiser. Hard to launch and hits like a truck.",
@@ -40,7 +63,8 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Belly Slam",
                     "Hops up and crashes straight down, sending shockwaves to both sides (14% drop / 11% wave)."),
             ],
-            "Heaviest fighter on the roster with slower, devastating smash attacks and strong throws."),
+            "Heaviest fighter on the roster with slower, devastating smash attacks and strong throws.",
+            new Dictionary<MoveId, string>()),
 
         FighterKind.Anne => new(
             "Light and slow, controls the stage with hot coffee.",
@@ -54,7 +78,16 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Smoke Break",
                     "Ground only. Hold Special to sit down and steadily heal damage (1% every 0.3s)."),
             ],
-            "A light frame that is easy to launch, so use coffee puddles and spacing to hold the floor."),
+            "A light frame that is easy to launch, so use coffee puddles and spacing to hold the floor.",
+            new Dictionary<MoveId, string>
+            {
+                [MoveId.Jab] = "Handbag",
+                [MoveId.ForwardTilt] = "Handbag",
+                [MoveId.ForwardSmash] = "Tray of Donuts",
+                [MoveId.UpSmash] = "Tray of Donuts",
+                [MoveId.Grab] = "Pinch",
+                [MoveId.DashGrab] = "Pinch",
+            }),
 
         FighterKind.Moss => new(
             "Floaty fighter with long reach and stage control.",
@@ -68,7 +101,16 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Quick Smack",
                     "Takes a quick rip that heals 8% damage (10s cooldown) and puffs nearby foes away (2%)."),
             ],
-            "Low gravity and floaty jumps paired with extra-long forward tilt and smash attack reach."),
+            "Low gravity and floaty jumps paired with extra-long forward tilt and smash attack reach.",
+            new Dictionary<MoveId, string>
+            {
+                [MoveId.Jab] = "Limp Backhand",
+                [MoveId.ForwardSmash] = "Coat Swing",
+                [MoveId.UpSmash] = "Ear Clap",
+                [MoveId.DownSmash] = "Belly Flop",
+                [MoveId.Grab] = "Shoulder Hug",
+                [MoveId.DashGrab] = "Shoulder Hug",
+            }),
 
         FighterKind.Drill => new(
             "Heavy hitter with long reach and setup power.",
@@ -82,7 +124,16 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Measure Twice",
                     "Powers up your next smash attack by +40% damage and launch (lost if launched or used)."),
             ],
-            "Extra-long grab reach, a 2-hit jab, and a multi-hit Up Smash that rewards Measure Twice setups."),
+            "Extra-long grab reach, a 2-hit jab, and a multi-hit Up Smash that rewards Measure Twice setups.",
+            new Dictionary<MoveId, string>
+            {
+                [MoveId.Jab] = "Hammer Taps",
+                [MoveId.ForwardSmash] = "Two-by-Four",
+                [MoveId.UpSmash] = "Circular Saw",
+                [MoveId.DownSmash] = "Toolbox Slam",
+                [MoveId.Grab] = "Tape Measure",
+                [MoveId.DashGrab] = "Tape Measure",
+            }),
 
         FighterKind.Gnome => new(
             "Looks like level 1, fights like level 126.",
@@ -96,7 +147,16 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Vengeance",
                     "For 4 seconds, the next hit he takes also hits whoever dealt it. Ready again after 10."),
             ],
-            "Small, fast and the lightest of all. Attack while running for his whip, his longest quick poke."),
+            "Small, fast and the lightest of all. Attack while running for his whip, his longest quick poke.",
+            new Dictionary<MoveId, string>
+            {
+                [MoveId.Jab] = "Limp Slap",
+                [MoveId.ForwardTilt] = "Abyssal Whip",
+                [MoveId.DashAttack] = "Abyssal Whip",
+                [MoveId.ForwardSmash] = "Godsword",
+                [MoveId.UpSmash] = "Hat Spike",
+                [MoveId.DownSmash] = "Ice Barrage",
+            }),
 
         FighterKind.Bert => new(
             "Dwarf tank. Blocks, gets angry, and slams you with his shield.",
@@ -110,10 +170,23 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Shield Block",
                     "Braces for half a second. A blocked hit does nothing and gives Rage. Grabs beat it."),
             ],
-            "Heavy, with short reach and nothing to throw. His shield glows while he has Rage. Being launched loses it."),
+            "Heavy, with short reach and nothing to throw. His shield glows while he has Rage. Being launched loses it.",
+            new Dictionary<MoveId, string>
+            {
+                [MoveId.ForwardTilt] = "Revenge",
+                [MoveId.ForwardSmash] = "Heroic Strike",
+                [MoveId.DownSmash] = "Thunder Clap",
+            }),
 
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown fighter."),
     };
+
+    /// <summary>The named slot, unique move name if it has one, and damage for one attack.</summary>
+    public static AbilityInfo Ability(FighterKind kind, MoveId id)
+    {
+        var names = For(kind).Names;
+        return new(SlotOf(id), names.GetValueOrDefault(id, ""), DamageOf(Moves.Get(id, kind)));
+    }
 
     /// <summary>Short weight, speed and fall labels derived from the simulation body.</summary>
     public static (string Weight, string Speed, string Fall) StatsOf(FighterKind kind)
@@ -135,5 +208,57 @@ internal static class FighterGuide
             _ => "Medium",
         };
         return (weight, speed, fall);
+    }
+
+    private static string SlotOf(MoveId id) => id switch
+    {
+        MoveId.Jab => "Jab",
+        MoveId.DashAttack => "Dash",
+        MoveId.ForwardTilt => "F-Tilt",
+        MoveId.UpTilt => "U-Tilt",
+        MoveId.DownTilt => "D-Tilt",
+        MoveId.ForwardSmash => "F-Smash",
+        MoveId.UpSmash => "U-Smash",
+        MoveId.DownSmash => "D-Smash",
+        MoveId.NeutralAir => "N-Air",
+        MoveId.ForwardAir => "F-Air",
+        MoveId.BackAir => "B-Air",
+        MoveId.UpAir => "U-Air",
+        MoveId.DownAir => "D-Air",
+        MoveId.LedgeAttack => "Ledge",
+        MoveId.GetUpAttack => "Get-up",
+        MoveId.Grab => "Grab",
+        MoveId.DashGrab => "Dash Grab",
+        MoveId.Pummel => "Pummel",
+        MoveId.ForwardThrow => "F-Throw",
+        MoveId.BackThrow => "B-Throw",
+        MoveId.UpThrow => "U-Throw",
+        MoveId.DownThrow => "D-Throw",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Not a kit slot."),
+    };
+
+    /// <summary>Damage from the move data. Hits at the same ticks count once, for smashes that strike both sides.</summary>
+    private static string DamageOf(Move move)
+    {
+        if (move.Throw is { } thrown)
+            return $"{thrown.Damage}%";
+        if (move.Pummel is { } pummel)
+            return $"{pummel.Damage}%";
+        if (move.Grab is not null)
+            return "";
+
+        var parts = new List<int>();
+        var seen = new HashSet<(int From, int To)>();
+        foreach (var hit in move.Hits)
+        {
+            if (seen.Add((hit.From, hit.To)))
+                parts.Add(hit.Damage);
+        }
+
+        if (parts.Count == 0)
+            return "";
+        if (parts.Count > 1 && parts.TrueForAll(damage => damage == parts[0]))
+            return $"{parts[0]}% × {parts.Count}";
+        return string.Join(" + ", parts.Select(damage => $"{damage}%"));
     }
 }
