@@ -37,6 +37,13 @@ internal static class FighterAnimation
     private const int CheckEvery = 620;
     private const int CheckTicks = 200;
 
+    /// <summary>The Dank Gnome stares at the player if he is left alone for this long.</summary>
+    private const int StareAfter = 480;
+
+    /// <summary>Whether the Dank Gnome has been left alone for so long that he stares.</summary>
+    private static bool IsStaring(in BoxFighter fighter) => fighter is
+        { Kind: FighterKind.Gnome, Motion: Motion.Stand, AttackTicks: 0, HitstunTicks: 0, MotionTicks: >= StareAfter };
+
     /// <summary>Reads the frame data that the render script writes.</summary>
     public static Dictionary<string, SpriteAnimation> Parse(string json, out float pixelsPerUnit)
     {
@@ -81,6 +88,7 @@ internal static class FighterAnimation
                 : ("lounge", ticks - LoungeAfter - 20),
             Motion.Stand when fighter.Kind == FighterKind.Drill && ticks % CheckEvery >= CheckEvery - CheckTicks =>
                 ("check", ticks % CheckEvery - (CheckEvery - CheckTicks)),
+            Motion.Stand when IsStaring(fighter) => ("stare", ticks - StareAfter),
             Motion.Stand or Motion.Return => ("idle", ticks),
             Motion.Walk => ("walk", ticks),
             Motion.Dash => ("dash", ticks),

@@ -171,6 +171,20 @@ def render_picture(armature, scene, p, view, pixels, path, rolling=False):
     bpy.ops.render.render(write_still=True)
 
 
+def render_props(armature, scene, module, target):
+    """Pictures of things without the fighter, if there are any. They are not trimmed, so that they fit on each other."""
+    for name, (p, view, prop) in getattr(module, "PICTURES", {}).items():
+        meshes = [item for item in bpy.context.scene.objects if item.type == "MESH"]
+        hidden = {item: item.hide_render for item in meshes}
+        for item in meshes:
+            item.hide_render = item.get("prop") != prop
+        path = target / f"{name}.png"
+        render_picture(armature, scene, p, view, 256, path)
+        save(add_sticker_edge(read_pixels(path), 4), path)
+        for item, was_hidden in hidden.items():
+            item.hide_render = was_hidden
+
+
 def read_pixels(path):
     """Rows from top to bottom, with red, green, blue and alpha from 0 to 1."""
     image = bpy.data.images.load(str(path))
@@ -328,6 +342,7 @@ def main():
     show_props(getattr(module, "WINNER_PROPS", []))
     render_picture(armature, scene, module.WINNER, module.WINNER_VIEW, 720, winner, getattr(module, "WINNER_ROLLING", False))
     save(trim(add_sticker_edge(read_pixels(winner), 7))[0], winner)
+    render_props(armature, scene, module, target)
 
     # Only for looking at the model. The next render makes a new one.
     scene_file = ROOT / "build" / "fighters" / f"{arguments.fighter}.blend"

@@ -259,6 +259,59 @@ def ladder(rng, v):
     return finish(out, 1.8, 0.5)
 
 
+def whip(rng, v):
+    """It cracks at the tick at which the whip hits."""
+    out = silence(0.4)
+    add_noise(out, rng, 400, 1500, 0.7, swell(0.19), 1500, 6000)
+    add_noise(out, rng, 1800, 12000, 3.4, fade(0.012), at=0.18)
+    add_sweep(out, 2400 + 200 * v, 500, 0.02, 1.1, 0.01, at=0.18)
+    return finish(out, 2.2, 0.5)
+
+
+def stab(rng, v):
+    """Two thin blades of sound, one for each stab."""
+    out = silence(0.5)
+    for at, pitch in ((0.12, 1500), (0.22, 1900)):
+        add_noise(out, rng, 2000, 9000, 1.8, fade(0.03), at=at)
+        add_sweep(out, pitch * 1.5, pitch, 0.09, 0.6, 0.02, at=at)
+        add_sweep(out, pitch * 2.76, pitch * 2.7, 0.06, 0.3, 0.02, at=at)
+    return finish(out, 1.6, 0.45)
+
+
+def ice(rng, v):
+    """A cold wind, and then ice that bursts out of the ground."""
+    out = silence(0.95)
+    add_noise(out, rng, 1500, 5000, 0.5, swell(0.3))
+    add_noise(out, rng, 400, 8000, 2.6, fade(0.06), at=0.23)
+    add_sweep(out, 220, 60, 0.1, 1.2, 0.04, at=0.23)
+    for _ in range(14):
+        pitch = rng.uniform(2200, 5200)
+        add_sweep(out, pitch, pitch * 0.98, 0.07, 0.28, at=rng.uniform(0.23, 0.6))
+    return finish(out, 1.7, 0.5)
+
+
+def cast(rng, v):
+    """A dark wind that swells, and a low chord at the tick at which the spell works."""
+    out = silence(1.0)
+    add_noise(out, rng, 200, 1400, 1.1, swell(0.55), 500, 3500)
+    add_sweep(out, 70, 190, 0.5, 0.7, 0.3, attack=0.25)
+    for pitch in (147, 175, 220):
+        add_sweep(out, pitch * 1.04, pitch, 0.22, 0.6, 0.05, at=0.45, attack=0.01)
+    add_noise(out, rng, 900, 6000, 1.0, fade(0.03), at=0.45)
+    return finish(out, 1.8, 0.5)
+
+
+def vengeance(rng, v):
+    """Something heavy comes back."""
+    out = silence(0.9)
+    add_sweep(out, 90, 320, 0.3, 1.2, 0.12, attack=0.02)
+    add_sweep(out, 135, 480, 0.3, 0.8, 0.12, attack=0.02)
+    add_noise(out, rng, 300, 5000, 2.4, fade(0.09), at=0.02)
+    for pitch in (392, 466, 587):
+        add_sweep(out, pitch, pitch, 0.35, 0.35, at=0.1, attack=0.02)
+    return finish(out, 1.9, 0.6)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -293,6 +346,7 @@ SOUNDS = {
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
     land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
     nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1, count: 1, go: 1,
+    whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
 # downloaded pack. See docs/music-and-sound.md.

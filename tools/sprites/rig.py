@@ -82,10 +82,10 @@ def lowest_foot(armature):
     return min(soles)
 
 
-def add_part(armature, name, bone, material, outline, shape, prop=None):
+def add_part(armature, name, bone, material, outline, shape, prop=None, smooth=True):
     """Adds a mesh that follows one bone. The shape function fills a bmesh, in rest pose coordinates.
 
-    A part of a prop is only there in the animations that name the prop.
+    A part of a prop is only there in the animations that name the prop. Without smooth, every flat face shows.
     """
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
@@ -94,7 +94,7 @@ def add_part(armature, name, bone, material, outline, shape, prop=None):
     bm.to_mesh(mesh)
     bm.free()
     for polygon in mesh.polygons:
-        polygon.use_smooth = True
+        polygon.use_smooth = smooth
     part = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(part)
     mesh.materials.append(material)
@@ -205,6 +205,37 @@ def toon_material(name, color, shade=0.68, light=None):
     links.new(dot.outputs["Value"], step.inputs[0])
     links.new(step.outputs[0], mix.inputs[0])
     links.new([s for s in mix.outputs if s.type == "RGBA"][0], emission.inputs["Color"])
+    links.new(emission.outputs[0], output.inputs["Surface"])
+    return material
+
+
+def facet_material(name, color, tones=(0.5, 0.68, 0.84, 1)):
+    """Several flat tones from dark to light, so that the faces of a shape that is not smooth stand apart."""
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+    geometry = nodes.new("ShaderNodeNewGeometry")
+    dot = nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = Vector((-0.1, -0.62, 0.78)).normalized()
+    half = nodes.new("ShaderNodeMath")
+    half.operation = "MULTIPLY_ADD"
+    half.inputs[1].default_value = half.inputs[2].default_value = 0.5
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    elements = ramp.color_ramp.elements
+    while len(elements) < len(tones):
+        elements.new(1)
+    for i, tone in enumerate(tones):
+        elements[i].position = 0 if i == 0 else 0.42 + 0.44 * (i - 1) / max(1, len(tones) - 2)
+        elements[i].color = (*[c * tone for c in linear(color)], 1)
+    emission = nodes.new("ShaderNodeEmission")
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(geometry.outputs["Normal"], dot.inputs[0])
+    links.new(dot.outputs["Value"], half.inputs[0])
+    links.new(half.outputs[0], ramp.inputs[0])
+    links.new(ramp.outputs[0], emission.inputs["Color"])
     links.new(emission.outputs[0], output.inputs["Surface"])
     return material
 

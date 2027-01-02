@@ -8,6 +8,7 @@ public enum FighterKind : byte
     Anne,
     Moss,
     Drill,
+    Gnome,
 }
 
 /// <summary>
@@ -111,6 +112,16 @@ public static class Bodies
             Gravity = Fix.Ratio(4, 5),
             FallSpeed = 13,
             FastFallSpeed = 19,
+        },
+        new()
+        {
+            Width = 34,
+            Height = 50,
+            CrouchHeight = 34,
+            Weight = 76,
+            HoldDistance = 30,
+            DashSpeed = 9,
+            RunSpeed = Fix.FromInt(8),
         },
     ];
 

@@ -54,7 +54,7 @@ internal static class FighterGuide
                 new("Down", "↓ + ", "Smoke Break",
                     "Ground only. Hold Special to sit down and steadily heal damage (1% every 0.3s)."),
             ],
-            "Lightest frame on the roster — easy to launch, so use coffee puddles and spacing to hold the floor."),
+            "A light frame that is easy to launch, so use coffee puddles and spacing to hold the floor."),
 
         FighterKind.Moss => new(
             "Floaty fighter with long reach and stage control.",
@@ -83,6 +83,20 @@ internal static class FighterGuide
                     "Powers up your next smash attack by +40% damage and launch (lost if launched or used)."),
             ],
             "Extra-long grab reach, a 2-hit jab, and a multi-hit Up Smash that rewards Measure Twice setups."),
+
+        FighterKind.Gnome => new(
+            "Looks like level 1, fights like level 126.",
+            [
+                new("Neutral", "", "Gnomeball",
+                    "Throws a ball that flies through foes and comes back, hitting both ways (5% each)."),
+                new("Side", "← / → + ", "Dragon Dagger Spec",
+                    "Dashes through foes with two stabs (5% + 7%), then lags back to the start."),
+                new("Up", "↑ + ", "Gnome Glider",
+                    "Swoops up and forward on a glider to recover, hitting foes on the way (8%)."),
+                new("Down", "↓ + ", "Vengeance",
+                    "For 4 seconds, the next hit he takes also hits whoever dealt it. Ready again after 10."),
+            ],
+            "Small, fast and the lightest of all. Attack while running for his whip, his longest quick poke."),
 
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown fighter."),
     };
