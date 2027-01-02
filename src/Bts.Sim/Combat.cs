@@ -82,13 +82,18 @@ public static class Combat
 
     /// <summary>Whether the fighter is in a run that only a hit or an edge can end.</summary>
     public static bool IsCharging(in BoxFighter fighter) =>
-        fighter.Grounded && fighter.HitMask == 0 && Moves.Of(fighter).Charge is { } charge
+        fighter.Grounded && fighter.HitMask == 0 && Moves.Of(fighter).Charge is { Ends: false } charge
         && fighter.AttackTicks == charge.From;
 
     /// <summary>Whether a vine is pulling the fighter to a ledge or a platform.</summary>
     public static bool IsReeling(in BoxFighter fighter) =>
         fighter.ChargeTicks > 0 && !fighter.Grounded && Moves.Of(fighter).Vine is { } vine
         && fighter.AttackTicks == vine.Pull;
+
+    /// <summary>Whether hits do nothing to the fighter: while they guard, and for the rest of the move once it worked.</summary>
+    public static bool IsGuarding(in BoxFighter fighter) =>
+        fighter.AttackTicks > 0 && Moves.Of(fighter).Guard is { } guard
+        && (fighter.ChargeTicks > 0 || fighter.AttackTicks >= guard.From && fighter.AttackTicks <= guard.To);
 
     /// <summary>Whether the fighter sits and heals.</summary>
     public static bool IsResting(in BoxFighter fighter) =>
@@ -105,7 +110,8 @@ public static class Combat
             if (++fighter.ChargeTicks % move.Rest!.Every == 0) fighter.Damage = Math.Max(0, fighter.Damage - 1);
             return;
         }
-        if (move.Charge is { } charge && fighter.AttackTicks == charge.From && fighter.HitMask != 0)
+        if (move.Charge is { } charge && fighter.HitMask != 0
+            && (charge.Ends ? fighter.AttackTicks >= charge.From && fighter.AttackTicks < charge.Stop : fighter.AttackTicks == charge.From))
         {
             fighter.AttackTicks = charge.Stop;
             return;
@@ -146,9 +152,13 @@ public static class Combat
 
     private static bool IsSmash(MoveId move) => move is MoveId.ForwardSmash or MoveId.UpSmash or MoveId.DownSmash;
 
+    /// <summary>Whether the attack uses <see cref="BoxFighter.Bonus"/>: a special that spends it, or else any smash.</summary>
+    private static bool UsesBonus(in BoxFighter fighter) =>
+        Moves.Of(fighter).Spends || IsSmash(fighter.Move) && !Moves.HasSpender(fighter.Kind);
+
     internal static void Stop(ref BoxFighter fighter)
     {
-        if (IsSmash(fighter.Move)) fighter.Bonus = 0;
+        if (UsesBonus(fighter)) fighter.Bonus = 0;
         fighter.Move = MoveId.None;
         fighter.AttackTicks = 0;
         fighter.ChargeTicks = 0;
@@ -164,6 +174,7 @@ public static class Combat
         public int Side;
         public int Blocked;
         public int BlockedFrom;
+        public int Guarded;
         public int Freeze;
 
         public void AddHit(int dealt, int by, int angle, int side, int knockback, int growth, int damageSoFar)
@@ -177,6 +188,14 @@ public static class Combat
                 Speed = speed;
             }
             Damage += dealt;
+        }
+
+        /// <summary>A hit that a <see cref="Guard"/> takes. It counts as a block for sounds and effects.</summary>
+        public void AddGuarded(ref BoxFighter target, int dealt, int by, int tick)
+        {
+            Guarded += dealt;
+            target.BlockTick = tick;
+            target.BlockBy = (sbyte)by;
         }
 
         /// <param name="from">The side that the attack comes from.</param>
@@ -225,11 +244,16 @@ public static class Combat
                 hitThisTick[a] |= 1 << t;
                 int dealt = hit.Damage
                     + hit.Damage * BoxRules.ChargeDamagePercent * attacker.ChargeTicks / (100 * BoxRules.MaxChargeTicks);
-                int percent = IsSmash(attacker.Move) ? 100 + attacker.Bonus : 100;
+                int percent = UsesBonus(attacker) ? 100 + attacker.Bonus : 100;
                 dealt = dealt * percent / 100;
                 if (isBlocked)
                 {
                     tallies[t].AddBlock(ref target, dealt, a, attacker.Pos.X > target.Pos.X ? 1 : -1, state.Tick);
+                    continue;
+                }
+                if (IsGuarding(target))
+                {
+                    tallies[t].AddGuarded(ref target, dealt, a, state.Tick);
                     continue;
                 }
                 if (target.CounterTicks > 0)
@@ -254,10 +278,18 @@ public static class Combat
         {
             ref Tally tally = ref tallies[t];
             ref BoxFighter target = ref state.Fighters[t];
+            if (tally.Guarded > 0)
+            {
+                Guard guard = Moves.Of(target).Guard!;
+                target.AttackTicks = guard.Done;
+                target.ChargeTicks = 1;
+                target.Bonus = guard.Bonus;
+                tally.Freeze = Math.Min(BoxRules.FreezeBase + tally.Guarded / 4, BoxRules.FreezeMax);
+            }
             bool launches = tally.Damage > 0 && !Knockdown.OnlyForcesUp(target, tally.Damage);
             if (tally.Damage > 0)
             {
-                tally.Freeze = FreezeFor(tally.Damage, tally.Speed);
+                tally.Freeze = Math.Max(tally.Freeze, FreezeFor(tally.Damage, tally.Speed));
                 target.Damage += tally.Damage;
                 target.HitTick = state.Tick;
                 target.HitBy = (sbyte)tally.By;
@@ -304,6 +336,7 @@ public static class Combat
         int damage = Math.Max(1, dealt * counter.Percent / 100);
         int side = target.Pos.X == fighter.Pos.X ? fighter.Facing : target.Pos.X > fighter.Pos.X ? 1 : -1;
         if (target.Motion == Motion.Shield) tallies[to].AddBlock(ref target, damage, by, -side, state.Tick);
+        else if (IsGuarding(target)) tallies[to].AddGuarded(ref target, damage, by, state.Tick);
         else tallies[to].AddHit(damage, by, counter.Angle, side, counter.Knockback, counter.Growth, target.Damage);
     }
 
@@ -335,6 +368,11 @@ public static class Combat
                 if (isBlocked)
                 {
                     tallies[t].AddBlock(ref target, damage, owner, -side, state.Tick);
+                    continue;
+                }
+                if (!shot.Spilled && IsGuarding(target))
+                {
+                    tallies[t].AddGuarded(ref target, damage, owner, state.Tick);
                     continue;
                 }
                 if (!shot.Spilled && target.CounterTicks > 0)
