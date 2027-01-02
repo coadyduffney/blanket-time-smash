@@ -16,8 +16,8 @@ internal sealed partial class LobbyScreen : Control
     private const float PictureHeight = 138;
     private const float NameRoom = 144;
 
-    private const float TileSize = 84;
-    private const float TileStep = 92;
+    private const float TileSize = 76;
+    private const float TileStep = 81;
     private const float SwatchStep = 52;
     private const int SwatchColumns = 6;
     private const int CopiedTicks = 90;
@@ -343,7 +343,7 @@ internal sealed partial class LobbyScreen : Control
         foreach (var tile in _tiles)
         {
             _pictures.DrawTextureRect(
-                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(12, 0), 60, 60),
+                FighterSprites.For(tile.Character!).Portrait, new Rect2(tile.Position + new Vector2(11, 0), 54, 54),
                 tile: false, Look.ColorOf(_room.Mine.Color));
         }
     }
@@ -364,7 +364,7 @@ internal sealed partial class LobbyScreen : Control
             if (seat.Id == _service.LocalId || seat.Presence != Presence.Ready)
                 continue;
 
-            var place = _tiles[IndexOf(seat.Kind)].Position + new Vector2(15 + spot % 4 * 26, spot < 4 ? 8 : 74);
+            var place = _tiles[IndexOf(seat.Kind)].Position + new Vector2(13 + spot % 4 * 17, spot < 4 ? 8 : 74);
             Hand.DrawToken(_texts, place, Look.ColorOf(seat.Color), LabelOf(spot), 15);
         }
 

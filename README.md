@@ -10,7 +10,7 @@ A friendslop Super Smash Bros. Melee-style platform fighter.
   <img src="assets/readme/match.jpg" alt="Four fighters in The Garage: Drill Bit hits Anne with his drill while Moss Guy heals and Meatball swings from a stack of beer cases" width="860">
 </p>
 
-**Status:** playable test version, 0.2.2, for Windows and Linux. It has seven fighters, thirteen stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
+**Status:** playable test version, 0.2.2, for Windows and Linux. It has eight fighters, thirteen stages, practice against bots, and online matches through Steam. An online match of three players, with both Windows and Linux PCs, has worked. Larger ones have not been tested yet.
 
 ## Play
 
@@ -71,13 +71,14 @@ The game shows the controls of whichever you used last, with the names that are 
 
 <table>
   <tr>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-base.png" alt="John Blanket Time"><br><b>John Blanket Time</b></td>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-meatball.png" alt="Meatball with Glasses"><br><b>Meatball with Glasses</b></td>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-anne.png" alt="Anne"><br><b>Anne</b></td>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-moss.png" alt="Moss Guy"><br><b>Moss Guy</b></td>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-drill.png" alt="Drill Bit"><br><b>Drill Bit</b></td>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-gnome.png" alt="Dank Gnome"><br><b>Dank Gnome</b></td>
-    <td width="14%" align="center" valign="bottom"><img src="assets/readme/fighter-bert.png" alt="Bert BaldBeard"><br><b>Bert BaldBeard</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-base.png" alt="John Blanket Time"><br><b>John Blanket Time</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-meatball.png" alt="Meatball with Glasses"><br><b>Meatball with Glasses</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-anne.png" alt="Anne"><br><b>Anne</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-moss.png" alt="Moss Guy"><br><b>Moss Guy</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-drill.png" alt="Drill Bit"><br><b>Drill Bit</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-gnome.png" alt="Dank Gnome"><br><b>Dank Gnome</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-bert.png" alt="Bert BaldBeard"><br><b>Bert BaldBeard</b></td>
+    <td width="12%" align="center" valign="bottom"><img src="assets/readme/fighter-lollzy.png" alt="Lollzy"><br><b>Lollzy</b></td>
   </tr>
 </table>
 
@@ -90,6 +91,7 @@ The game shows the controls of whichever you used last, with the names that are 
 | **Drill Bit** | Long reach and preparation | Nail Gun: a fast, straight nail | Drill Bit: a lunge that hits again and again | Extension Ladder | Measure Twice: makes the next smash attack much stronger |
 | **Dank Gnome** | Small, fast and the lightest, with long weapons | Gnomeball: flies through people and comes back | Dragon Dagger Spec: two stabs, then he lags back to the start | Gnome Glider | Vengeance: a spell that gives the next hit back |
 | **Bert BaldBeard** | Heavy, with short reach, and wants to be hit at the right moment | Shield Slam: much stronger with Rage | Charge: stops at the first person he hits | Heroic Leap: shakes the ground where he lands | Shield Block: takes a hit without harm and gives Rage |
+| **Lollzy** | Covers the floor in live wires, then rushes in | Pouch Flick: a weak, quick shot that bounces | Downed Line: a live cable that lies there and zaps people | Extension Ladder: its top touches a wire and zaps | Key Bump: much faster for 5 seconds, then slower for 2 |
 
 ## Stages
 
@@ -215,7 +217,7 @@ docs/         the guides above; docs/superpowers has the original designs, plans
 
 ## Roadmap
 
-Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, seven fighters, thirteen stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
+Done: movement, fighting, grabs, shields and dodges, knockdowns and teching, L-cancelling, eight fighters, thirteen stages, character and stage select, lives and results, a 3-2-1 countdown at the start of a match, a camera for up to 8 with bubbles for fighters off the screen, lobbies, online matches through Steam, music and sounds, and packages for Windows and Linux.
 
 Next:
 

@@ -35,9 +35,17 @@ internal static class MatchSounds
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Measure is not null => "tape",
                     MoveId.Grab or MoveId.DashGrab when state.Fighters[matchEvent.Player].Kind == FighterKind.Drill => "tape",
                     MoveId.SideSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Again.Length > 0 => "drill",
+                    MoveId.ForwardSmash when state.Fighters[matchEvent.Player].Kind == FighterKind.Lollzy => "crack",
+                    MoveId.DownSmash when state.Fighters[matchEvent.Player].Kind == FighterKind.Lollzy => "short",
+                    MoveId.NeutralSpecial when state.Fighters[matchEvent.Player].Kind == FighterKind.Lollzy => "flick",
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Boost is { } boost
+                        && state.Fighters[matchEvent.Player].RepackTicks <= boost.At => "sniff",
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Boost is not null => "ledge",
+                    MoveId.SideSpecial when state.Fighters[matchEvent.Player].Kind == FighterKind.Lollzy => "toss",
+                    MoveId.Grab or MoveId.DashGrab when state.Fighters[matchEvent.Player].Kind == FighterKind.Lollzy => "toss",
                     MoveId.UpSmash when Moves.Of(state.Fighters[matchEvent.Player]).Again.Length > 0 => "saw",
                     MoveId.NeutralSpecial when state.Fighters[matchEvent.Player].Kind == FighterKind.Drill => "nail",
-                    MoveId.UpSpecial when state.Fighters[matchEvent.Player].Kind == FighterKind.Drill => "ladder",
+                    MoveId.UpSpecial when state.Fighters[matchEvent.Player].Kind is FighterKind.Drill or FighterKind.Lollzy => "ladder",
                     MoveId.SideSpecial or MoveId.UpSpecial => "rush",
                     MoveId.NeutralSpecial or MoveId.DownSpecial => "toss",
                     _ => "swing",
@@ -84,6 +92,9 @@ internal static class MatchSounds
                 break;
             case MatchEventKind.Grab:
                 Sounds.Play("grab", volume);
+                break;
+            case MatchEventKind.Burst when state.Fighters[matchEvent.Player].Kind == FighterKind.Lollzy:
+                Sounds.Play("zap", volume);
                 break;
             case MatchEventKind.Burst when Shots.HasPuddle(state, matchEvent.Player):
                 Sounds.Play("splash", volume);

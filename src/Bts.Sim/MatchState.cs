@@ -87,6 +87,7 @@ public sealed class MatchState
         fighter.HeldTicks = 0;
         fighter.RepackTicks = 0;
         fighter.CounterTicks = 0;
+        fighter.BoostTicks = 0;
         fighter.Bonus = 0;
         fighter.ShieldAge = MovementRules.ShieldAgeMax;
         fighter.TechTicks = 0;
@@ -195,6 +196,7 @@ public sealed class MatchState
             Add(ref hash, (byte)fighter.Kind);
             Add(ref hash, fighter.RepackTicks);
             Add(ref hash, fighter.CounterTicks);
+            Add(ref hash, fighter.BoostTicks);
             Add(ref hash, fighter.Bonus);
             Add(ref hash, fighter.VineAt.X.Raw);
             Add(ref hash, fighter.VineAt.Y.Raw);

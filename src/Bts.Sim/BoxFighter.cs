@@ -110,11 +110,16 @@ public struct BoxFighter
     public FixVec2 RecallAt;
     public bool RecallsToGround;
 
-    /// <summary>Ticks until a <see cref="Smack"/> can heal or a <see cref="Counter"/> can be cast again.</summary>
+    /// <summary>
+    /// Ticks until a <see cref="Smack"/> can heal, a <see cref="Boost"/> can work or a <see cref="Counter"/> can be cast again.
+    /// </summary>
     public int RepackTicks;
 
     /// <summary>Ticks during which a <see cref="Counter"/> still waits for a hit.</summary>
     public int CounterTicks;
+
+    /// <summary>Ticks during which a <see cref="Boost"/> still changes the speed, including the slow ones at the end.</summary>
+    public int BoostTicks;
 
     /// <summary>How much stronger a <see cref="Measure"/> or a <see cref="Guard"/> makes the next attack that uses it, in percent.</summary>
     public int Bonus;

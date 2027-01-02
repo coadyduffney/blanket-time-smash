@@ -178,6 +178,28 @@ internal static class FighterGuide
                 [MoveId.DownSmash] = "Thunder Clap",
             }),
 
+        FighterKind.Lollzy => new(
+            "Line technician. Covers the floor in live wires, then rushes in.",
+            [
+                new("Neutral", "", "Pouch Flick",
+                    "Flicks a used pouch that bounces along the ground. Quick and weak (3%)."),
+                new("Side", "← / → + ", "Downed Line",
+                    "Throws a live cable (6%) that lies sparking for 4 seconds and zaps foes who touch it (3%)."),
+                new("Up", "↑ + ", "Extension Ladder",
+                    "Rides a ladder up, hitting weakly (4%) until its top touches a wire and zaps foes away (10%)."),
+                new("Down", "↓ + ", "Key Bump",
+                    "Moves 35% faster for 5 seconds, then 25% slower for 2. Ready again after 10."),
+            ],
+            "Hit with the tip of his whip, the Forward Smash, for full power. His lasso grab reaches far but is slow.",
+            new Dictionary<MoveId, string>
+            {
+                [MoveId.ForwardSmash] = "Cable Whip",
+                [MoveId.UpSmash] = "Hard Hat",
+                [MoveId.DownSmash] = "Crossed Wires",
+                [MoveId.Grab] = "Cable Lasso",
+                [MoveId.DashGrab] = "Running Lasso",
+            }),
+
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown fighter."),
     };
 
@@ -247,18 +269,12 @@ internal static class FighterGuide
         if (move.Grab is not null)
             return "";
 
-        var parts = new List<int>();
-        var seen = new HashSet<(int From, int To)>();
-        foreach (var hit in move.Hits)
-        {
-            if (seen.Add((hit.From, hit.To)))
-                parts.Add(hit.Damage);
-        }
-
-        if (parts.Count == 0)
-            return "";
-        if (parts.Count > 1 && parts.TrueForAll(damage => damage == parts[0]))
-            return $"{parts[0]}% × {parts.Count}";
-        return string.Join(" + ", parts.Select(damage => $"{damage}%"));
+        // Areas that hit at the same time are one hit, which may depend on where it lands.
+        var parts = move.Hits.GroupBy(hit => (hit.From, hit.To))
+            .Select(areas => string.Join(" / ", areas.Select(area => area.Damage).Distinct().Select(damage => $"{damage}%")))
+            .ToList();
+        if (parts.Count > 1 && parts.TrueForAll(part => part == parts[0]))
+            return $"{parts[0]} × {parts.Count}";
+        return string.Join(" + ", parts);
     }
 }

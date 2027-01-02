@@ -109,6 +109,17 @@ public sealed record Rest(int From, int Every);
 public sealed record Smack(int At, int Heal, int Cooldown);
 
 /// <summary>
+/// Changes how fast the fighter walks, dashes and runs from a tick of the move on, unless it did so too recently. First
+/// they are faster, and then slower for a while. Jumps and attacks stay as they are.
+/// </summary>
+/// <param name="Lasts">For how many ticks they are faster.</param>
+/// <param name="Percent">How much faster, in percent.</param>
+/// <param name="Crash">For how many ticks they are slower after that.</param>
+/// <param name="Slow">How much slower, in percent.</param>
+/// <param name="Cooldown">How many ticks after the first one it can work again.</param>
+public sealed record Boost(int At, int Lasts, int Percent, int Crash, int Slow, int Cooldown);
+
+/// <summary>
 /// Prepares the next smash attack at a tick of the move. That smash does more damage and launches faster, and uses it up
 /// even if it misses. Being launched loses it.
 /// </summary>
@@ -170,6 +181,7 @@ public sealed record Move(
     /// <summary>A move with this only works on the ground.</summary>
     public Rest? Rest { get; init; }
     public Smack? Smack { get; init; }
+    public Boost? Boost { get; init; }
     public Vine? Vine { get; init; }
     public Measure? Measure { get; init; }
     public Recall? Recall { get; init; }
@@ -196,12 +208,19 @@ public static class Moves
     [
         Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base), Load("moss-moves.json", Base),
         Load("drill-moves.json", Base), Load("gnome-moves.json", Base), Load("bert-moves.json", Base),
+        Load("lollzy-moves.json", Base),
     ];
 
     public static Move Get(MoveId id, FighterKind kind = FighterKind.John) => All[(int)kind][(int)id];
 
     /// <summary>Whether a special of theirs <see cref="Move.Spends"/>, so that their smashes do not.</summary>
     internal static bool HasSpender(FighterKind kind) => Spenders[(int)kind];
+
+    /// <summary>What can change the speed of this kind of fighter, if anything does.</summary>
+    internal static Boost? BoostOf(FighterKind kind) => Boosts[(int)kind];
+
+    private static readonly Boost?[] Boosts =
+        [.. All.Select(moves => moves.Select(move => move.Boost).FirstOrDefault(boost => boost is not null))];
 
     private static readonly bool[] Spenders = [.. All.Select(moves => moves.Any(move => move.Spends))];
 
@@ -314,7 +333,7 @@ public static class Moves
     /// <summary>A special is made of any of the pieces that a <see cref="Move"/> can have, apart from grabs.</summary>
     private static Move ReadSpecial(JsonElement data, string place)
     {
-        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine", "measure", "recall", "counter", "guard", "spends", "again"]);
+        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "boost", "vine", "measure", "recall", "counter", "guard", "spends", "again"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
         HitArea[] hits = data.TryGetProperty("hits", out _) ? ReadList(data, place, "hits", ticks, ReadHit) : [];
@@ -332,8 +351,12 @@ public static class Moves
         Guard? guard = data.TryGetProperty("guard", out JsonElement guardData)
             ? ReadGuard(guardData, $"{place}: guard", ticks)
             : null;
-        if (hits.Length == 0 && shot is null && rest is null && measure is null && counter is null && guard is null)
-            throw new FormatException($"{place}: it needs hits, a shot, a rest, a measure, a counter or a guard.");
+        Boost? boost = data.TryGetProperty("boost", out JsonElement boostData)
+            ? ReadBoost(boostData, $"{place}: boost", ticks)
+            : null;
+        if (hits.Length == 0 && shot is null && rest is null && measure is null && counter is null && guard is null
+            && boost is null)
+            throw new FormatException($"{place}: it needs hits, a shot, a rest, a measure, a counter, a guard or a boost.");
         return new Move(ticks, 0, landing, null, hits, null, null, null)
         {
             Rushes = rushes,
@@ -342,6 +365,7 @@ public static class Moves
             Measure = measure,
             Counter = counter,
             Guard = guard,
+            Boost = boost,
             Spends = data.TryGetProperty("spends", out _) && Number(data, place, "spends", 0, 1) == 1,
             Recall = data.TryGetProperty("recall", out JsonElement recallData)
                 ? ReadRecall(recallData, $"{place}: recall", ticks)
@@ -441,6 +465,16 @@ public static class Moves
         return new Smack(
             Number(data, place, "at", 1, ticks), Number(data, place, "heal", 1, 100),
             Number(data, place, "cooldown", 0, 3600));
+    }
+
+    private static Boost ReadBoost(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["at", "lasts", "percent", "crash", "slow", "cooldown"], []);
+        int lasts = Number(data, place, "lasts", 1, 1200);
+        int crash = Number(data, place, "crash", 0, 1200);
+        return new Boost(
+            Number(data, place, "at", 1, ticks), lasts, Number(data, place, "percent", 1, 100), crash,
+            Number(data, place, "slow", 0, 99), Number(data, place, "cooldown", lasts + crash, 3600));
     }
 
     private static Vine ReadVine(JsonElement data, string place, int ticks)
