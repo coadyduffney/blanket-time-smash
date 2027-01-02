@@ -34,7 +34,10 @@ public static class Combat
         Start(ref fighter, move, tick);
     }
 
-    /// <summary>The stick chooses the special. One that rushes works once in the air, until a landing or a hit.</summary>
+    /// <summary>
+    /// The stick chooses the special. One that rushes works once in the air, until a landing or a hit. In the air,
+    /// it goes the way the stick was last pushed, even if the stick points straight up or down by now.
+    /// </summary>
     internal static void StartSpecial(ref BoxFighter fighter, int x, int y, int tick)
     {
         bool isVertical = Math.Abs(y) >= MovementRules.TiltZone && Math.Abs(y) >= Math.Abs(x);
@@ -50,6 +53,7 @@ public static class Combat
             fighter.AirSpecials |= bit;
         }
         if (isSideways) fighter.Facing = (sbyte)Math.Sign(x);
+        else if (!fighter.Grounded && fighter.AirSide != 0) fighter.Facing = fighter.AirSide;
         Start(ref fighter, move, tick);
         if (!fighter.Grounded && data.Slam is { } slam) fighter.AttackTicks = slam.Air;
         if (data.Recall is not null)

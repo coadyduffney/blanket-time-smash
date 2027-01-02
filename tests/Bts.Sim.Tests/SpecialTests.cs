@@ -48,6 +48,65 @@ public class SpecialTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 0), InlineData(-1, 0), InlineData(1, 100), InlineData(-1, 100), InlineData(1, -100), InlineData(-1, -100)]
+    public void ASpecialInTheAirGoesTheWayTheStickWasLastPushed(int facing, int y)
+    {
+        Place(0, 380, facing, height: 300);
+        Run(3, new InputFrame((sbyte)(-100 * facing), 0, Buttons.None));
+        Assert.Equal(facing, Me.Facing); // Only the special turns, so that back airs still work.
+        Run(2, Idle);
+        Run(1, Special(0, y));
+        Assert.NotEqual(MoveId.None, Me.Move);
+        Assert.Equal(-facing, Me.Facing);
+    }
+
+    [Fact]
+    public void TurningTheStickDuringAJumpTurnsTheUpSpecial()
+    {
+        Place(0, 380, -1);
+        Run(MovementRules.JumpSquatTicks + 3, new InputFrame(0, 0, Buttons.Jump));
+        Assert.False(Me.Grounded);
+        Run(4, new InputFrame(100, 0, Buttons.Jump));
+        Fix start = Me.Pos.X;
+        Run(20, Special(0, 100));
+        Assert.Equal((MoveId.UpSpecial, 1), (Me.Move, (int)Me.Facing));
+        Assert.True(Me.Pos.X > start);
+    }
+
+    [Fact]
+    public void APushFromBeforeLandingOrWhileStunnedDoesNotTurnASpecial()
+    {
+        Place(0, 380, height: 300);
+        Run(3, new InputFrame(-100, 0, Buttons.None));
+        Me.HitstunTicks = 3;
+        Run(3, new InputFrame(-100, 0, Buttons.None));
+        Run(1, Idle);
+        Run(1, Special());
+        Assert.Equal(1, Me.Facing);
+
+        Combat.Stop(ref Me);
+        Place(0, 380, height: 2);
+        Run(1, new InputFrame(-100, 0, Buttons.None));
+        Run(30, Idle);
+        Assert.True(Me.Grounded);
+        Run(1, Special());
+        Assert.Equal((MoveId.NeutralSpecial, 1), (Me.Move, (int)Me.Facing));
+    }
+
+    [Fact]
+    public void LettingGoOfTheLedgeDoesNotTurnAwayFromTheStage()
+    {
+        Place(425, -300, -1, height: -20);
+        for (int i = 0; i < 60 && Me.Motion != Motion.LedgeHang; i++) Run(1, Idle);
+        Run(MovementRules.HangMinTicks, Idle);
+        Run(2, new InputFrame(100, 0, Buttons.None));
+        Assert.Equal(Motion.Air, Me.Motion);
+        Run(1, Idle);
+        Run(1, Special(0, 100));
+        Assert.Equal((MoveId.UpSpecial, -1), (Me.Move, (int)Me.Facing));
+    }
+
     [Theory, InlineData(1), InlineData(-1)]
     public void ThePillowHitsOnceFromAfarAndVanishes(int facing)
     {

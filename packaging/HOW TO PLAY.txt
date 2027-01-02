@@ -60,6 +60,7 @@ GOOD TO KNOW
   direction while you fly. Pushing it late ends the tumble, and Shield then air-dodges.
   On the floor: up, jump or shield gets up, left or right rolls, attack gets up swinging.
   Tap Shield just before landing from an air attack to recover twice as fast.
+  In the air, a special goes the way you last pushed. Other air attacks do not turn you around.
 
 IF SOMETHING GOES WRONG
   Press F3 (View on a controller) in the match and send the host a screenshot, with what you were doing.

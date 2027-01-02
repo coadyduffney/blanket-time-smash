@@ -106,7 +106,18 @@ public static class Movement
         ReadButton(input, Buttons.Special, ref fighter.SpecialHeld, ref fighter.SpecialBuffer);
         fighter.TiltX = NextTilt(fighter.TiltX, input.StickX);
         fighter.TiltY = NextTilt(fighter.TiltY, input.StickY);
+        if (!CanTurnInAir(fighter)) fighter.AirSide = 0;
+        else if (fighter.TiltX != 0) fighter.AirSide = (sbyte)Math.Sign(fighter.TiltX);
     }
+
+    /// <summary>
+    /// Whether pushing the stick turns the next special. Just after letting go of a ledge it does not, because
+    /// pushing away is how to let go, and the way back is towards the stage.
+    /// </summary>
+    private static bool CanTurnInAir(in BoxFighter fighter) =>
+        (!fighter.Grounded || fighter.Motion == Motion.JumpSquat)
+        && fighter.Motion != Motion.Return && !IsOnLedge(fighter)
+        && fighter.LedgeCooldown == 0 && fighter.HitstunTicks == 0;
 
     private static void ReadButton(InputFrame input, Buttons button, ref bool held, ref int buffer)
     {

@@ -159,6 +159,7 @@ public sealed class MatchState
             Add(ref hash, fighter.ShieldBuffer);
             Add(ref hash, fighter.TiltX);
             Add(ref hash, fighter.TiltY);
+            Add(ref hash, fighter.AirSide);
             Add(ref hash, (byte)fighter.Motion);
             Add(ref hash, fighter.MotionTicks);
             Add(ref hash, fighter.AirJumpsUsed);
