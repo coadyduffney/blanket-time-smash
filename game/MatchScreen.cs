@@ -34,6 +34,9 @@ public sealed partial class MatchScreen : Control
     private readonly HowToPlayScreen _howToPlay;
     private readonly PauseMenu _pause;
 
+    /// <summary>Only while it is open.</summary>
+    private SettingsScreen? _settings;
+
     /// <summary>The last step of the countdown that was announced, counted in seconds from the start.</summary>
     private int _announcedStep = -1;
     private InkBanner? _countBanner;
@@ -88,10 +91,12 @@ public sealed partial class MatchScreen : Control
         };
         _howToPlay.Closed += CloseHowToPlay;
         _howToPlay.LeaveChosen += Leave;
+        _howToPlay.SettingsChosen += () => OpenSettings(_howToPlay, () => OpenHowToPlay(showMoves: false));
         AddChild(_howToPlay);
         _pause = new PauseMenu(leaveText) { Visible = false };
         _pause.Resumed += ClosePause;
         _pause.LeaveChosen += Leave;
+        _pause.SettingsChosen += () => OpenSettings(_pause, _pause.Reopen);
         AddChild(_pause);
     }
 
@@ -149,7 +154,7 @@ public sealed partial class MatchScreen : Control
     {
         if (Session.Current.HasEnded)
             return InputFrame.Neutral;
-        if (_howToPlay.Visible || _pause.Visible)
+        if (_howToPlay.Visible || _pause.Visible || _settings is not null)
             return _autopilot is not null ? _autopilot(Session.Current) : InputFrame.Neutral;
 
         var input = _input.Read();
@@ -169,14 +174,14 @@ public sealed partial class MatchScreen : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("open_moves") && _results is null && !_showsEnd)
+        if (@event.IsActionPressed("open_moves") && _results is null && !_showsEnd && _settings is null)
         {
             GetViewport().SetInputAsHandled();
             Sounds.Play("menu_choose");
             if (_howToPlay.Visible)
                 CloseHowToPlay();
             else
-                OpenHowToPlay();
+                OpenHowToPlay(showMoves: true);
         }
         else if (@event.IsActionPressed("show_connection") && _results is null)
         {
@@ -185,7 +190,7 @@ public sealed partial class MatchScreen : Control
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
-            // How to play and the pause menu take this key first while they are open. A controller leaves from
+            // How to play, the settings and the pause menu take this key first while they are open. A controller leaves from
             // How to play, because one press of a button that is so easy to hit must not end an online match.
             GetViewport().SetInputAsHandled();
             Sounds.Play("menu_choose");
@@ -196,10 +201,30 @@ public sealed partial class MatchScreen : Control
         }
     }
 
-    private void OpenHowToPlay()
+    private void OpenHowToPlay(bool showMoves)
     {
         _howToPlay.Visible = true;
-        _howToPlay.OpenOn(_seats[_localPlayer].Character, _seats[_localPlayer].Color, showMoves: true);
+        _howToPlay.OpenOn(_seats[_localPlayer].Character, _seats[_localPlayer].Color, showMoves);
+    }
+
+    /// <param name="from">What they were opened from, which hides meanwhile.</param>
+    /// <param name="reopen">Shows that again.</param>
+    private void OpenSettings(Control from, Action reopen)
+    {
+        from.Visible = false;
+        _settings = new SettingsScreen(isOverlay: true);
+        _settings.Closed += () =>
+        {
+            CloseSettings();
+            reopen();
+        };
+        AddChild(_settings);
+    }
+
+    private void CloseSettings()
+    {
+        _settings?.QueueFree();
+        _settings = null;
     }
 
     private void ClosePause()
@@ -273,6 +298,7 @@ public sealed partial class MatchScreen : Control
 
         foreach (var child in GetChildren())
             child.QueueFree();
+        _settings = null;
         _results = new ResultsScreen(Session.Current, _seats, _canRematch, _leaveText);
         _results.RematchChosen += () =>
         {
@@ -307,6 +333,7 @@ public sealed partial class MatchScreen : Control
     {
         _showsEnd = true;
         _hints.Hide();
+        CloseSettings();
         CloseHowToPlay();
         ClosePause();
         if (Session.DesyncReport is { } report)

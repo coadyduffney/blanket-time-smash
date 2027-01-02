@@ -35,6 +35,7 @@ public sealed partial class Main : Node
         }
 
         GetTree().AutoAcceptQuit = false; // Closing the window goes through Quit, like the menu does.
+        GameWindow.Start(GetWindow());
         AddChild(new Sounds());
         AddChild(new Music());
         AddChild(new InputDevices());
@@ -106,8 +107,20 @@ public sealed partial class Main : Node
             _service.Leave();
             ShowHowToPlay();
         };
+        menu.SettingsChosen += () =>
+        {
+            _service.Leave();
+            ShowSettings();
+        };
         menu.QuitChosen += Quit;
         Open(menu);
+    }
+
+    private void ShowSettings()
+    {
+        var settings = new SettingsScreen(isOverlay: false);
+        settings.Closed += ShowMenu;
+        Open(settings);
     }
 
     private void ShowHowToPlay()

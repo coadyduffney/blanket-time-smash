@@ -19,6 +19,7 @@ Download the Windows or Linux file from the [releases page](https://github.com/c
 - **Host / Join:** play online. The host gets a 5-character code for the others to type in, or to pick letter by letter with a controller. Everyone needs the same version.
 - **Practice:** against up to seven bots.
 - **20XX:** one against one, John against John, with a bot that plays like a machine. Always on 3 AM.
+- **Settings:** fullscreen, maximized or in a window, which controls the game listens to, the volume, and the music on or off. The game starts in fullscreen.
 
 Steam shows the game as "Spacewar", Valve's test app, because it has no Steam page of its own.
 
@@ -50,7 +51,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 | Tech: spring up from a strong hit | Shield just before landing. To roll, already hold a direction while you are still stunned | The same |
 | Land faster from an air attack | Shield just before landing | The same |
 | Move sets / How to play | F1 | Menu |
-| Pause menu, to resume or leave | Esc | Menu, then Leave |
+| Pause menu, to resume, change settings or leave | Esc | Menu. Settings is on the Controls page |
 | Connection info | F3 | View |
 | Back, in menus | Esc | B |
 
@@ -65,7 +66,7 @@ In the lobby and in Practice you choose with a hand and a token, as in Melee. Th
 | Next or previous colour, also once you are ready | E or Q | X or Y |
 | On to the stages, once everyone is ready | Enter | Menu |
 
-The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Device** on the Controls page of How to play.
+The game shows the controls of whichever you used last, with the names that are on your controller. To make it listen to only one of them, change **Input** in Settings.
 
 ## Fighters
 

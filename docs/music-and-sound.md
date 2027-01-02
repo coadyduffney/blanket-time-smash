@@ -37,7 +37,7 @@ Each is a loop of 32 bars. A match picks one of the battle tracks at random, sep
 
 A track is split into **stems**, one file per group of instruments, called `<track>_<stem>.wav`. The game plays them together. That lets it hold back the `synth` stem of the battle tracks until the match gets tense: someone is on their last life, or 30 seconds are left.
 
-`game/Music.cs` plays the music: which tracks exist, their stems, fading, loudness, and when a match counts as tense.
+`game/Music.cs` plays the music: which tracks exist, their stems, fading, loudness, and when a match counts as tense. Players can turn the music off in Settings, which mutes its bus while the tracks play on.
 
 ## Change a track
 
