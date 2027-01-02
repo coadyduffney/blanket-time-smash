@@ -55,7 +55,7 @@ public class FighterAnimationTests
             Assert.Equal(Moves.NameOf(id), FighterAnimation.Choose(fighter, 10).Name);
 
             var move = Moves.Get(id, kind);
-            if ((move.Charge?.From ?? move.Rest?.From) is { } waits)
+            if ((move.Charge is { Ends: false } charge ? charge.From : move.Rest?.From) is { } waits)
             {
                 fighter = fighter with { Kind = kind, AttackTicks = waits, Grounded = true, SpecialHeld = true };
                 Assert.Contains(FighterAnimation.Choose(fighter, 10).Name, Load(character).Keys);

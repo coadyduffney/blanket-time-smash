@@ -23,6 +23,9 @@ internal static class MatchSounds
                 {
                     MoveId.ForwardTilt or MoveId.DashAttack when state.Fighters[matchEvent.Player].Kind == FighterKind.Gnome => "whip",
                     MoveId.DownSmash when state.Fighters[matchEvent.Player].Kind == FighterKind.Gnome => "ice",
+                    MoveId.DownSmash when state.Fighters[matchEvent.Player].Kind == FighterKind.Bert => "thunder",
+                    MoveId.NeutralSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Spends => "shield_slam",
+                    MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Guard is not null => "ledge",
                     MoveId.SideSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Recall is not null => "stab",
                     MoveId.DownSpecial when Moves.Of(state.Fighters[matchEvent.Player]).Counter is { } spell
                         && state.Fighters[matchEvent.Player].RepackTicks <= spell.At => "cast",
@@ -62,6 +65,9 @@ internal static class MatchSounds
             case MatchEventKind.Ledge:
                 Sounds.Play("ledge", volume);
                 break;
+            case MatchEventKind.Land when state.Fighters[matchEvent.Player] is { Kind: FighterKind.Bert, Move: MoveId.UpSpecial }:
+                Sounds.Play("leap_slam", volume);
+                break;
             case MatchEventKind.Land when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null:
                 Sounds.Play("heavy_hit", volume - 3, 0.7f);
                 break;
@@ -70,6 +76,8 @@ internal static class MatchSounds
                 break;
             case MatchEventKind.Block:
                 Sounds.Play("block", volume);
+                if (Combat.IsGuarding(state.Fighters[matchEvent.Player]))
+                    Sounds.Play("rage", volume);
                 break;
             case MatchEventKind.Break:
                 Sounds.Play("shield_break", volume / 2);

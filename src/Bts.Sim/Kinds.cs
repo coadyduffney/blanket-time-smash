@@ -9,6 +9,7 @@ public enum FighterKind : byte
     Moss,
     Drill,
     Gnome,
+    Bert,
 }
 
 /// <summary>
@@ -122,6 +123,21 @@ public static class Bodies
             HoldDistance = 30,
             DashSpeed = 9,
             RunSpeed = Fix.FromInt(8),
+        },
+        new()
+        {
+            Width = 46,
+            Height = 52,
+            CrouchHeight = 38,
+            Weight = 122,
+            HoldDistance = 38,
+            WalkSpeed = Fix.FromInt(3),
+            DashSpeed = 7,
+            RunSpeed = Fix.Ratio(11, 2),
+            Gravity = Fix.Ratio(17, 20),
+            FallSpeed = 14,
+            FastFallSpeed = 20,
+            AirSpeed = 5,
         },
     ];
 

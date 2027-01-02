@@ -58,12 +58,22 @@ internal sealed class FighterSprites
         return sprites;
     }
 
-    /// <summary>Where smoke rises from, or a pencil glows, in units from the feet with Y up. Null if there is no such spot.</summary>
+    /// <summary>Where smoke rises from, or a pencil or shield glows, in units from the feet with Y up. Null if there is no such spot.</summary>
     public Vector2? SpotOf(in BoxFighter fighter, int tick)
     {
         var (name, time) = FighterAnimation.Choose(fighter, tick);
         return _animations[name].At(time).Spot is { } spot
             ? new Vector2(spot.X * fighter.Facing, -spot.Y) / _pixelsPerUnit
+            : null;
+    }
+
+    /// <summary>From where to where lightning runs along a blade, in units from the feet with Y up. Null without a blade.</summary>
+    public (Vector2 From, Vector2 To)? LineOf(in BoxFighter fighter, int tick)
+    {
+        var (name, time) = FighterAnimation.Choose(fighter, tick);
+        return _animations[name].At(time).Line is { } line
+            ? (new Vector2(line.X * fighter.Facing, -line.Y) / _pixelsPerUnit,
+                new Vector2(line.TipX * fighter.Facing, -line.TipY) / _pixelsPerUnit)
             : null;
     }
 

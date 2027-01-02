@@ -73,7 +73,7 @@ public struct BoxFighter
     /// <summary>The current tick of the attack, counting from 1. Zero when not attacking.</summary>
     public int AttackTicks;
 
-    /// <summary>How long the attack has been charged, or how long the fighter has rested.</summary>
+    /// <summary>How long the attack has been charged, or how long the fighter has rested. 1 once a <see cref="Guard"/> worked.</summary>
     public int ChargeTicks;
 
     /// <summary>How long the current landing from an attack takes.</summary>
@@ -113,7 +113,7 @@ public struct BoxFighter
     /// <summary>Ticks during which a <see cref="Counter"/> still waits for a hit.</summary>
     public int CounterTicks;
 
-    /// <summary>How much stronger a <see cref="Measure"/> makes the next smash, in percent.</summary>
+    /// <summary>How much stronger a <see cref="Measure"/> or a <see cref="Guard"/> makes the next attack that uses it, in percent.</summary>
     public int Bonus;
 
     /// <summary>Ticks during which nothing can hit this fighter, after coming back.</summary>

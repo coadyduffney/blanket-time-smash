@@ -92,7 +92,15 @@ public sealed record Puddle(int Life, int Width, int Every, int Damage, int Hop,
 /// A run that cannot be stopped. On the ground, the move waits at the tick From until it hits someone, and then goes
 /// on at the tick Stop. Past an edge or in the air it just goes on.
 /// </summary>
-public sealed record Charge(int From, int Stop);
+/// <param name="Ends">The move does not wait, so the run ends by itself. A hit still takes it to the tick Stop.</param>
+public sealed record Charge(int From, int Stop, bool Ends);
+
+/// <summary>
+/// Ticks of a move during which hits and thrown things do nothing to the fighter. The first one takes the move to the
+/// tick Done, protects them until it is over, and makes their next attack stronger, like a <see cref="Measure"/>.
+/// Grabs and puddles get past it.
+/// </summary>
+public sealed record Guard(int From, int To, int Done, int Bonus);
 
 /// <summary>The move waits at the tick From while the button is held, and heals 1% every so many ticks.</summary>
 public sealed record Rest(int From, int Every);
@@ -140,6 +148,7 @@ public sealed record Vine(int From, int To, int Reach, int Up, int Speed, int Pu
 /// A drop that lasts as long as it has to. The move waits at the tick From, falling, and goes on at the tick Land
 /// once there is ground.
 /// </summary>
+/// <param name="Speed">How fast, or 0 to fall as usual. Then the fighter can drift, and take hold of the ledge.</param>
 /// <param name="Air">The tick at which the move starts if the fighter is in the air already.</param>
 public sealed record Slam(int From, int Speed, int Land, int Air);
 
@@ -165,6 +174,10 @@ public sealed record Move(
     public Measure? Measure { get; init; }
     public Recall? Recall { get; init; }
     public Counter? Counter { get; init; }
+    public Guard? Guard { get; init; }
+
+    /// <summary>Whether this special uses up what makes the next attack stronger, in place of the fighter's smashes.</summary>
+    public bool Spends { get; init; }
 
     /// <summary>Whoever is in the air at the end can do nothing but drift until they land.</summary>
     public bool IsHelpless { get; init; }
@@ -182,10 +195,15 @@ public static class Moves
     private static readonly Move[][] All =
     [
         Base, Load("meatball-moves.json", Base), Load("anne-moves.json", Base), Load("moss-moves.json", Base),
-        Load("drill-moves.json", Base), Load("gnome-moves.json", Base),
+        Load("drill-moves.json", Base), Load("gnome-moves.json", Base), Load("bert-moves.json", Base),
     ];
 
     public static Move Get(MoveId id, FighterKind kind = FighterKind.John) => All[(int)kind][(int)id];
+
+    /// <summary>Whether a special of theirs <see cref="Move.Spends"/>, so that their smashes do not.</summary>
+    internal static bool HasSpender(FighterKind kind) => Spenders[(int)kind];
+
+    private static readonly bool[] Spenders = [.. All.Select(moves => moves.Any(move => move.Spends))];
 
     /// <summary>The move that a fighter is in the middle of.</summary>
     public static Move Of(in BoxFighter fighter) => Get(fighter.Move, fighter.Kind);
@@ -296,7 +314,7 @@ public static class Moves
     /// <summary>A special is made of any of the pieces that a <see cref="Move"/> can have, apart from grabs.</summary>
     private static Move ReadSpecial(JsonElement data, string place)
     {
-        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine", "measure", "recall", "counter", "again"]);
+        CheckNames(data, place, ["ticks"], ["landing", "helpless", "hits", "rush", "shot", "slam", "charge", "rest", "smack", "vine", "measure", "recall", "counter", "guard", "spends", "again"]);
         int ticks = Number(data, place, "ticks", 1, MaxLength);
         int landing = data.TryGetProperty("landing", out _) ? Number(data, place, "landing", 1, MaxLength) : 0;
         HitArea[] hits = data.TryGetProperty("hits", out _) ? ReadList(data, place, "hits", ticks, ReadHit) : [];
@@ -311,8 +329,11 @@ public static class Moves
         Counter? counter = data.TryGetProperty("counter", out JsonElement counterData)
             ? ReadCounter(counterData, $"{place}: counter", ticks)
             : null;
-        if (hits.Length == 0 && shot is null && rest is null && measure is null && counter is null)
-            throw new FormatException($"{place}: it needs hits, a shot, a rest, a measure or a counter.");
+        Guard? guard = data.TryGetProperty("guard", out JsonElement guardData)
+            ? ReadGuard(guardData, $"{place}: guard", ticks)
+            : null;
+        if (hits.Length == 0 && shot is null && rest is null && measure is null && counter is null && guard is null)
+            throw new FormatException($"{place}: it needs hits, a shot, a rest, a measure, a counter or a guard.");
         return new Move(ticks, 0, landing, null, hits, null, null, null)
         {
             Rushes = rushes,
@@ -320,6 +341,8 @@ public static class Moves
             Shot = shot,
             Measure = measure,
             Counter = counter,
+            Guard = guard,
+            Spends = data.TryGetProperty("spends", out _) && Number(data, place, "spends", 0, 1) == 1,
             Recall = data.TryGetProperty("recall", out JsonElement recallData)
                 ? ReadRecall(recallData, $"{place}: recall", ticks)
                 : null,
@@ -372,6 +395,14 @@ public static class Moves
             Number(data, place, "knockback", 0, 50), Number(data, place, "growth", 0, 50));
     }
 
+    private static Guard ReadGuard(JsonElement data, string place, int ticks)
+    {
+        CheckNames(data, place, ["from", "to", "done", "bonus"], []);
+        int from = Number(data, place, "from", 1, ticks);
+        int to = Number(data, place, "to", from, ticks);
+        return new Guard(from, to, Number(data, place, "done", to, ticks), Number(data, place, "bonus", 1, 100));
+    }
+
     private static Rush ReadRush(JsonElement data, string place, int ticks)
     {
         CheckNames(data, place, ["from", "to", "x", "y"], []);
@@ -386,15 +417,16 @@ public static class Moves
         CheckNames(data, place, ["from", "speed", "land", "air"], []);
         int from = Number(data, place, "from", 1, ticks - 1);
         return new Slam(
-            from, Number(data, place, "speed", 1, 50), Number(data, place, "land", from + 1, ticks),
+            from, Number(data, place, "speed", 0, 50), Number(data, place, "land", from + 1, ticks),
             Number(data, place, "air", 1, from));
     }
 
     private static Charge ReadCharge(JsonElement data, string place, int ticks)
     {
-        CheckNames(data, place, ["from", "stop"], []);
+        CheckNames(data, place, ["from", "stop"], ["ends"]);
         int from = Number(data, place, "from", 1, ticks - 1);
-        return new Charge(from, Number(data, place, "stop", from + 1, ticks));
+        bool ends = data.TryGetProperty("ends", out _) && Number(data, place, "ends", 0, 1) == 1;
+        return new Charge(from, Number(data, place, "stop", from + 1, ticks), ends);
     }
 
     private static Rest ReadRest(JsonElement data, string place, int ticks)

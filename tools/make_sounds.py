@@ -312,6 +312,49 @@ def vengeance(rng, v):
     return finish(out, 1.9, 0.6)
 
 
+def thunder(rng, v):
+    """A stomp at the tick at which Thunder Clap hits, with lightning on top and a long rumble."""
+    out = silence(1.1)
+    add_noise(out, rng, 300, 2000, 0.4, swell(0.25))
+    add_sweep(out, 170, 38, 0.2, 1.8, 0.05, at=0.25)
+    add_noise(out, rng, 1200, 11000, 3.0, fade(0.03), at=0.25)
+    for at in (0.29, 0.34, 0.37, 0.45):
+        add_noise(out, rng, 1800, 9000, 1.5, fade(0.014), at=at)
+    add_noise(out, rng, 50, 420, 2.4, fade(0.28), at=0.26)
+    return finish(out, 2.2, 0.6)
+
+
+def leap_slam(rng, v):
+    """A heavy landing at once, and then broken ground that falls back down."""
+    out = silence(0.9)
+    add_sweep(out, 150, 34, 0.18, 2.0, 0.05)
+    add_noise(out, rng, 200, 3000, 2.2, fade(0.05))
+    add_noise(out, rng, 50, 380, 2.0, fade(0.2))
+    for at in (0.09, 0.16, 0.2, 0.28, 0.37):
+        add_noise(out, rng, 500, 3500, 0.8, fade(0.018), at=at)
+    return finish(out, 2.2, 0.6)
+
+
+def shield_slam(rng, v):
+    """A swing, and then the ring of a heavy metal plate."""
+    out = silence(0.8)
+    add_noise(out, rng, 400, 2000, 0.6, swell(0.18), 900, 4000)
+    add_sweep(out, 260, 80, 0.07, 1.5, 0.03, at=0.18)
+    add_noise(out, rng, 1000, 7000, 1.6, fade(0.02), at=0.18)
+    for pitch, decay, level in ((410, 0.2, 0.7), (673, 0.16, 0.5), (1130, 0.11, 0.35), (1790, 0.07, 0.25)):
+        add_sweep(out, pitch * 1.02, pitch, decay, level, 0.02, at=0.18)
+    return finish(out, 1.9, 0.5)
+
+
+def rage(rng, v):
+    """A low growl that rises."""
+    out = silence(0.6)
+    for pitch in (82, 110, 123):
+        add_sweep(out, pitch * 0.7, pitch * 1.5, 0.22, 0.8, 0.2, attack=0.05)
+    add_noise(out, rng, 200, 1100, 1.1, swell(0.5), 400, 2600)
+    return finish(out, 2.6, 0.42)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -346,7 +389,7 @@ SOUNDS = {
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
     land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
     nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1, count: 1, go: 1,
-    whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1,
+    whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1, thunder: 1, leap_slam: 1, shield_slam: 1, rage: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
 # downloaded pack. See docs/music-and-sound.md.

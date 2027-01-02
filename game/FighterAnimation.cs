@@ -5,8 +5,10 @@ namespace Bts.Game;
 
 /// <summary>One picture of a fighter: where it is in the sheet, and where its top left corner goes from the feet.</summary>
 /// <param name="Spot">Where smoke rises from, or a pencil glows, as seen from the feet. Most fighters have none.</param>
+/// <param name="Line">From where to where lightning runs along a blade, as seen from the feet.</param>
 internal readonly record struct SpriteFrame(
-    int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY, (int X, int Y)? Spot);
+    int Tick, int X, int Y, int Width, int Height, int OffsetX, int OffsetY, (int X, int Y)? Spot,
+    (int X, int Y, int TipX, int TipY)? Line = null);
 
 internal sealed record SpriteAnimation(int Length, bool Loops, SpriteFrame[] Frames)
 {
@@ -59,7 +61,8 @@ internal static class FighterAnimation
                     var values = frame.EnumerateArray().Select(value => value.GetInt32()).ToArray();
                     return new SpriteFrame(
                         values[0], values[1], values[2], values[3], values[4], values[5], values[6],
-                        values.Length > 7 ? (values[7], values[8]) : null);
+                        values.Length > 7 ? (values[7], values[8]) : null,
+                        values.Length > 9 ? (values[9], values[10], values[11], values[12]) : null);
                 }).ToArray()));
     }
 
