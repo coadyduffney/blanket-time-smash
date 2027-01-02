@@ -15,7 +15,7 @@ internal sealed partial class LobbyScreen : Control
     private const float TileSize = 108;
     private const float TileStep = 128;
     private const float SwatchStep = 52;
-    private const int SwatchColumns = 4;
+    private const int SwatchColumns = 6;
     private const int CopiedTicks = 90;
 
     private static readonly Vector2 TilesCorner = new(48, 552);

@@ -63,7 +63,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | Running, jumping, ledges, dodging | `src/Bts.Sim/Movement.cs`, `src/Bts.Sim/MovementRules.cs` |
 | Tumbling, teching, lying down, getting up | `src/Bts.Sim/Knockdown.cs` |
 | Stages | `src/Bts.Sim/Stage.cs` for platforms and boundaries, `game/StagePictures.cs` for how they look |
-| Lives, time and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
+| Lives, time, the countdown at the start and who wins | `src/Bts.Sim/MatchRules.cs`, `src/Bts.Sim/Standings.cs` |
 | Keys and buttons | `game/LocalInput.cs`, `game/project.godot` |
 | Keyboard or controller, and what its buttons are called | `game/InputDevices.cs`, `game/PadNames.cs`, `game/ControlHints.cs` |
 | Switching between screens | `game/Main.cs` |
@@ -71,7 +71,7 @@ All of this works only if every PC calculates exactly the same. In `src/Bts.Sim`
 | The match on screen | `game/MatchScreen.cs`, `game/BoxArena.cs` |
 | Names over the fighters | `game/BoxArena.cs`, `game/NameRows.cs` |
 | How far the camera looks, and the bubbles for fighters beyond that | `game/ArenaCamera.cs`, `game/ViewLimits.cs`, `game/FighterBubbles.cs`, `game/BubbleLayout.cs` |
-| Which sound plays when | `game/MatchSounds.cs` |
+| Which sound plays when | `game/MatchSounds.cs`, and `AnnounceStart` in `game/MatchScreen.cs` for the countdown at the start |
 | Bots | `game/BotInput.cs`, and `game/PerfectBot.cs` for 20XX |
 | The lobby | `src/Bts.Lobby/LobbyRoom.cs`, `game/LobbyScreen.cs` |
 | Typing a join code | `game/MenuScreen.cs`, and `game/CodePad.cs` with a controller |

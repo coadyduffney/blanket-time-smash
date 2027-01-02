@@ -28,7 +28,7 @@ CONTROLS
   Shield, dodge     L or Shift         Triggers or left bumper
   Grab              H                  Right bumper
   Move sets         F1                 Menu
-  Leave             Esc                Menu, then Leave
+  Pause, or leave   Esc                Menu, then Leave
   Connection info   F3                 View
   Back, in menus    Esc                B
 

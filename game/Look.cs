@@ -13,6 +13,7 @@ internal static class Look
     [
         new("e8352e"), new("2f7de1"), new("f2c230"), new("3daa5c"),
         new("9b5de0"), new("f08bc0"), new("27b7b7"), new("e9e4d4"),
+        new("f58a1f"), new("b6e03a"), new("7fd0f5"), new("8b8f98"),
     ];
 
     /// <summary>What a player wears who chose this colour.</summary>

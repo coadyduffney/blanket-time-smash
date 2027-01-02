@@ -129,7 +129,7 @@ public sealed partial class Music : Node
     {
         if (state.HasEnded)
             return false;
-        if (state.Rules.Ticks > 0 && state.Rules.Ticks - state.Tick <= TenseSeconds * 60)
+        if (state.Rules.Ticks > 0 && state.Rules.Ticks + state.Rules.Countdown - state.Tick <= TenseSeconds * 60)
             return true;
         if (state.Rules.Lives == 0)
             return false;

@@ -32,6 +32,11 @@ public sealed partial class MatchScreen : Control
     private readonly DebugOverlay _overlay = new() { Visible = false };
     private readonly WaitingNotice _waitingNotice = new();
     private readonly HowToPlayScreen _howToPlay;
+    private readonly PauseMenu _pause;
+
+    /// <summary>The last step of the countdown that was announced, counted in seconds from the start.</summary>
+    private int _announcedStep = -1;
+    private InkBanner? _countBanner;
 
     /// <summary>Updates that could not run a tick: all so far, and those since the last one that could.</summary>
     private int _waitingTicks;
@@ -84,6 +89,10 @@ public sealed partial class MatchScreen : Control
         _howToPlay.Closed += CloseHowToPlay;
         _howToPlay.LeaveChosen += Leave;
         AddChild(_howToPlay);
+        _pause = new PauseMenu(leaveText) { Visible = false };
+        _pause.Resumed += ClosePause;
+        _pause.LeaveChosen += Leave;
+        AddChild(_pause);
     }
 
     /// <summary>The player wants to leave the match.</summary>
@@ -140,7 +149,7 @@ public sealed partial class MatchScreen : Control
     {
         if (Session.Current.HasEnded)
             return InputFrame.Neutral;
-        if (_howToPlay.Visible)
+        if (_howToPlay.Visible || _pause.Visible)
             return _autopilot is not null ? _autopilot(Session.Current) : InputFrame.Neutral;
 
         var input = _input.Read();
@@ -176,11 +185,14 @@ public sealed partial class MatchScreen : Control
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
-            // How to play takes this key first while it is open. A controller leaves from there too, because one
-            // press of a button that is so easy to hit must not end an online match.
-            GetViewport().SetInputAsHandled(); // Or the same press would also leave the screen that opens next.
+            // How to play and the pause menu take this key first while they are open. A controller leaves from
+            // How to play, because one press of a button that is so easy to hit must not end an online match.
+            GetViewport().SetInputAsHandled();
             Sounds.Play("menu_choose");
-            Leave();
+            if (_results is null && !_showsEnd)
+                _pause.Open();
+            else
+                Leave(); // Nothing is left to interrupt.
         }
     }
 
@@ -190,6 +202,13 @@ public sealed partial class MatchScreen : Control
         _howToPlay.OpenOn(_seats[_localPlayer].Character, _seats[_localPlayer].Color, showMoves: true);
     }
 
+    private void ClosePause()
+    {
+        _pause.Visible = false;
+        _input.IgnoreHeld();
+        GetViewport().GuiReleaseFocus();
+    }
+
     private void CloseHowToPlay()
     {
         _howToPlay.Visible = false;
@@ -197,8 +216,33 @@ public sealed partial class MatchScreen : Control
         GetViewport().GuiReleaseFocus();
     }
 
+    /// <summary>Shows "3", "2", "1" and "Fight!" as the countdown reaches each, each of them once.</summary>
+    private void AnnounceStart(MatchState state)
+    {
+        const int TicksPerSecond = 60;
+        const int FightSeconds = 1; // How long "Fight!" stays, and how late it may still be announced.
+        if (state.Rules.Countdown == 0 || state.Tick >= state.Rules.Countdown + FightSeconds * TicksPerSecond)
+            return;
+
+        // A rollback re-plays ticks, but a step that was announced stays announced.
+        var step = state.Tick / TicksPerSecond;
+        if (step <= _announcedStep)
+            return;
+        _announcedStep = step;
+
+        var fightStep = state.Rules.Countdown / TicksPerSecond;
+        var isFight = step >= fightStep;
+        var number = fightStep - step;
+        Sounds.Play(isFight ? "go" : "count");
+        if (IsInstanceValid(_countBanner))
+            _countBanner!.QueueFree();
+        _countBanner = new InkBanner(isFight ? "Fight!" : number.ToString(), isFight ? FightSeconds : 0);
+        AddChild(_countBanner);
+    }
+
     private void ShowMatch()
     {
+        AnnounceStart(Session.Current);
         var events = _events.Read(Session.Current);
         foreach (var matchEvent in events)
             MatchSounds.Play(matchEvent, Session.Current, _localPlayer);
@@ -264,6 +308,7 @@ public sealed partial class MatchScreen : Control
         _showsEnd = true;
         _hints.Hide();
         CloseHowToPlay();
+        ClosePause();
         if (Session.DesyncReport is { } report)
             GD.PushError(report);
 

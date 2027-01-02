@@ -15,6 +15,22 @@ public static class Simulation
             return;
         }
 
+        if (state.IsCountingDown)
+        {
+            // Nobody acts before the fight, but someone who leaves still leaves.
+            for (int i = 0; i < state.PlayerCount; i++)
+            {
+                ref BoxFighter fighter = ref state.Fighters[i];
+                if (fighter.Active && (inputs[i].Buttons & Buttons.Gone) != 0)
+                {
+                    fighter.Active = false;
+                    fighter.OutTick = state.Tick;
+                }
+            }
+            state.Tick++;
+            return;
+        }
+
         for (int i = 0; i < state.PlayerCount; i++)
         {
             ref BoxFighter fighter = ref state.Fighters[i];
@@ -54,7 +70,7 @@ public static class Simulation
     /// <summary>Whether time is up, or at most one of several players is left.</summary>
     private static bool IsDecided(MatchState state)
     {
-        if (state.Rules.Ticks > 0 && state.Tick + 1 >= state.Rules.Ticks) return true;
+        if (state.Rules.Ticks > 0 && state.Tick + 1 - state.Rules.Countdown >= state.Rules.Ticks) return true;
         if (state.Rules.Lives == 0 || state.PlayerCount == 1) return false;
 
         int left = 0;
