@@ -20,6 +20,7 @@ internal sealed class ArenaCamera
     /// <summary>The part of the way covered per tick. Moving out is faster, so nobody leaves the view.</summary>
     private const float MoveIn = 0.05f;
     private const float MoveOut = 0.16f;
+    private const float LimitGlide = 0.1f;
 
     private const float MaxShake = 22;
     private const float ShakeFade = 0.84f;
@@ -35,6 +36,9 @@ internal sealed class ArenaCamera
 
     /// <summary>Pixels per unit.</summary>
     public float Zoom { get; private set; }
+
+    /// <summary>How far it looks at the moment. There is more room at the top while someone comes back.</summary>
+    public ViewLimits Limits { get; private set; }
 
     /// <summary>In the rules Y points up, but on screen it points down.</summary>
     public Vector2 ToScreen(Vector2 units) => ToSteadyScreen(units) + _offset;
@@ -54,7 +58,15 @@ internal sealed class ArenaCamera
     /// <summary>Moves on by one tick.</summary>
     public void Follow(MatchState state)
     {
-        var view = Wanted(state);
+        var returns = false;
+        for (var player = 0; player < state.PlayerCount; player++)
+            returns |= state.Fighters[player] is { Active: true, Motion: Motion.Return };
+        var limits = ViewLimits.Of(state.Stage, returns);
+        if (_hasStarted)
+            limits = limits with { Top = Mathf.Lerp(Limits.Top, limits.Top, LimitGlide) }; // Otherwise the view would jump.
+        Limits = limits;
+
+        var view = Wanted(state, limits);
         var zoom = Mathf.Clamp(Math.Min(Screen.X / view.Size.X, Screen.Y / view.Size.Y), MinZoom, MaxZoom);
         var centre = view.GetCenter();
         if (_hasStarted)
@@ -66,7 +78,7 @@ internal sealed class ArenaCamera
 
         Zoom = zoom;
         var half = Screen / 2 / zoom;
-        var (x, y) = ViewLimits.Of(state.Stage).Hold(centre.X, centre.Y, half.X, half.Y);
+        var (x, y) = limits.Hold(centre.X, centre.Y, half.X, half.Y);
         _centre = new Vector2(x, y);
         _hasStarted = true;
 
@@ -77,7 +89,7 @@ internal sealed class ArenaCamera
     }
 
     /// <summary>The area to show, in units. Its position is the bottom left corner.</summary>
-    private static Rect2 Wanted(MatchState state)
+    private static Rect2 Wanted(MatchState state, ViewLimits limits)
     {
         Rect2? around = null;
         for (var player = 0; player < state.PlayerCount; player++)
@@ -94,7 +106,6 @@ internal sealed class ArenaCamera
         }
 
         // Some of the floor is always in it, so something is left of it within the limits.
-        var limits = ViewLimits.Of(state.Stage);
         return (around ?? new Rect2()).GrowIndividual(SideMargin, BottomMargin, SideMargin, TopMargin)
             .Intersection(new Rect2(-limits.Side, limits.Bottom, 2 * limits.Side, limits.Top - limits.Bottom));
     }

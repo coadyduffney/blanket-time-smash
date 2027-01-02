@@ -44,7 +44,6 @@ internal sealed partial class FighterBubbles : Node2D
         }
 
         BubbleLayout.Place(middles, localPlayer, places);
-        var limits = ViewLimits.Of(state.Stage);
         for (var player = 0; player < state.PlayerCount; player++)
         {
             var bubble = _bubbles[player];
@@ -60,7 +59,7 @@ internal sealed partial class FighterBubbles : Node2D
             bubble.Position = bubble.Visible ? bubble.Position.Lerp(place, Glide) : place;
             bubble.Visible = true;
             bubble.Show(
-                BubbleLayout.RadiusAt(limits.HowFarOut(at.X, at.Y, state.Stage)),
+                BubbleLayout.RadiusAt(camera.Limits.HowFarOut(at.X, at.Y, state.Stage)),
                 (new Vector2(middle.X, middle.Y) - bubble.Position).Normalized(),
                 Look.ColorOf(seats[player].Color), Bodies.Get(fighter.Kind).Height);
         }
