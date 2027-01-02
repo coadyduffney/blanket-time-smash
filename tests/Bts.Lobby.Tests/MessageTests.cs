@@ -54,7 +54,7 @@ public class MessageTests
         Assert.False(StartMessage.TryRead(
             new StartMessage(1, 2, Rules, StageId.Bog, [Seats(1)[0], new MatchSeat(9, (FighterKind)200, 1)]).Write(), out _));
         Assert.False(StartMessage.TryRead(
-            new StartMessage(1, 2, Rules, StageId.Bog, [Seats(1)[0], new MatchSeat(9, FighterKind.John, 8)]).Write(), out _));
+            new StartMessage(1, 2, Rules, StageId.Bog, [Seats(1)[0], new MatchSeat(9, FighterKind.John, 12)]).Write(), out _));
         Assert.False(StartMessage.TryRead(new StartMessage(1, 2, Rules, (StageId)200, Seats(2)).Write(), out _));
         Assert.False(StateMessage.TryRead(new StateMessage(Rules, (StageId)200, []).Write(), out _));
     }
