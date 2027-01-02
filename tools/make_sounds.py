@@ -1,4 +1,4 @@
-"""Makes the placeholder sounds in game/sounds. Needs only Python: python tools/make_sounds.py
+"""Makes the sounds in game/sounds. Needs only Python: python tools/make_sounds.py
 
 Each sound is layered from sweeps and noise. To replace one with a recording, put a WAV of the same name in
 game/sounds and take its line out of SOUNDS below, or the next run overwrites it.
@@ -56,6 +56,73 @@ def finish(out, drive, peak):
     top = max(abs(v) for v in out)
     tail = int(0.01 * RATE)
     return [v / top * peak * min(1, (len(out) - 1 - i) / tail) for i, v in enumerate(out)]
+
+
+def add_note(out, hz, at, decay, level):
+    """A bright, plucked note: a few overtones, of which the high ones fade first."""
+    for overtone in range(1, 6):
+        add_sweep(out, hz * overtone, hz * overtone, decay / overtone ** 0.7, level / overtone ** 1.3, at=at, attack=0.004)
+
+
+def hit(rng, v):
+    """A punch: a crack at once, and a short thump under it."""
+    out = silence(0.28)
+    add_noise(out, rng, 900, 7500, 2.6, fade(0.012))
+    add_noise(out, rng, 250, 1800, 1.8, fade(0.035))
+    add_sweep(out, 330 + 40 * v, 75, 0.07, 1.3, 0.022)
+    return finish(out, 2.6, 0.75)
+
+
+def heavy_hit(rng, v):
+    """The same, but deeper and longer, with some of it still rumbling after."""
+    out = silence(0.6)
+    add_noise(out, rng, 700, 9000, 3.0, fade(0.016))
+    add_noise(out, rng, 120, 1300, 2.4, fade(0.09), 70, 400)
+    add_sweep(out, 420, 42, 0.17, 1.8, 0.03)
+    add_sweep(out, 150, 55, 0.1, 0.8, 0.02, at=0.018)
+    return finish(out, 3.4, 0.9)
+
+
+def menu_move(rng, v):
+    """A soft tick, because it is heard a lot."""
+    out = silence(0.07)
+    add_sweep(out, 1150, 780, 0.014, 1.0, 0.01)
+    add_noise(out, rng, 2500, 8000, 0.25, fade(0.004))
+    return finish(out, 1.1, 0.3)
+
+
+def menu_choose(rng, v):
+    """Two quick notes upwards."""
+    out = silence(0.34)
+    add_note(out, 659.3, 0, 0.06, 0.8)
+    add_note(out, 987.8, 0.06, 0.1, 1.0)
+    add_noise(out, rng, 2500, 8000, 0.3, fade(0.005))
+    return finish(out, 1.3, 0.45)
+
+
+def match_won(rng, v):
+    """A fanfare: up the chord of C, and then all of it."""
+    out = silence(2.6)
+    for at, hz in ((0, 392.0), (0.13, 523.3), (0.26, 659.3), (0.39, 784.0), (0.65, 659.3)):
+        add_note(out, hz, at, 0.16, 0.8)
+        add_note(out, hz / 2, at, 0.16, 0.4)
+    for hz in (130.8, 261.6, 523.3, 659.3, 784.0, 1046.5):
+        add_note(out, hz, 0.8, 0.75, 0.6)
+    for i in range(6):
+        add_note(out, (1046.5, 1318.5, 1568.0)[i % 3] * (1 + i // 3), 0.95 + 0.07 * i, 0.2, 0.15)
+    return finish(out, 1.5, 0.6)
+
+
+def match_lost(rng, v):
+    """Down step by step, slower each time, to a low chord in minor."""
+    out = silence(2.9)
+    for at, hz in ((0, 392.0), (0.25, 349.2), (0.52, 311.1), (0.83, 293.7)):
+        add_note(out, hz, at, 0.22, 0.8)
+        add_note(out, hz / 2, at, 0.25, 0.5)
+    for hz in (65.4, 130.8, 196.0, 261.6, 311.1):
+        add_note(out, hz, 1.22, 0.8, 0.6)
+    add_noise(out, rng, 50, 160, 1.2, lambda t: math.exp(-max(0, t - 1.22) / 0.4) if t > 1.22 else 0)
+    return finish(out, 1.5, 0.6)
 
 
 def swing(rng, v):
@@ -386,13 +453,12 @@ def go(rng, v):
 
 
 SOUNDS = {
+    hit: 1, heavy_hit: 1, menu_move: 1, menu_choose: 1, match_won: 1, match_lost: 1,
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
     land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
     nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1, count: 1, go: 1,
     whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1, thunder: 1, leap_slam: 1, shield_slam: 1, rage: 1,
 }
-# hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
-# downloaded pack. See docs/music-and-sound.md.
 
 
 def main():

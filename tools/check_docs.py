@@ -14,7 +14,6 @@ NOTES = {"inbox.md"}
 
 # A name in backticks counts as a file of ours if it starts with one of these folders.
 FOLDERS = ("src/", "game/", "tests/", "tools/", "docs/", "packaging/", "lib/", "art/")
-NOT_IN_GIT = ("game/music",)
 
 
 def main():
@@ -29,7 +28,7 @@ def main():
             if target and not target.startswith("http") and not (doc.parent / target).exists():
                 problems.append(f"{name}: the link to {target} leads nowhere")
         for path in re.findall(r"`([^`\n]+)`", text):
-            if path.startswith(FOLDERS) and "<" not in path and not path.startswith(NOT_IN_GIT):
+            if path.startswith(FOLDERS) and "<" not in path:
                 if not any(ROOT.glob(path.rstrip("/"))):
                     problems.append(f"{name}: there is no {path}")
 

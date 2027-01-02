@@ -33,17 +33,15 @@ Development happens on Windows. The finished game also runs on Linux, and the pr
 git clone https://github.com/coadyduffney/blanket-time-smash.git
 cd blanket-time-smash
 dotnet build BlanketTimeSmash.sln
-python tools/make_music.py
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --import
 Godot_v4.7.2-stable_mono_win64.exe --path game
 ```
 
-- `make_music.py` generates the music, which is not in git. It takes about 5 minutes and is only needed once, or when that script changes. Without it the game has no music. See [Music and sound](music-and-sound.md).
 - `--import` prepares pictures and sounds. Repeat it after adding or changing any.
 - After changing C# code, run `dotnet build` again before starting the game.
 - From then on, `.\play.ps1` builds, imports what changed and starts the game in one go. If PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File play.ps1`.
 
-Six sounds are not in git either, because of their licence. Without them the game runs, but hits, menus and match results are silent. [Music and sound](music-and-sound.md#the-sounds-that-are-not-in-git) says how to get them.
+All music and sounds are in git, so there is nothing else to download or generate. [Music and sound](music-and-sound.md) says how to change them.
 
 ## Test
 
@@ -84,9 +82,8 @@ In a match, F3 (View on a controller) shows ping, rollbacks, whether the checksu
 | Command | Does |
 |---|---|
 | `.\play.ps1` | Builds the game, imports what changed and starts it. Options such as `--local` go to the game. |
-| `python tools/make_music.py [track ...]` | Writes the music to `game/music`. Not in git. |
+| `python tools/make_music.py [track ...]` | Writes the music to `game/music`. Only needed after changing it. |
 | `python tools/make_sounds.py` | Writes the generated sounds to `game/sounds`. |
-| `python tools/import_pack_sounds.py` | Copies the pack's sounds to `game/sounds`. |
 | `python tools/render_sprites.py <fighter>` | Renders a fighter from `art/fighters` to `game/fighters`. |
 | `python tools/render_stages.py [stage ...]` | Renders the drawings in `art/stages` to `game/stages`. |
 | `python tools/check_docs.py` | Checks links, file names and version numbers in the docs. |

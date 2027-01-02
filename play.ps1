@@ -34,10 +34,6 @@ if ($changed) {
     Set-Content $marker ''
 }
 
-if (-not (Test-Path (Join-Path $game 'music\*.wav'))) {
-    Write-Host 'There is no music yet. To make it (about 5 minutes): python tools\make_music.py' -ForegroundColor Yellow
-}
-
 Write-Host 'Starting the game...'
 & $godot --path $game -- @args
 exit $LASTEXITCODE
