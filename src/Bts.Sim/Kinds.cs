@@ -10,6 +10,7 @@ public enum FighterKind : byte
     Drill,
     Gnome,
     Bert,
+    Lollzy,
 }
 
 /// <summary>
@@ -138,6 +139,15 @@ public static class Bodies
             FallSpeed = 14,
             FastFallSpeed = 20,
             AirSpeed = 5,
+        },
+        new()
+        {
+            Width = 38,
+            Height = 62,
+            CrouchHeight = 40,
+            Weight = 98,
+            HoldDistance = 34,
+            RunSpeed = Fix.FromInt(7),
         },
     ];
 

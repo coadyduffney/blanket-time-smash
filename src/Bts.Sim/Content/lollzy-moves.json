@@ -1,0 +1,59 @@
+{
+  "forwardSmash": {
+    "ticks": 54, "chargeAt": 10,
+    "hits": [
+      { "from": 19, "to": 21, "x": 6, "y": 16, "width": 58, "height": 30, "damage": 13, "angle": 40, "knockback": 8, "growth": 10 },
+      { "from": 19, "to": 21, "x": 64, "y": 14, "width": 36, "height": 34, "damage": 18, "angle": 36, "knockback": 9, "growth": 14 }
+    ]
+  },
+  "upSmash": {
+    "ticks": 44, "chargeAt": 7,
+    "hits": [{ "from": 13, "to": 16, "x": -27, "y": 48, "width": 58, "height": 48, "damage": 15, "angle": 87, "knockback": 10, "growth": 13 }]
+  },
+  "downSmash": {
+    "ticks": 50, "chargeAt": 7,
+    "hits": [
+      { "from": 14, "to": 18, "x": 0, "y": 0, "width": 62, "height": 26, "damage": 13, "angle": 30, "knockback": 9, "growth": 11 },
+      { "from": 14, "to": 18, "x": -62, "y": 0, "width": 62, "height": 26, "damage": 13, "angle": 150, "knockback": 9, "growth": 11 }
+    ]
+  },
+  "grab": {
+    "ticks": 44,
+    "grab": { "from": 12, "to": 15, "x": 10, "y": 14, "width": 60, "height": 32 }
+  },
+  "dashGrab": {
+    "ticks": 52, "push": { "from": 1, "to": 13, "speed": 7 },
+    "grab": { "from": 13, "to": 16, "x": 10, "y": 14, "width": 62, "height": 32 }
+  },
+  "neutralSpecial": {
+    "ticks": 28,
+    "shot": {
+      "at": 10, "x": 24, "y": 44, "speed": 11, "up": 2, "gravity": 45, "width": 14, "height": 10, "life": 60,
+      "damage": 3, "angle": 50, "knockback": 4, "growth": 2, "bounce": 5
+    }
+  },
+  "sideSpecial": {
+    "ticks": 42,
+    "shot": {
+      "at": 15, "x": 26, "y": 40, "speed": 9, "up": 5, "gravity": 45, "width": 26, "height": 16, "life": 150,
+      "damage": 6, "angle": 60, "knockback": 7, "growth": 3,
+      "puddle": { "life": 240, "width": 90, "every": 40, "damage": 3, "hop": 5 }
+    }
+  },
+  "upSpecial": {
+    "ticks": 40, "landing": 20, "helpless": 1,
+    "rush": [
+      { "from": 1, "to": 7, "x": 0, "y": 0 },
+      { "from": 8, "to": 19, "x": 4, "y": 16 },
+      { "from": 20, "to": 21, "x": 2, "y": 8 }
+    ],
+    "hits": [
+      { "from": 8, "to": 16, "x": -14, "y": 30, "width": 40, "height": 62, "damage": 4, "angle": 84, "knockback": 7, "growth": 1 },
+      { "from": 17, "to": 21, "x": -34, "y": 46, "width": 78, "height": 56, "damage": 10, "angle": 80, "knockback": 10, "growth": 7 }
+    ]
+  },
+  "downSpecial": {
+    "ticks": 50,
+    "boost": { "at": 26, "lasts": 300, "percent": 35, "crash": 120, "slow": 25, "cooldown": 600 }
+  }
+}

@@ -355,6 +355,62 @@ def rage(rng, v):
     return finish(out, 2.6, 0.42)
 
 
+def add_arcing(out, rng, at, seconds, level):
+    """Electricity: a harsh buzz at the pitch of the mains, broken up by crackles."""
+    first = int(at * RATE)
+    for i in range(min(int(seconds * RATE), len(out) - first)):
+        t = i / RATE
+        buzz = 1 if math.sin(2 * math.pi * 120 * t) > 0.55 else 0
+        out[first + i] += level * buzz * rng.uniform(-1, 1) * math.exp(-t / seconds * 2.5)
+    for _ in range(int(seconds * 40)):
+        add_noise(out, rng, 2200, 11000, level * 1.4, fade(0.006), at=at + rng.uniform(0, seconds * 0.8))
+
+
+def zap(rng, v):
+    """A live cable hits the ground."""
+    out = silence(0.45)
+    add_sweep(out, 1900 + 200 * v, 180, 0.05, 0.9, 0.02)
+    add_arcing(out, rng, 0, 0.38, 1.3)
+    return finish(out, 2.0, 0.45)
+
+
+def short(rng, v):
+    """Two wires touch at the tick at which the move hits."""
+    out = silence(0.75)
+    add_noise(out, rng, 400, 2000, 0.4, swell(0.22))
+    add_sweep(out, 300, 60, 0.1, 1.4, 0.04, at=0.22)
+    add_arcing(out, rng, 0.22, 0.45, 1.6)
+    return finish(out, 2.2, 0.55)
+
+
+def crack(rng, v):
+    """A heavy cable swings round, and cracks at the tick at which it hits."""
+    out = silence(0.75)
+    add_noise(out, rng, 250, 1200, 0.8, swell(0.3), 900, 5000)
+    add_noise(out, rng, 1500, 12000, 3.4, fade(0.014), at=0.3)
+    add_sweep(out, 1900 + 200 * v, 260, 0.03, 1.2, 0.012, at=0.3)
+    add_arcing(out, rng, 0.31, 0.25, 0.8)
+    return finish(out, 2.2, 0.55)
+
+
+def flick(rng, v):
+    """Something small and light leaves a thumb."""
+    out = silence(0.3)
+    add_noise(out, rng, 1500, 6000, 1.2, fade(0.01), at=0.14)
+    add_sweep(out, 700 + 90 * v, 1500, 0.03, 0.8, 0.02, at=0.15)
+    return finish(out, 1.4, 0.35)
+
+
+def sniff(rng, v):
+    """A bag rustles, and then one long sniff that ends at the tick at which the bump works, and a happy breath out."""
+    out = silence(1.05)
+    for _ in range(7):
+        add_noise(out, rng, 2500, 9000, 0.35, fade(0.012), at=rng.uniform(0.02, 0.2))
+    add_noise(out, rng, 1100, 3200, 2.6, lambda t: min(1, t / 0.14) ** 2 if t < 0.16 else 0, 1900, 6500, at=0.29)
+    add_noise(out, rng, 350, 1500, 0.9, swell(0.34), 300, 1000, at=0.62)
+    return finish(out, 1.6, 0.5)
+
+
 def shield_break(rng, v):
     out = silence(0.9)
     add_noise(out, rng, 1500, 11000, 2.4, fade(0.05))
@@ -390,6 +446,7 @@ SOUNDS = {
     land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
     nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1, count: 1, go: 1,
     whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1, thunder: 1, leap_slam: 1, shield_slam: 1, rage: 1,
+    zap: 2, short: 1, crack: 2, flick: 2, sniff: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
 # downloaded pack. See docs/music-and-sound.md.

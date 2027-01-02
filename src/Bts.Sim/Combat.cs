@@ -147,6 +147,11 @@ public static class Combat
             fighter.Damage = Math.Max(0, fighter.Damage - smack.Heal);
             fighter.RepackTicks = smack.Cooldown;
         }
+        if (move.Boost is { } boost && fighter.AttackTicks == boost.At && fighter.RepackTicks == 0)
+        {
+            fighter.BoostTicks = boost.Lasts + boost.Crash;
+            fighter.RepackTicks = boost.Cooldown;
+        }
         if (move.Counter is { } counter && fighter.AttackTicks == counter.At && fighter.RepackTicks == 0)
         {
             fighter.CounterTicks = counter.Lasts;
@@ -155,6 +160,13 @@ public static class Combat
         if (fighter.AttackTicks <= move.Ticks) return;
         Stop(ref fighter);
         if (move.IsHelpless && !fighter.Grounded) Movement.SetMotion(ref fighter, Motion.Helpless);
+    }
+
+    /// <summary>How fast the fighter walks, dashes and runs, in percent of their usual speed.</summary>
+    public static int SpeedOf(in BoxFighter fighter)
+    {
+        if (fighter.BoostTicks == 0 || Moves.BoostOf(fighter.Kind) is not { } boost) return 100;
+        return fighter.BoostTicks > boost.Crash ? 100 + boost.Percent : 100 - boost.Slow;
     }
 
     private static bool IsSmash(MoveId move) => move is MoveId.ForwardSmash or MoveId.UpSmash or MoveId.DownSmash;

@@ -145,6 +145,7 @@ public static class Movement
         if (fighter.SafeTicks > 0) fighter.SafeTicks--;
         if (fighter.RepackTicks > 0) fighter.RepackTicks--;
         if (fighter.CounterTicks > 0) fighter.CounterTicks--;
+        if (fighter.BoostTicks > 0) fighter.BoostTicks--;
         if (fighter.LedgeCooldown > 0) fighter.LedgeCooldown--;
         Combat.Advance(state.Stage, ref fighter);
         if (fighter.Motion is not (Motion.Shield or Motion.Broken))
@@ -735,7 +736,11 @@ public static class Movement
         FixVec2 old = fighter.Pos;
         FixVec2 way = fighter.Vel;
         if (fighter.Grounded && fighter.HitstunTicks == 0)
+        {
             way = way with { X = way.X * Fix.Ratio(100 - Shots.SlowFor(state, slot), 100) };
+            if (fighter.AttackTicks == 0 && fighter.Motion is (Motion.Walk or Motion.Dash or Motion.Run))
+                way = way with { X = way.X * Fix.Ratio(Combat.SpeedOf(fighter), 100) };
+        }
         fighter.Pos += way;
         if (fighter.Grounded)
         {

@@ -52,6 +52,7 @@ public sealed partial class BoxArena : Node2D
     private readonly FighterBubbles _bubbles;
     private readonly GnomeEffects _gnome;
     private readonly BertEffects _bert;
+    private readonly LollzyEffects _lollzy;
     private readonly Vector2[] _lastFeet = new Vector2[BoxRules.MaxPlayers];
 
     /// <summary>How far each name is moved up to keep clear of the others, in pixels. Null is someone without a name.</summary>
@@ -69,6 +70,7 @@ public sealed partial class BoxArena : Node2D
         _bubbles = new FighterBubbles(DrawFighter);
         _gnome = new GnomeEffects(_overlay, _camera);
         _bert = new BertEffects(_overlay, _camera);
+        _lollzy = new LollzyEffects(_overlay, _camera);
     }
 
     public override void _Ready()
@@ -125,7 +127,7 @@ public sealed partial class BoxArena : Node2D
 
         foreach (ref readonly var shot in state.Shots.AsSpan())
         {
-            if (shot.Spilled && Moves.Of(shot).Puddle!.Damage > 0 && state.Tick % 9 == 0)
+            if (shot.Spilled && shot.Kind == FighterKind.Anne && state.Tick % 9 == 0)
             {
                 // Steam rises from one place after another.
                 var across = (state.Tick / 9 * 5 % 8 / 7f - 0.5f) * Moves.Of(shot).Puddle!.Width * 0.8f;
@@ -182,7 +184,12 @@ public sealed partial class BoxArena : Node2D
                 foreach (ref readonly var shot in state.Shots.AsSpan(matchEvent.Player * Shots.PerPlayer, Shots.PerPlayer))
                 {
                     if (shot.Spilled)
-                        _effects.AddSplash(ToUnits(shot.Pos), Moves.Of(shot).Puddle!.Damage > 0 ? Coffee : Moss);
+                        _effects.AddSplash(ToUnits(shot.Pos), shot.Kind switch
+                        {
+                            FighterKind.Lollzy => LollzyEffects.Spark,
+                            FighterKind.Moss => Moss,
+                            _ => Coffee,
+                        });
                 }
 
                 break;
@@ -265,6 +272,9 @@ public sealed partial class BoxArena : Node2D
             _bert.DrawSword(_state.Fighters[player], FighterSprites.For(_seats[player].Character), _state.Tick);
             _bert.DrawThunder(_state.Fighters[player]);
             _bert.DrawLanding(_state.Fighters[player]);
+            _lollzy.DrawShort(_state.Fighters[player]);
+            _lollzy.DrawZap(_state.Fighters[player]);
+            _lollzy.DrawSpeed(_state.Fighters[player], _state.Tick);
             if (_state.Fighters[player].Active)
                 _gnome.DrawIce(_state.Fighters[player]);
         }
@@ -395,7 +405,7 @@ public sealed partial class BoxArena : Node2D
         foreach (var hit in move.Hits)
         {
             if (!IsOnGeyser(fighter) && !IsOnLadder(fighter) && move.Vine is null && move.Smack is null
-                && fighter is not { Kind: FighterKind.Gnome or FighterKind.Bert, Move: MoveId.DownSmash }
+                && fighter is not { Kind: FighterKind.Gnome or FighterKind.Bert or FighterKind.Lollzy, Move: MoveId.DownSmash }
                 && fighter is not { Kind: FighterKind.Bert, Move: MoveId.UpSpecial })
                 DrawSwoosh(fighter, hit);
             DrawHitArea(fighter, hit);
@@ -417,7 +427,9 @@ public sealed partial class BoxArena : Node2D
         {
             size = new Vector2(data.Puddle!.Width, Shots.PuddleHeight);
             at = ToUnits(shot.Pos) + new Vector2(0, size.Y / 2);
-            if (data.Puddle.Damage > 0)
+            if (shot.Kind == FighterKind.Lollzy)
+                _lollzy.DrawLyingCable(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
+            else if (data.Puddle.Damage > 0)
                 DrawPuddle(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
             else
                 DrawMoss(ToUnits(shot.Pos), size.X, shot.Ticks, data.Puddle.Life, color);
@@ -425,6 +437,14 @@ public sealed partial class BoxArena : Node2D
         else if (shot.Kind == FighterKind.Moss)
         {
             DrawClump(at, size, shot.Ticks * -0.1f * shot.Facing, color);
+        }
+        else if (shot is { Kind: FighterKind.Lollzy, Move: MoveId.SideSpecial })
+        {
+            _lollzy.DrawFlyingCable(at, size, shot.Ticks * -0.25f * shot.Facing, shot.Ticks, color);
+        }
+        else if (shot.Kind == FighterKind.Lollzy)
+        {
+            _lollzy.DrawPouch(at, size, shot.Ticks * -0.3f * shot.Facing);
         }
         else if (data.Puddle is not null)
         {
@@ -573,7 +593,7 @@ public sealed partial class BoxArena : Node2D
     }
 
     private static bool IsOnLadder(in BoxFighter fighter) =>
-        fighter is { Kind: FighterKind.Drill, Move: MoveId.UpSpecial, AttackTicks: > 0 };
+        fighter is { Kind: FighterKind.Drill or FighterKind.Lollzy, Move: MoveId.UpSpecial, AttackTicks: > 0 };
 
     /// <summary>The ladder under someone who rides it. Once they stop rising, its lower end follows them up.</summary>
     private void DrawLadder(in BoxFighter fighter)
@@ -611,10 +631,9 @@ public sealed partial class BoxArena : Node2D
     private void DrawTape(in BoxFighter fighter)
     {
         const int hold = 22; // Where the hand with the tape is.
-        const int longReach = 70;
         const int outTicks = 3;
         const int backTicks = 7;
-        if (!fighter.Active || Moves.Get(MoveId.Grab, fighter.Kind).Grab is not { } usual || usual.X + usual.Width < longReach)
+        if (!fighter.Active || fighter.Kind != FighterKind.Drill)
             return;
 
         var hand = ToUnits(fighter.Pos) + new Vector2(fighter.Facing * hold, 36);
@@ -925,6 +944,7 @@ public sealed partial class BoxArena : Node2D
         DrawRepacking(fighter, head);
         _gnome.DrawOver(_state, fighter, head);
         _bert.DrawOver(fighter, head);
+        _lollzy.DrawOver(fighter, head);
     }
 
     /// <summary>In a large match, moves names up that would cover each other. Your own stays where it is.</summary>

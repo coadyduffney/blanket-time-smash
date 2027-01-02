@@ -254,6 +254,7 @@ public class SimulationTests
             (ref BoxFighter f) => f.AirSpecials++,
             (ref BoxFighter f) => f.BurstTick++,
             (ref BoxFighter f) => f.Kind++, (ref BoxFighter f) => f.RepackTicks++, (ref BoxFighter f) => f.CounterTicks++, (ref BoxFighter f) => f.Bonus++,
+            (ref BoxFighter f) => f.BoostTicks++,
             (ref BoxFighter f) => f.ShieldAge++, (ref BoxFighter f) => f.CancelTick++,
             (ref BoxFighter f) => f.TechTicks++, (ref BoxFighter f) => f.TechLockout++,
             (ref BoxFighter f) => f.TechTick++, (ref BoxFighter f) => f.DownTick++,

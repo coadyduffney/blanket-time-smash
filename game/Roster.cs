@@ -19,5 +19,6 @@ public static class Roster
         new("drill", "Drill Bit", FighterKind.Drill),
         new("gnome", "Dank Gnome", FighterKind.Gnome),
         new("bert", "Bert BaldBeard", FighterKind.Bert),
+        new("lollzy", "Lollzy", FighterKind.Lollzy),
     ];
 }
