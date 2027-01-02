@@ -48,6 +48,7 @@ CHOOSING A FIGHTER
 
   The game shows the controls of whichever you used last. To make it listen to only one
   of them, change Input in Settings.
+  How to play, in the menu or with F1 during a match, lists every fighter's moves.
 
 GOOD TO KNOW
   The game starts in fullscreen. Settings in the menu changes that, the volume,

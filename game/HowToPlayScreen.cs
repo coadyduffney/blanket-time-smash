@@ -1,3 +1,4 @@
+using Bts.Sim;
 using Godot;
 
 namespace Bts.Game;
@@ -70,9 +71,12 @@ internal sealed partial class HowToPlayScreen : Control
     private readonly Label _fighterName = Look.Label("", Look.Shout, 28, Look.Paper);
     private readonly Label _tagline = Look.Label("", Look.Plain, 14, Look.Cream);
     private readonly Label _stats = Look.Label("", Look.PlainBold, 13, Accent);
-    private readonly Label _normals = Look.Label("", Look.PlainBold, 12, Accent);
-    private readonly Label _styleNote = Look.Label("", Look.Plain, 14, Look.Cream);
+    private readonly Label _kitHeading = Look.Label("", Look.PlainBold, 12, Accent);
+    private readonly Label _styleNote = Look.Label("", Look.Plain, 13, Look.Cream);
     private readonly (Label Slot, Label Keys, Label Name, Label Desc)[] _specialRows = new (Label, Label, Label, Label)[4];
+    private readonly (Label Slot, Label Name, Label Damage)[] _groundRows = KitRows(FighterGuide.Ground.Length);
+    private readonly (Label Slot, Label Name, Label Damage)[] _aerialRows = KitRows(FighterGuide.Aerials.Length);
+    private readonly (Label Slot, Label Name, Label Damage)[] _grabRows = KitRows(FighterGuide.Grabs.Length);
 
     public HowToPlayScreen(Character initialCharacter, int color, bool isOverlay, bool startOnMoves = false)
     {
@@ -149,7 +153,7 @@ internal sealed partial class HowToPlayScreen : Control
     {
         FillControlsTable();
         var pad = InputDevices.Pad;
-        _normals.Text = "NORMALS & PLAYSTYLE  ·  " + (InputDevices.UsesPad
+        _kitHeading.Text = "THE REST OF THE KIT  ·  " + (InputDevices.UsesPad
             ? $"{pad.Left} Attack  ·  Right stick Smash  ·  {pad.RightBumper} Grab"
             : "J Attack  ·  K Smash  ·  H Grab");
         SelectFighter(_character);
@@ -405,34 +409,36 @@ internal sealed partial class HowToPlayScreen : Control
         // Vertical divider between showcase and abilities.
         _movesPage.AddChild(new ColorRect { Position = new Vector2(388, 246), Size = new Vector2(2, 418), Color = Divider });
 
-        // Right panel: Special abilities.
-        var specialsHeading = Look.Label("SPECIAL ABILITIES", Look.Shout, 22, Accent);
-        specialsHeading.Position = new Vector2(414, 242);
+        // Right panel: specials, then the rest of the kit.
+        var specialsHeading = Look.Label("SPECIAL ABILITIES", Look.Shout, 20, Accent);
+        specialsHeading.Position = new Vector2(414, 236);
         _movesPage.AddChild(specialsHeading);
 
-        var specialsStack = new VBoxContainer { Position = new Vector2(414, 278), Size = new Vector2(796, 304) };
-        specialsStack.AddThemeConstantOverride("separation", 8);
+        var specialsStack = new VBoxContainer { Position = new Vector2(414, 262), Size = new Vector2(796, 196) };
+        specialsStack.AddThemeConstantOverride("separation", 4);
         for (var i = 0; i < 4; i++)
         {
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(796, 68) };
-            card.AddThemeStyleboxOverride("panel", CreatePanelStyle(PanelBg, accentLeft: true));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(796, 46) };
+            var style = CreatePanelStyle(PanelBg, accentLeft: true);
+            style.ContentMarginTop = style.ContentMarginBottom = 4;
+            card.AddThemeStyleboxOverride("panel", style);
 
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 16);
+            row.AddThemeConstantOverride("separation", 12);
 
-            var left = new VBoxContainer { CustomMinimumSize = new Vector2(158, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            left.AddThemeConstantOverride("separation", 2);
-            var slot = Look.Label("", Look.PlainBold, 12, Accent);
-            var keys = Look.Label("", Look.PlainBold, 13, Look.Paper);
+            var left = new VBoxContainer { CustomMinimumSize = new Vector2(148, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            left.AddThemeConstantOverride("separation", 0);
+            var slot = Look.Label("", Look.PlainBold, 11, Accent);
+            var keys = Look.Label("", Look.PlainBold, 12, Look.Paper);
             left.AddChild(slot);
             left.AddChild(keys);
 
             var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            right.AddThemeConstantOverride("separation", 2);
-            var name = Look.Label("", Look.PlainBold, 16, Look.Paper);
-            var desc = Look.Label("", Look.Plain, 13, Look.Cream);
+            right.AddThemeConstantOverride("separation", 0);
+            var name = Look.Label("", Look.PlainBold, 14, Look.Paper);
+            var desc = Look.Label("", Look.Plain, 12, Look.Cream);
             desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            desc.CustomMinimumSize = new Vector2(580, 0);
+            desc.CustomMinimumSize = new Vector2(600, 0);
             right.AddChild(name);
             right.AddChild(desc);
 
@@ -445,18 +451,59 @@ internal sealed partial class HowToPlayScreen : Control
 
         _movesPage.AddChild(specialsStack);
 
-        // Bottom panel: Normal attacks & style note.
-        var styleCard = new PanelContainer { Position = new Vector2(414, 592), Size = new Vector2(796, 72) };
-        styleCard.AddThemeStyleboxOverride("panel", CreatePanelStyle(PanelBg, accentLeft: false));
-        var styleBox = new VBoxContainer();
-        styleBox.AddThemeConstantOverride("separation", 3);
-        styleBox.AddChild(_normals);
+        _kitHeading.Position = new Vector2(414, 466);
+        _movesPage.AddChild(_kitHeading);
+
+        AddKitColumn("GROUND", 414, FighterGuide.Ground, _groundRows);
+        AddKitColumn("AERIALS", 682, FighterGuide.Aerials, _aerialRows);
+        AddKitColumn("GRABS", 950, FighterGuide.Grabs, _grabRows);
+
+        _styleNote.Position = new Vector2(414, 640);
+        _styleNote.Size = new Vector2(796, 36);
         _styleNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _styleNote.CustomMinimumSize = new Vector2(764, 0);
-        styleBox.AddChild(_styleNote);
-        styleCard.AddChild(styleBox);
-        _movesPage.AddChild(styleCard);
+        _movesPage.AddChild(_styleNote);
     }
+
+    private void AddKitColumn(string title, float x, MoveId[] moves, (Label Slot, Label Name, Label Damage)[] rows)
+    {
+        var heading = Look.Label(title, Look.PlainBold, 12, Accent);
+        heading.Position = new Vector2(x, 488);
+        _movesPage.AddChild(heading);
+
+        for (var i = 0; i < moves.Length; i++)
+        {
+            var row = new HBoxContainer
+            {
+                Position = new Vector2(x, 506 + i * 16),
+                Size = new Vector2(252, 16),
+                CustomMinimumSize = new Vector2(252, 16),
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            row.AddThemeConstantOverride("separation", 6);
+
+            var slot = Look.Label("", Look.PlainBold, 12, Look.Paper);
+            slot.CustomMinimumSize = new Vector2(70, 16);
+            slot.ClipText = true;
+
+            var name = Look.Label("", Look.Plain, 11, Look.Cream);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.ClipText = true;
+
+            var damage = Look.Label("", Look.PlainBold, 11, Accent);
+            damage.CustomMinimumSize = new Vector2(72, 16);
+            damage.HorizontalAlignment = HorizontalAlignment.Right;
+            damage.ClipText = true;
+
+            row.AddChild(slot);
+            row.AddChild(name);
+            row.AddChild(damage);
+            _movesPage.AddChild(row);
+            rows[i] = (slot, name, damage);
+        }
+    }
+
+    private static (Label Slot, Label Name, Label Damage)[] KitRows(int count) =>
+        new (Label, Label, Label)[count];
 
     private void SelectFighter(Character character)
     {
@@ -483,10 +530,25 @@ internal sealed partial class HowToPlayScreen : Control
             desc.Text = special.Description;
         }
 
+        FillKit(character.Kind, FighterGuide.Ground, _groundRows);
+        FillKit(character.Kind, FighterGuide.Aerials, _aerialRows);
+        FillKit(character.Kind, FighterGuide.Grabs, _grabRows);
+
         var tint = Look.ColorOf(_color);
         foreach (var tile in _tiles)
             tile.Show(tile.Character == character, tint);
         _pictures.QueueRedraw();
+    }
+
+    private static void FillKit(FighterKind kind, MoveId[] moves, (Label Slot, Label Name, Label Damage)[] rows)
+    {
+        for (var i = 0; i < moves.Length; i++)
+        {
+            var ability = FighterGuide.Ability(kind, moves[i]);
+            rows[i].Slot.Text = ability.Slot;
+            rows[i].Name.Text = ability.Name;
+            rows[i].Damage.Text = ability.Damage;
+        }
     }
 
     private void DrawFighterPictures()

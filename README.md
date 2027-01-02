@@ -26,7 +26,7 @@ Steam shows the game as "Spacewar", Valve's test app, because it has no Steam pa
 <table>
   <tr>
     <td width="33%"><img src="assets/readme/select.jpg" alt="The select screen, with the token of player 1 on Drill Bit, and the words Ready to fight"></td>
-    <td width="33%"><img src="assets/readme/moves.jpg" alt="The Move sets page of How to play, showing Moss Guy's specials"></td>
+    <td width="33%"><img src="assets/readme/moves.jpg" alt="The Move sets page of How to play, showing Moss Guy's moves"></td>
     <td width="33%"><img src="assets/readme/results.jpg" alt="The results screen, with Meatball with Glasses as the winner"></td>
   </tr>
   <tr>
