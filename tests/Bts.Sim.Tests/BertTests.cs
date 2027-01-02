@@ -2,13 +2,15 @@ using Bts.Game;
 
 namespace Bts.Sim.Tests;
 
-/// <summary>What sets Bert BaldBeard apart: a guard that gives Rage, a slam that spends it, and a charge that stops.</summary>
+/// <summary>What sets Bert BaldBeard apart: a guard that gives Rage, a slam that spends it, a charge that stops, and a leap that
+/// shakes the ground.</summary>
 public class BertTests
 {
     private static readonly InputFrame Idle = InputFrame.Neutral;
     private static readonly InputFrame Jab = new(0, 0, Buttons.Attack);
     private static readonly InputFrame ShieldSlam = new(0, 0, Buttons.Special);
     private static readonly InputFrame ChargeAhead = new(100, 0, Buttons.Special);
+    private static readonly InputFrame HeroicLeap = new(0, 100, Buttons.Special);
     private static readonly InputFrame ShieldBlock = new(0, -100, Buttons.Special);
 
     private MatchState _state = MatchState.Create(2, 1, default, [FighterKind.Bert]);
@@ -252,6 +254,88 @@ public class BertTests
         Run(Data(MoveId.SideSpecial).Ticks + 1, Idle);
         Assert.Equal((0, true), (Me.AttackTicks, Me.Grounded));
         Assert.InRange(Me.Pos.X.ToIntFloor(), -140, 0);
+    }
+
+    [Theory]
+    [InlineData(-50, -1)]
+    [InlineData(50, 1)]
+    public void TheLeapShakesTheGroundOnBothSidesOfWhereItLands(int offset, int side)
+    {
+        Slam slam = Data(MoveId.UpSpecial).Slam!;
+        Place(0, 300);
+        Run(1, HeroicLeap);
+        Fix highest = default;
+        for (int i = 0; i < 120 && Me.AttackTicks < slam.Land; i++)
+        {
+            if (Me.AttackTicks == slam.From) Other.Pos = new FixVec2(Me.Pos.X + F(offset), default);
+            Assert.Equal(0, Other.Damage);
+            Run(1, Idle);
+            highest = Fix.Max(highest, Me.Pos.Y);
+        }
+        Assert.InRange(highest.ToIntFloor(), 150, 200);
+        Assert.Equal((true, slam.Land), (Me.Grounded, Me.AttackTicks));
+        Run(2, Idle);
+        Assert.Equal(Data(MoveId.UpSpecial).Hits[^1].Damage, Other.Damage);
+        Run(8, Idle);
+        Assert.Equal(side, Math.Sign(Other.Vel.X.Raw));
+        Run(40, Idle);
+        Assert.Equal((0, Motion.Stand), (Me.AttackTicks, Me.Motion));
+    }
+
+    [Fact]
+    public void TheLandingAlsoHitsWhoeverHeHitOnTheWayUp()
+    {
+        Move leap = Data(MoveId.UpSpecial);
+        Place(0, 30);
+        Run(1, HeroicLeap);
+        for (int i = 0; i < 20 && Other.Damage == 0; i++) Run(1, Idle);
+        Assert.Equal(leap.Hits[0].Damage, Other.Damage);
+        Run(leap.Slam!.From, Idle);
+        Assert.Equal(leap.Hits[0].Damage, Other.Damage);
+        for (int i = 0; i < 120 && !Me.Grounded; i++)
+        {
+            Other.Pos = new FixVec2(Me.Pos.X + F(40), default);
+            Other.HitstunTicks = 0;
+            Run(1, Idle);
+        }
+        Run(3, Idle);
+        Assert.Equal(leap.Hits[0].Damage + leap.Hits[^1].Damage, Other.Damage);
+    }
+
+    [Fact]
+    public void HeCanSteerTheLeapButDoNothingElse()
+    {
+        int ahead = Landing(new InputFrame(100, 0, Buttons.None)), back = Landing(new InputFrame(-100, 0, Buttons.None));
+        Assert.True(ahead > back + 40, $"{ahead} against {back}");
+        Landing(new InputFrame(0, 0, Buttons.Jump));
+        Assert.Equal(0, Me.AirJumpsUsed);
+
+        int Landing(InputFrame held)
+        {
+            _state = MatchState.Create(2, 1, default, [FighterKind.Bert]);
+            Place(0, 380);
+            Run(1, HeroicLeap);
+            Run(Data(MoveId.UpSpecial).Slam!.From, Idle);
+            for (int i = 0; i < 120 && !Me.Grounded; i++)
+            {
+                Run(1, held);
+                Assert.Equal(MoveId.UpSpecial, Me.Move);
+            }
+            return Me.Pos.X.ToIntFloor();
+        }
+    }
+
+    [Fact]
+    public void TheLeapTakesHoldOfTheLedge()
+    {
+        int edge = _state.Stage.FloorEdge.ToIntFloor();
+        Place(-edge - 110, 380);
+        Me.Pos = new FixVec2(Me.Pos.X, F(-190));
+        Me.Grounded = false;
+        Movement.SetMotion(ref Me, Motion.Air);
+        Run(1, HeroicLeap);
+        for (int i = 0; i < 90 && Me.Motion == Motion.Air; i++) Run(1, Idle);
+        Assert.Equal((Motion.LedgeHang, 0, MoveId.None), (Me.Motion, Me.AttackTicks, Me.Move));
     }
 
     [Fact]

@@ -32,6 +32,13 @@ for _side, _y in (("R", -1), ("L", 1)):
 # The boss of the shield, which glows while he has Rage.
 SPOT = ("forearm.L", (0, 14, 1), "shield")
 
+# A blade in the hand: the directions of its tip and its back, and the hand itself.
+ALONG, BACK = Vector((0.5, 0, -0.866)), Vector((0.866, 0, 0.5))
+GRIP = Vector((0.6, -14.4, 9.4))
+
+# From the orb of the sword to its tip, where lightning runs.
+LINE = ("forearm.R", GRIP + ALONG * 9.5 + BACK * 0.5, GRIP + ALONG * 39 + BACK * 2, "blade")
+
 
 def build(armature):
     color = toon_material("Colour", "00ff00", shade=0.6)
@@ -54,8 +61,9 @@ def build(armature):
     fur = toon_material("Fur", "ded8cb", shade=0.74)
     boot = toon_material("Boots", "8a5529", shade=0.64)
     sole = toon_material("Soles", "3b2c26", shade=0.8)
-    steel = toon_material("Steel", "dfe4e8", shade=0.66)
-    red = toon_material("Red", "a81f26", shade=0.62)
+    steel = toon_material("Steel", "dbe6f0", shade=0.72)
+    blue = toon_material("Blade edge", "2f66b5", shade=0.66)
+    glow = toon_material("Orb", "8fe3ff", shade=1)
     wood = toon_material("Wood", "a8703a", shade=0.7)
     foam = toon_material("Foam", "fff8e6", shade=0.86)
     line = (outline_material(), 1.15)
@@ -134,12 +142,24 @@ def build(armature):
 
     # Whatever is in a hand hangs down with the arm here. Up in the picture is along X for an arm that points forward.
     hand = "forearm.R"
-    grip = Vector((0.6, -14.4, 9.4))
+    grip = GRIP
+    # Thunderfury: two prongs, a glowing orb where they join, and a dark grip with pale spikes.
+    at = lambda a, b, y=0: grip + ALONG * a + BACK * b + Vector((0, y, 0))
+    upper = [(7, 0.6), (13, 2.6), (21, 1.9), (40, 2.6), (26, 6.2), (14, 7.4), (9, 8.6), (5, 11), (6, 6)]
+    lower = [(7, 0.4), (13, -1.6), (21, -0.9), (35, -1.9), (24, -5), (14, -6.2), (9, -7.4), (5, -9.8), (6, -5)]
     prop("blade",
-         (hand, steel, blade(grip, [(3, 1), (9, 4.6), (18, 5.6), (27, 3.6), (33, -1.4), (26, -1.6), (18, -2), (9, -3.4), (3, -2.6)], 0.9)),
-         (hand, red, blade(grip, [(3, 0.6), (9, 2.4), (18, 2.6), (24.5, 1.2), (18, -0.9), (9, -2.2), (3, -2)], 1.35), True),
-         (hand, steel, blade(grip, [(-3, 2.4), (-9, 3.4), (-16, 0.4), (-12, -3.6), (-3, -2)], 0.9)),
-         (hand, red, blade(grip, [(-3, 1.6), (-8, 2), (-11.5, 0), (-9, -2), (-3, -1.4)], 1.35), True),
+         (hand, steel, blade(grip, upper, 0.9)),
+         (hand, steel, blade(grip, lower, 0.9)),
+         (hand, blue, blade(grip, [(38, 2.8), (26, 5.9), (14, 7), (9, 8), (6, 10), (9, 5.8), (14, 4.9), (25, 4)], 1.3), True),
+         (hand, blue, blade(grip, [(33, -2.1), (24, -4.7), (14, -5.8), (9, -6.8), (6, -8.8), (9, -4.6), (14, -3.7), (23, -2.9)], 1.3), True),
+         (hand, blue, ellipsoid(at(9.5, 0.5), (4.1, 1.7, 4.1))),
+         (hand, glow, ellipsoid(at(9.5, 0.5, -1.2), (3, 1.5, 3)), True),
+         (hand, white, ellipsoid(at(9.5, 0.5, -2.2), (1.6, 1.1, 1.6)), True),
+         (hand, under, blade(grip, [(3, 2.6), (6.6, 3.4), (6.6, -2.4), (3, -1.6)], 1.9)),
+         (hand, under, blade(grip, [(3, 1.5), (-9, 1.5), (-9, -0.5), (3, -0.5)], 1.2)),
+         (hand, horn, blade(grip, [(3.4, 2.4), (6.4, 3), (3.2, 6.6)], 0.9)),
+         (hand, horn, blade(grip, [(3.4, -1.4), (6.4, -2), (3.2, -5.6)], 0.9)),
+         (hand, horn, blade(grip, [(-8, 2.2), (-8, -1.2), (-14, 0.5)], 1)),
          (hand, plate, box(grip + Vector((1.1, 0, -0.8)), (3, 2.6, 3), 0.7)),
          (hand, bronze, ellipsoid(grip + Vector((1.1, -2.6, -0.8)), (1.7, 0.8, 1.7)), True))
 
@@ -275,10 +295,8 @@ def dome(middle, radii):
 
 def blade(grip, outline, half):
     """A flat piece of metal in the hand. Each point is how far along the blade it is, and how far to its back."""
-    along, back = Vector((0.5, 0, -0.866)), Vector((0.866, 0, 0.5))
-
     def fill(bm):
-        sides = [[bm.verts.new(grip + along * a + back * b + Vector((0, y, 0))) for a, b in outline] for y in (-half, half)]
+        sides = [[bm.verts.new(grip + ALONG * a + BACK * b + Vector((0, y, 0))) for a, b in outline] for y in (-half, half)]
         for i in range(len(outline)):
             j = (i + 1) % len(outline)
             bm.faces.new((sides[0][i], sides[0][j], sides[1][j], sides[1][i]))

@@ -148,6 +148,7 @@ public sealed record Vine(int From, int To, int Reach, int Up, int Speed, int Pu
 /// A drop that lasts as long as it has to. The move waits at the tick From, falling, and goes on at the tick Land
 /// once there is ground.
 /// </summary>
+/// <param name="Speed">How fast, or 0 to fall as usual. Then the fighter can drift, and take hold of the ledge.</param>
 /// <param name="Air">The tick at which the move starts if the fighter is in the air already.</param>
 public sealed record Slam(int From, int Speed, int Land, int Air);
 
@@ -416,7 +417,7 @@ public static class Moves
         CheckNames(data, place, ["from", "speed", "land", "air"], []);
         int from = Number(data, place, "from", 1, ticks - 1);
         return new Slam(
-            from, Number(data, place, "speed", 1, 50), Number(data, place, "land", from + 1, ticks),
+            from, Number(data, place, "speed", 0, 50), Number(data, place, "land", from + 1, ticks),
             Number(data, place, "air", 1, from));
     }
 

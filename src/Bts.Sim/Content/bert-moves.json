@@ -30,15 +30,19 @@
     "hits": [{ "from": 11, "to": 30, "x": 4, "y": 2, "width": 40, "height": 44, "damage": 7, "angle": 80, "knockback": 7, "growth": 2 }]
   },
   "upSpecial": {
-    "ticks": 38, "landing": 22, "helpless": 1,
+    "ticks": 44, "again": [25],
+    "slam": { "from": 24, "speed": 0, "land": 25, "air": 1 },
     "rush": [
       { "from": 1, "to": 8, "x": 0, "y": 0 },
-      { "from": 9, "to": 20, "x": 5, "y": 13 },
-      { "from": 21, "to": 22, "x": 3, "y": 6 }
+      { "from": 9, "to": 16, "x": 5, "y": 15 },
+      { "from": 17, "to": 20, "x": 5, "y": 9 },
+      { "from": 21, "to": 23, "x": 4, "y": 4 }
     ],
     "hits": [
       { "from": 9, "to": 12, "x": -14, "y": 8, "width": 54, "height": 56, "damage": 10, "angle": 68, "knockback": 9, "growth": 6 },
-      { "from": 13, "to": 20, "x": -10, "y": 14, "width": 46, "height": 48, "damage": 6, "angle": 68, "knockback": 7, "growth": 3 }
+      { "from": 13, "to": 20, "x": -10, "y": 14, "width": 46, "height": 48, "damage": 6, "angle": 68, "knockback": 7, "growth": 3 },
+      { "from": 25, "to": 28, "x": 0, "y": 0, "width": 76, "height": 34, "damage": 13, "angle": 62, "knockback": 10, "growth": 9 },
+      { "from": 25, "to": 28, "x": -76, "y": 0, "width": 76, "height": 34, "damage": 13, "angle": 118, "knockback": 10, "growth": 9 }
     ]
   },
   "downSpecial": {

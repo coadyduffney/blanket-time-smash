@@ -67,6 +67,16 @@ internal sealed class FighterSprites
             : null;
     }
 
+    /// <summary>From where to where lightning runs along a blade, in units from the feet with Y up. Null without a blade.</summary>
+    public (Vector2 From, Vector2 To)? LineOf(in BoxFighter fighter, int tick)
+    {
+        var (name, time) = FighterAnimation.Choose(fighter, tick);
+        return _animations[name].At(time).Line is { } line
+            ? (new Vector2(line.X * fighter.Facing, -line.Y) / _pixelsPerUnit,
+                new Vector2(line.TipX * fighter.Facing, -line.TipY) / _pixelsPerUnit)
+            : null;
+    }
+
     /// <param name="feet">In pixels on the screen.</param>
     /// <param name="scale">Screen pixels per unit. A negative X turns the fighter to the left.</param>
     /// <param name="flash">How white to draw the fighter, from 0 to 1.</param>

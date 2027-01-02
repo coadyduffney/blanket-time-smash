@@ -65,6 +65,9 @@ internal static class MatchSounds
             case MatchEventKind.Ledge:
                 Sounds.Play("ledge", volume);
                 break;
+            case MatchEventKind.Land when state.Fighters[matchEvent.Player] is { Kind: FighterKind.Bert, Move: MoveId.UpSpecial }:
+                Sounds.Play("leap_slam", volume);
+                break;
             case MatchEventKind.Land when Moves.Of(state.Fighters[matchEvent.Player]).Slam is not null:
                 Sounds.Play("heavy_hit", volume - 3, 0.7f);
                 break;

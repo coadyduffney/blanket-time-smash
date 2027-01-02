@@ -108,6 +108,16 @@ def spot_place(armature, model, props):
     name, place, *only_with = model.SPOT
     if only_with and only_with[0] not in props:
         return []
+    spot = place_on(armature, name, place)
+    if hasattr(model, "LINE"):
+        # Both ends of a line that the game draws along, for who has one besides the spot.
+        name, start, end, prop = model.LINE
+        if prop in props:
+            spot += place_on(armature, name, start) + place_on(armature, name, end)
+    return spot
+
+
+def place_on(armature, name, place):
     bone = armature.pose.bones[name]
     bpy.context.view_layer.update()
     place = armature.matrix_world @ bone.matrix @ bone.bone.matrix_local.inverted() @ Vector(place)

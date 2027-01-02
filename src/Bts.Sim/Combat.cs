@@ -80,6 +80,9 @@ public static class Combat
     internal static bool IsSlamming(in BoxFighter fighter) =>
         !fighter.Grounded && Moves.Of(fighter).Slam is { } slam && fighter.AttackTicks == slam.From;
 
+    /// <summary>Whether the slam takes the fighter straight down, and not just as they would fall anyway.</summary>
+    internal static bool IsDiving(in BoxFighter fighter) => IsSlamming(fighter) && Moves.Of(fighter).Slam!.Speed > 0;
+
     /// <summary>Whether the fighter is in a run that only a hit or an edge can end.</summary>
     public static bool IsCharging(in BoxFighter fighter) =>
         fighter.Grounded && fighter.HitMask == 0 && Moves.Of(fighter).Charge is { Ends: false } charge

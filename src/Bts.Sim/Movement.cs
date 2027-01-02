@@ -304,7 +304,7 @@ public static class Movement
     /// <summary>Carries a fighter along while their special says so, on the ground or in the air.</summary>
     private static bool TryRush(ref BoxFighter fighter)
     {
-        if (Combat.IsSlamming(fighter))
+        if (Combat.IsDiving(fighter))
         {
             fighter.Vel = new FixVec2(default, Fix.FromInt(-Moves.Of(fighter).Slam!.Speed));
             return true;
@@ -708,7 +708,7 @@ public static class Movement
     private static void Move(MatchState state, int slot)
     {
         ref BoxFighter fighter = ref state.Fighters[slot];
-        bool isGliding = fighter.HitstunTicks == 0 && (RushOf(fighter) is not null || Combat.IsSlamming(fighter) || Combat.IsReeling(fighter))
+        bool isGliding = fighter.HitstunTicks == 0 && (RushOf(fighter) is not null || Combat.IsDiving(fighter) || Combat.IsReeling(fighter))
             || fighter.Motion == Motion.AirDodge && fighter.MotionTicks <= MovementRules.AirDodgeGlideTicks;
         if (!fighter.Grounded && !isGliding)
         {
@@ -793,6 +793,7 @@ public static class Movement
         if (fighter.AttackTicks > 0 && move.Slam is { } slam)
         {
             fighter.AttackTicks = slam.Land;
+            if (Array.IndexOf(move.Again, slam.Land) >= 0) fighter.HitMask = 0;
             fighter.Vel = default;
             SetMotion(ref fighter, Motion.Stand);
             return true;
@@ -855,7 +856,7 @@ public static class Movement
         Fix beside = Fix.Abs(fighter.Pos.X) - stage.FloorEdge;
         if (fighter.Motion is not (Motion.Air or Motion.Helpless or Motion.Tumble)
             || fighter.HitstunTicks > 0
-            || fighter.AttackTicks > 0
+            || fighter.AttackTicks > 0 && (!Combat.IsSlamming(fighter) || Combat.IsDiving(fighter))
             || fighter.LedgeCooldown > 0
             || fighter.Vel.Y > default(Fix)
             || Math.Sign(fighter.TiltX) == side
@@ -875,6 +876,7 @@ public static class Movement
         Fix x = stage.FloorEdge + HalfWidth(fighter);
         fighter.Pos = new FixVec2(side < 0 ? -x : x, Fix.FromInt(-MovementRules.HangDepth));
         fighter.Vel = default;
+        Combat.Stop(ref fighter);
         fighter.Facing = (sbyte)-side;
         int grabs = fighter.LedgeGrabs;
         ResetAir(ref fighter);

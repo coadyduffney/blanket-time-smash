@@ -324,6 +324,17 @@ def thunder(rng, v):
     return finish(out, 2.2, 0.6)
 
 
+def leap_slam(rng, v):
+    """A heavy landing at once, and then broken ground that falls back down."""
+    out = silence(0.9)
+    add_sweep(out, 150, 34, 0.18, 2.0, 0.05)
+    add_noise(out, rng, 200, 3000, 2.2, fade(0.05))
+    add_noise(out, rng, 50, 380, 2.0, fade(0.2))
+    for at in (0.09, 0.16, 0.2, 0.28, 0.37):
+        add_noise(out, rng, 500, 3500, 0.8, fade(0.018), at=at)
+    return finish(out, 2.2, 0.6)
+
+
 def shield_slam(rng, v):
     """A swing, and then the ring of a heavy metal plate."""
     out = silence(0.8)
@@ -378,7 +389,7 @@ SOUNDS = {
     swing: 3, launch: 2, knockout: 2, jump: 2, air_jump: 2, dash: 2, dodge: 2, ledge: 1,
     land: 2, thud: 2, tech: 1, block: 3, grab: 2, shield_break: 1, rush: 2, toss: 2, splash: 2, bong: 1, alarm: 1,
     nail: 2, drill: 1, saw: 1, tape: 2, ladder: 1, count: 1, go: 1,
-    whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1, thunder: 1, shield_slam: 1, rage: 1,
+    whip: 2, stab: 1, ice: 1, cast: 1, vengeance: 1, thunder: 1, leap_slam: 1, shield_slam: 1, rage: 1,
 }
 # hit, heavy_hit, menu_move, menu_choose, match_won and match_lost are not made here: tools/import_pack_sounds.py copies them from a
 # downloaded pack. See docs/music-and-sound.md.

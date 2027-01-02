@@ -89,7 +89,7 @@ The game shows the controls of whichever you used last, with the names that are 
 | **Moss Guy** | Floaty, with long reach | Spore Puff: moss that slows people | Caffeine Kick: a dash, then a crash | Vine Swing: pulls him up, or an opponent to him | Quick Smack: one bong rip heals 8% |
 | **Drill Bit** | Long reach and preparation | Nail Gun: a fast, straight nail | Drill Bit: a lunge that hits again and again | Extension Ladder | Measure Twice: makes the next smash attack much stronger |
 | **Dank Gnome** | Small, fast and the lightest, with long weapons | Gnomeball: flies through people and comes back | Dragon Dagger Spec: two stabs, then he lags back to the start | Gnome Glider | Vengeance: a spell that gives the next hit back |
-| **Bert BaldBeard** | Heavy, with short reach, and wants to be hit at the right moment | Shield Slam: much stronger with Rage | Charge: stops at the first person he hits | Intercept: leaps shield first | Shield Block: takes a hit without harm and gives Rage |
+| **Bert BaldBeard** | Heavy, with short reach, and wants to be hit at the right moment | Shield Slam: much stronger with Rage | Charge: stops at the first person he hits | Heroic Leap: shakes the ground where he lands | Shield Block: takes a hit without harm and gives Rage |
 
 ## Stages
 
